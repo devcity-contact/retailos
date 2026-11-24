@@ -14,11 +14,14 @@ Run from this folder (or add `-p backend` from the repository root):
 ```sh
 ./gradlew build          # compile, run the tests
 ./gradlew test           # tests only
-./gradlew modulithVerify # module boundaries only, plus module docs
+./gradlew modulithVerify # module boundaries and architecture rules only, plus module docs
 ```
 
 `modulithVerify` fails when a module uses another module's `internal` package or modules
-depend on each other in a circle (INV-08). The same check runs in `test`. It also writes
+depend on each other in a circle (INV-08), or when an architecture rule is broken: `double`
+or `float` anywhere (INV-03), a controller calling a repository, HTTP types in a service,
+classes in the wrong layer or with the wrong name, field or setter injection. The rules are in
+`src/test/java/com/devcity/retailos/ArchitectureRules.java`. The same checks run in `test`. It also writes
 module diagrams (PlantUML) and one AsciiDoc page per module to `build/spring-modulith-docs/`.
 
 Integration tests (`*IT`) start a throwaway PostgreSQL 18 with Testcontainers, so
