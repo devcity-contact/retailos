@@ -38,9 +38,11 @@ poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
 fastcsv = { module = "de.siegmar:fastcsv", version.ref = "fastcsv" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 
-# Spring Boot starters and drivers (versions from the Spring Boot BOM)
+# Spring Boot starters, Spring Modulith and drivers (versions from the Spring Boot and Modulith BOMs)
 spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
 spring-boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
+spring-modulith-api = { module = "org.springframework.modulith:spring-modulith-api" }
+spring-modulith-core = { module = "org.springframework.modulith:spring-modulith-core" }
 postgresql = { module = "org.postgresql:postgresql" }
 
 # Tests (versions from the Spring Boot BOM)
