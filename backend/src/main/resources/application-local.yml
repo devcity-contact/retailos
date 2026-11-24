@@ -1,0 +1,19 @@
+# Your computer. Works with the local stack from docker compose (SET-08) without any setup;
+# every value can still be overridden with an environment variable.
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/retailos}
+    username: ${DB_USER:retailos}
+    # Not a secret: the password of the throwaway local database in docker compose.
+    password: ${DB_PASSWORD:retailos}
+
+logging:
+  level:
+    # Show the SQL that runs (developer guide, Debugging).
+    org.springframework.jdbc.core: DEBUG
+
+retailos:
+  environment: local
+  web:
+    allowed-origins: http://localhost:5173

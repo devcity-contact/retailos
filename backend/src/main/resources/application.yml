@@ -1,3 +1,8 @@
+# Settings shared by every environment. Each environment adds its own file:
+#   application-local.yml, application-test.yml, application-staging.yml, application-prod.yml
+# Choose one with SPRING_PROFILES_ACTIVE. Without one the application refuses to start.
+# Secrets never go in these files: staging and prod read them from environment variables.
+
 spring:
   application:
     name: retailos
@@ -6,13 +11,13 @@ spring:
       # Every request and @Async task runs on a virtual thread, so blocking JDBC calls stay cheap.
       enabled: true
   datasource:
-    # Secrets come only from environment variables. Profiles (local, test, staging, prod) arrive with SET-07.
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/retailos}
-    username: ${DB_USER:retailos}
-    password: ${DB_PASSWORD:}
     hikari:
       # Small on purpose: virtual threads wait for a connection cheaply.
       maximum-pool-size: 10
 
 server:
   shutdown: graceful
+
+retailos:
+  # Shops are in Sri Lanka: business dates follow this time zone (INV-15).
+  time-zone: Asia/Colombo

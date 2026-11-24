@@ -30,12 +30,31 @@ Integration tests (`*IT`) start a throwaway PostgreSQL 18 with Testcontainers, s
 ## Run
 
 ```sh
-DB_URL=jdbc:postgresql://localhost:5432/retailos DB_USER=retailos DB_PASSWORD=... ./gradlew bootRun
+./gradlew bootRun        # local profile: expects the local database from docker compose (SET-08)
 ```
 
-The database connection comes only from environment variables (`DB_URL`, `DB_USER`,
-`DB_PASSWORD`). Requests are served on virtual threads. A local PostgreSQL in docker compose
-arrives with SET-08.
+Every run needs one environment profile, set with `SPRING_PROFILES_ACTIVE`. Without one the
+application refuses to start.
+
+| Profile | Used for | Database and secrets |
+|---|---|---|
+| `local` | your computer (`bootRun` picks it by default) | `localhost:5432/retailos`, user and password `retailos`; any value can be overridden with `DB_URL`, `DB_USER`, `DB_PASSWORD` |
+| `test` | automated tests (set by Gradle) | Testcontainers starts a throwaway PostgreSQL 18 |
+| `staging` | pre-release checks, pilot-shop training | only from environment variables |
+| `prod` | real shops | only from environment variables |
+
+Staging and production need these environment variables, from the host's secret store. If any is
+missing the application stops at start-up and names them all:
+
+| Variable | What it is |
+|---|---|
+| `DB_URL` | JDBC URL of the database, e.g. `jdbc:postgresql://db:5432/retailos` |
+| `DB_USER`, `DB_PASSWORD` | the application's database login |
+| `ADMIN_ORIGIN` | where the admin web app is served from, e.g. `https://admin.example.lk` |
+
+RetailOS's own settings are typed and checked at start-up: `RetailOsProperties` (`retailos.*`)
+in `platform/config`. Secrets never go in the `application*.yml` files; `SecretsInConfigTest`
+fails if a password, secret, token or key is given a value or a default there.
 
 ## Toolchain
 

@@ -41,6 +41,7 @@ archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" 
 # Spring Boot starters, Spring Modulith and drivers (versions from the Spring Boot and Modulith BOMs)
 spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
 spring-boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
+spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
 spring-modulith-api = { module = "org.springframework.modulith:spring-modulith-api" }
 spring-modulith-core = { module = "org.springframework.modulith:spring-modulith-core" }
 spring-modulith-docs = { module = "org.springframework.modulith:spring-modulith-docs" }

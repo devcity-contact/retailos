@@ -28,6 +28,7 @@ dependencies {
 
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.jdbc)
+    implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.modulith.api)
     runtimeOnly(libs.postgresql)
 
@@ -49,6 +50,13 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // Tests run with the test profile (application-test.yml); the database comes from Testcontainers.
+    systemProperty("spring.profiles.active", "test")
+}
+
+// ./gradlew bootRun uses the local profile unless SPRING_PROFILES_ACTIVE says otherwise.
+tasks.bootRun {
+    systemProperty("spring.profiles.active", providers.environmentVariable("SPRING_PROFILES_ACTIVE").getOrElse("local"))
 }
 
 // Module boundaries and architecture rules on their own (INV-03, INV-08, ADR-015): ./gradlew modulithVerify

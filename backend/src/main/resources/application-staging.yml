@@ -1,0 +1,13 @@
+# Staging: pre-release checks and pilot-shop training, synthetic data only. Every value below comes from an environment variable with no default:
+# if one is missing the application stops at start-up and names it (RequiredSettingsCheck).
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+
+retailos:
+  environment: staging
+  web:
+    allowed-origins: ${ADMIN_ORIGIN}
