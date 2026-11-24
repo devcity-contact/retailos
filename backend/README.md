@@ -16,6 +16,21 @@ Run from this folder (or add `-p backend` from the repository root):
 ./gradlew test           # tests only
 ```
 
+Integration tests (`*IT`) start a throwaway PostgreSQL 18 with Testcontainers, so
+**Docker Desktop must be running** for `./gradlew test`.
+
+## Run
+
+```sh
+DB_URL=jdbc:postgresql://localhost:5432/retailos DB_USER=retailos DB_PASSWORD=... ./gradlew bootRun
+```
+
+The database connection comes only from environment variables (`DB_URL`, `DB_USER`,
+`DB_PASSWORD`). Requests are served on virtual threads. A local PostgreSQL in docker compose
+arrives with SET-08.
+
+## Toolchain
+
 You don't need Gradle or JDK 25 installed, only some Java (8 or newer) to start the wrapper.
 The wrapper downloads Gradle, and Gradle runs itself and the code on JDK 25, downloading it
 the first time if it can't find one (`gradle/gradle-daemon-jvm.properties` and the toolchain

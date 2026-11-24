@@ -1,5 +1,6 @@
 plugins {
     java
+    alias(libs.plugins.spring.boot)
 }
 
 group = "com.devcity.retailos"
@@ -21,9 +22,17 @@ dependencyLocking {
 }
 
 dependencies {
+    // The Spring Boot BOM manages the versions of everything without a version in the catalog.
     implementation(platform(libs.spring.boot.dependencies))
 
-    testImplementation(libs.junit.jupiter)
+    implementation(libs.spring.boot.starter.webmvc)
+    implementation(libs.spring.boot.starter.jdbc)
+    runtimeOnly(libs.postgresql)
+
+    testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.boot.testcontainers)
+    testImplementation(libs.testcontainers.postgresql)
+    testImplementation(libs.testcontainers.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
