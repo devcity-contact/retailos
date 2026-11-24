@@ -1,0 +1,6 @@
+# Automated tests (set by the Gradle test tasks). The database comes from Testcontainers.
+
+retailos:
+  environment: test
+  web:
+    allowed-origins: http://localhost:5173
