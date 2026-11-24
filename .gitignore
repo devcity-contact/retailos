@@ -1,0 +1,59 @@
+# --- secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.keystore
+*.jks
+!**/debug.keystore
+
+# --- Java / Gradle ---
+.gradle/
+build/
+out/
+*.class
+hs_err_pid*.log
+
+# --- Node / pnpm ---
+node_modules/
+dist/
+dist-electron/
+release/
+coverage/
+.vite/
+*.tsbuildinfo
+.pnpm-store/
+npm-debug.log*
+pnpm-debug.log*
+
+# --- Playwright ---
+playwright-report/
+test-results/
+
+# --- Android / Capacitor ---
+apps/register-android/android/app/build/
+apps/register-android/android/.gradle/
+apps/register-android/android/local.properties
+apps/register-android/android/app/release/
+*.apk
+*.aab
+.cxx/
+captures/
+
+# --- IDEs ---
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- local tool state ---
+.claude/settings.local.json
+*.log
