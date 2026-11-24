@@ -34,6 +34,7 @@ dependencies {
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.modulith.core)
     testImplementation(libs.spring.modulith.docs)
+    testImplementation(libs.archunit)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)
@@ -50,14 +51,15 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 }
 
-// Module boundary check on its own (INV-08): ./gradlew modulithVerify
+// Module boundaries and architecture rules on their own (INV-03, INV-08, ADR-015): ./gradlew modulithVerify
 // The same tests also run in `test`, so CI fails on a forbidden dependency either way.
 val modulithVerify by tasks.registering(Test::class) {
-    description = "Checks the module boundaries and writes the module docs to build/spring-modulith-docs."
+    description = "Checks the module boundaries and architecture rules, and writes the module docs to build/spring-modulith-docs."
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
     filter {
         includeTestsMatching("com.devcity.retailos.Modularity*")
+        includeTestsMatching("com.devcity.retailos.Architecture*")
     }
 }
