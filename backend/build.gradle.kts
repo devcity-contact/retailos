@@ -22,14 +22,17 @@ dependencyLocking {
 }
 
 dependencies {
-    // The Spring Boot BOM manages the versions of everything without a version in the catalog.
+    // The Spring Boot and Spring Modulith BOMs manage the versions of everything without a version in the catalog.
     implementation(platform(libs.spring.boot.dependencies))
+    implementation(platform(libs.spring.modulith.bom))
 
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.jdbc)
+    implementation(libs.spring.modulith.api)
     runtimeOnly(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.modulith.core)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)
