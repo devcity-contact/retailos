@@ -7,4 +7,34 @@ Package root: `com.devcity.retailos.<module>`. Every module is layered
 `web/` → `service/` → `repository/`, with entities in `model/` (ADR-015).
 Flyway migrations live in `src/main/resources/db/migration/`.
 
-Next build-order tasks: SET-02 (Gradle build), SET-03 (application skeleton), SET-04 (the 15 modules).
+## Build
+
+Run from this folder (or add `-p backend` from the repository root):
+
+```sh
+./gradlew build          # compile, run the tests
+./gradlew test           # tests only
+```
+
+You don't need Gradle or JDK 25 installed, only some Java (8 or newer) to start the wrapper.
+The wrapper downloads Gradle, and Gradle runs itself and the code on JDK 25, downloading it
+the first time if it can't find one (`gradle/gradle-daemon-jvm.properties` and the toolchain
+in `build.gradle.kts`). A JDK 25 in IntelliJ's `~/.jdks` folder is found automatically.
+
+| File | What it does |
+|---|---|
+| `gradle/libs.versions.toml` | Every library and plugin version, in one place |
+| `gradle.lockfile` | The exact version of every dependency, including transitive ones |
+| `settings-gradle.lockfile` | The same for the settings script |
+| `gradle/gradle-daemon-jvm.properties` | Makes Gradle itself run on JDK 25 |
+| `gradle.properties` | Build cache, configuration cache, parallel builds |
+| `gradle/wrapper/` | Pins the Gradle version (with its checksum) |
+
+## Changing a dependency
+
+1. Add or change it in `gradle/libs.versions.toml`, then use it in `build.gradle.kts`.
+2. Refresh the lock file: `./gradlew dependencies --write-locks`.
+3. Commit the catalog, the build file and `gradle.lockfile` together.
+
+The build fails if a resolved version doesn't match the lock file, so nothing changes by surprise.
+A new library must be on the approved list in `../Doc/tech-stack.html` first.

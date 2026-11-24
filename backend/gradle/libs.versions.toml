@@ -1,0 +1,47 @@
+# One place for every backend version. Approved libraries: ../Doc/tech-stack.html.
+# Libraries without a version are managed by the Spring Boot BOM.
+# After changing a version, refresh the lock file: ./gradlew dependencies --write-locks
+
+[versions]
+java = "25"
+spring-boot = "4.2.0"
+spring-modulith = "2.2.0"
+springdoc = "3.2.1"
+archunit = "1.5.1"
+mapstruct = "1.6.3"
+shedlock = "7.12.0"
+bucket4j = "8.23.0"
+jspecify = "1.0.1"
+bouncycastle = "1.87"
+aws-sdk = "2.59.8"
+poi = "5.5.1"
+fastcsv = "4.4.1"
+spotless = "8.9.0"
+
+[libraries]
+# Platforms (BOMs)
+spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
+aws-sdk-bom = { module = "software.amazon.awssdk:bom", version.ref = "aws-sdk" }
+
+# Libraries outside the Spring Boot BOM
+springdoc-openapi-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+mapstruct = { module = "org.mapstruct:mapstruct", version.ref = "mapstruct" }
+mapstruct-processor = { module = "org.mapstruct:mapstruct-processor", version.ref = "mapstruct" }
+shedlock-spring = { module = "net.javacrumbs.shedlock:shedlock-spring", version.ref = "shedlock" }
+shedlock-jdbc = { module = "net.javacrumbs.shedlock:shedlock-provider-jdbc-template", version.ref = "shedlock" }
+bucket4j-core = { module = "com.bucket4j:bucket4j_jdk17-core", version.ref = "bucket4j" }
+jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
+bouncycastle-prov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+aws-s3 = { module = "software.amazon.awssdk:s3" }
+poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
+fastcsv = { module = "de.siegmar:fastcsv", version.ref = "fastcsv" }
+archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+
+# Tests (versions from the Spring Boot BOM)
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
