@@ -14,7 +14,12 @@ Run from this folder (or add `-p backend` from the repository root):
 ```sh
 ./gradlew build          # compile, run the tests
 ./gradlew test           # tests only
+./gradlew modulithVerify # module boundaries only, plus module docs
 ```
+
+`modulithVerify` fails when a module uses another module's `internal` package or modules
+depend on each other in a circle (INV-08). The same check runs in `test`. It also writes
+module diagrams (PlantUML) and one AsciiDoc page per module to `build/spring-modulith-docs/`.
 
 Integration tests (`*IT`) start a throwaway PostgreSQL 18 with Testcontainers, so
 **Docker Desktop must be running** for `./gradlew test`.
