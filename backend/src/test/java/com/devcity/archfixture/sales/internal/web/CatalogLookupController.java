@@ -7,13 +7,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class CatalogLookupController {
 
-    private final CatalogApi catalog;
+  private final CatalogApi catalog;
 
-    public CatalogLookupController(CatalogApi catalog) {
-        this.catalog = catalog;
-    }
+  public CatalogLookupController(CatalogApi catalog) {
+    this.catalog = catalog;
+  }
 
-    public String name(String sku) {
-        return catalog.name(sku);
-    }
+  public String name(String sku) {
+    return catalog.name(sku);
+  }
 }

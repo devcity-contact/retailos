@@ -7,13 +7,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class SaleController {
 
-    private final SaleRepository repository;
+  private final SaleRepository repository;
 
-    public SaleController(SaleRepository repository) {
-        this.repository = repository;
-    }
+  public SaleController(SaleRepository repository) {
+    this.repository = repository;
+  }
 
-    public int count() {
-        return repository.count();
-    }
+  public int count() {
+    return repository.count();
+  }
 }

@@ -9,22 +9,23 @@ and `../Doc/build-order.html`.
 
 ## Layout
 
-| Folder | What it holds | Built with |
-|---|---|---|
-| `backend/` | Spring Boot 4 / Java 25 modular monolith, Flyway migrations, tests | Gradle (Kotlin DSL) |
-| `apps/admin/` | Back-office web app | pnpm + Vite |
-| `apps/register/` | Register UI, shared by both shells | pnpm + Vite |
-| `apps/register-electron/` | Windows shell | electron-builder |
-| `apps/register-android/` | Android shell and Kotlin device plugin | Capacitor + Gradle |
-| `packages/` | `register-core`, `api-client`, `ui`, `i18n` | pnpm workspaces |
-| `shared/test-vectors/` | JSON cases read by both the Java and TypeScript tests | — |
-| `infra/` | docker compose, Caddy, CI and deploy scripts | — |
+| Folder                    | What it holds                                                      | Built with          |
+| ------------------------- | ------------------------------------------------------------------ | ------------------- |
+| `backend/`                | Spring Boot 4 / Java 25 modular monolith, Flyway migrations, tests | Gradle (Kotlin DSL) |
+| `apps/admin/`             | Back-office web app                                                | pnpm + Vite         |
+| `apps/register/`          | Register UI, shared by both shells                                 | pnpm + Vite         |
+| `apps/register-electron/` | Windows shell                                                      | electron-builder    |
+| `apps/register-android/`  | Android shell and Kotlin device plugin                             | Capacitor + Gradle  |
+| `packages/`               | `register-core`, `api-client`, `ui`, `i18n`                        | pnpm workspaces     |
+| `shared/test-vectors/`    | JSON cases read by both the Java and TypeScript tests              | —                   |
+| `infra/`                  | docker compose, Caddy, CI and deploy scripts                       | —                   |
 
 Whether the docs move into `docs/` here is still open (question Q-08 in the docs).
 
 ## Prerequisites
 
-Git, Docker Desktop, JDK 25 (Temurin), Node 22 LTS + pnpm 9, IntelliJ IDEA or VS Code.
+Git, Docker Desktop, Node 22 LTS (22.13 or newer) with Corepack, IntelliJ IDEA or VS Code.
+Gradle downloads JDK 25 itself; `corepack enable` gives you the pnpm version pinned in `package.json`.
 
 ## Working here
 
@@ -33,6 +34,22 @@ Git, Docker Desktop, JDK 25 (Temurin), Node 22 LTS + pnpm 9, IntelliJ IDEA or VS
 - Commits and pull request titles: Conventional Commits, e.g. `feat(iam): rotate refresh tokens on every use (AUTN-09)`.
 - Squash merge only. Details: `../Doc/branches.html` and `../Doc/repository.html`.
 - Rules for AI coding assistants: `AGENTS.md`.
+
+## Formatting and lint (SET-09)
+
+Style is checked by the build, so it never comes up in review.
+
+| What                                                                                                    | Check                                                                      | Fix                                          |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------- |
+| Java, Gradle and resource files in `backend/` (Spotless, google-java-format)                            | `./backend/gradlew -p backend spotlessCheck` (part of `check` and `build`) | `./backend/gradlew -p backend spotlessApply` |
+| Everything else: TypeScript, JSON, YAML, Markdown (Prettier)                                            | `pnpm format:check`                                                        | `pnpm format`                                |
+| TypeScript rules (ESLint): no `any`, no number arithmetic on money (INV-03), `register-core` stays pure | `pnpm lint`                                                                | by hand                                      |
+
+- `pnpm check` runs Prettier, ESLint and `pnpm lint:rules`, which proves the project's own ESLint rules
+  still fire (`tools/lint-rules.test.js`).
+- Java compiles with `-Xlint:all -Werror`: a compiler warning fails the build.
+- Wildcard imports fail `spotlessCheck`; `spotlessApply` can't fix them, so write the imports out.
+- Install the tools once with `pnpm install` at the repository root.
 
 Local setup commands are added as the build-order setup tasks (SET-02 onwards) land;
 the target is `../Doc/dev-guide.html#setup`.

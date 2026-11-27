@@ -8,20 +8,20 @@ import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.modulith.core.Violations;
 
 /**
- * Proves the boundary check in {@link ModularityTests} really fails on a forbidden dependency.
- * The fixture lives outside {@code com.devcity.retailos}, so it never touches the real modules.
+ * Proves the boundary check in {@link ModularityTests} really fails on a forbidden dependency. The
+ * fixture lives outside {@code com.devcity.retailos}, so it never touches the real modules.
  */
 class ModularityGuardTest {
 
-    @Test
-    void failsWhenAModuleUsesAnotherModulesInternalPackage() {
-        // The fixture is compiled with the tests, which ApplicationModules skips by default.
-        ImportOption includeTestClasses = location -> true;
-        var fixture = ApplicationModules.of("com.devcity.modulithfixture", includeTestClasses);
+  @Test
+  void failsWhenAModuleUsesAnotherModulesInternalPackage() {
+    // The fixture is compiled with the tests, which ApplicationModules skips by default.
+    ImportOption includeTestClasses = location -> true;
+    var fixture = ApplicationModules.of("com.devcity.modulithfixture", includeTestClasses);
 
-        assertThatThrownBy(fixture::verify)
-                .isInstanceOf(Violations.class)
-                .hasMessageContaining("OrderService")
-                .hasMessageContaining("internal.StockRepository");
-    }
+    assertThatThrownBy(fixture::verify)
+        .isInstanceOf(Violations.class)
+        .hasMessageContaining("OrderService")
+        .hasMessageContaining("internal.StockRepository");
+  }
 }

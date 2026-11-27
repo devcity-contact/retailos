@@ -6,13 +6,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 /** Bad (no-field-injection, no-setter-injection): dependencies not through the constructor. */
 public class ReceiptService {
 
-    @Autowired
-    private SaleRepository repository;
+  @Autowired private SaleRepository repository;
 
-    private Object printer;
+  private Object printer;
 
-    @Autowired
-    public void setPrinter(Object printer) {
-        this.printer = printer;
-    }
+  @Autowired
+  public void setPrinter(Object printer) {
+    this.printer = printer;
+  }
 }

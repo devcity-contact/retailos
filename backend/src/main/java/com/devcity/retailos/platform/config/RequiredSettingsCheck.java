@@ -15,37 +15,44 @@ import org.springframework.core.env.ConfigurableEnvironment;
  *
  * <p>Registered in {@code META-INF/spring.factories}, so it runs for the application and for tests.
  */
-public class RequiredSettingsCheck implements ApplicationContextInitializer<ConfigurableApplicationContext> {
+public class RequiredSettingsCheck
+    implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 
-    /** Settings that staging and prod read from environment variables. Absent keys are left to Spring. */
-    static final List<String> REQUIRED = List.of(
-            "spring.datasource.url",
-            "spring.datasource.username",
-            "spring.datasource.password",
-            "retailos.web.allowed-origins");
+  /**
+   * Settings that staging and prod read from environment variables. Absent keys are left to Spring.
+   */
+  static final List<String> REQUIRED =
+      List.of(
+          "spring.datasource.url",
+          "spring.datasource.username",
+          "spring.datasource.password",
+          "retailos.web.allowed-origins");
 
-    private static final Pattern PLACEHOLDER = Pattern.compile("Could not resolve placeholder '([^':]+)'");
+  private static final Pattern PLACEHOLDER =
+      Pattern.compile("Could not resolve placeholder '([^':]+)'");
 
-    @Override
-    public void initialize(ConfigurableApplicationContext context) {
-        List<String> missing = missingVariables(context.getEnvironment());
-        if (!missing.isEmpty()) {
-            throw new IllegalStateException("Missing environment variables: " + String.join(", ", missing)
-                    + ". Set them on the host (secret store or .env file); they are never written into the"
-                    + " application*.yml files.");
-        }
+  @Override
+  public void initialize(ConfigurableApplicationContext context) {
+    List<String> missing = missingVariables(context.getEnvironment());
+    if (!missing.isEmpty()) {
+      throw new IllegalStateException(
+          "Missing environment variables: "
+              + String.join(", ", missing)
+              + ". Set them on the host (secret store or .env file); they are never written into"
+              + " the application*.yml files.");
     }
+  }
 
-    static List<String> missingVariables(ConfigurableEnvironment environment) {
-        List<String> missing = new ArrayList<>();
-        for (String key : REQUIRED) {
-            try {
-                environment.getProperty(key);
-            } catch (IllegalArgumentException unresolved) {
-                Matcher name = PLACEHOLDER.matcher(String.valueOf(unresolved.getMessage()));
-                missing.add(name.find() ? name.group(1) : key);
-            }
-        }
-        return missing;
+  static List<String> missingVariables(ConfigurableEnvironment environment) {
+    List<String> missing = new ArrayList<>();
+    for (String key : REQUIRED) {
+      try {
+        environment.getProperty(key);
+      } catch (IllegalArgumentException unresolved) {
+        Matcher name = PLACEHOLDER.matcher(String.valueOf(unresolved.getMessage()));
+        missing.add(name.find() ? name.group(1) : key);
+      }
     }
+    return missing;
+  }
 }

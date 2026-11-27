@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 @ConfigurationPropertiesScan
 public class RetailOsApplication {
 
-    public static void main(String[] args) {
-        SpringApplication.run(RetailOsApplication.class, args);
-    }
+  public static void main(String[] args) {
+    SpringApplication.run(RetailOsApplication.class, args);
+  }
 }

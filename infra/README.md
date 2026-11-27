@@ -12,11 +12,11 @@ docker compose -f infra/docker-compose.yml ps        # postgres and s3 should sa
 ./backend/gradlew -p backend bootRun                 # the backend's local profile connects to it
 ```
 
-| Service | What it is | Address | Login |
-|---|---|---|---|
-| `postgres` | PostgreSQL 18 | `localhost:5432`, database `retailos` | `retailos` / `retailos` |
-| `s3` | S3-compatible storage (SeaweedFS) | `http://localhost:8333`, bucket `retailos-local` | access key `retailos-local`, secret key `retailos-local-secret` |
-| `mailpit` | Catches every e-mail | SMTP `localhost:1025`, inbox `http://localhost:8025` | none |
+| Service    | What it is                        | Address                                              | Login                                                           |
+| ---------- | --------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------- |
+| `postgres` | PostgreSQL 18                     | `localhost:5432`, database `retailos`                | `retailos` / `retailos`                                         |
+| `s3`       | S3-compatible storage (SeaweedFS) | `http://localhost:8333`, bucket `retailos-local`     | access key `retailos-local`, secret key `retailos-local-secret` |
+| `mailpit`  | Catches every e-mail              | SMTP `localhost:1025`, inbox `http://localhost:8025` | none                                                            |
 
 - `s3-init` runs once after `s3` is healthy, creates the bucket if needed and exits.
 - Every port listens on `127.0.0.1` only.
