@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "retailos-local",
+      "credentials": [
+        {
+          "accessKey": "retailos-local",
+          "secretKey": "retailos-local-secret"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

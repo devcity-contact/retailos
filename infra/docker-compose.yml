@@ -1,0 +1,78 @@
+# Local stack for development (SET-08): PostgreSQL 18, S3-compatible storage (SeaweedFS) and Mailpit.
+#
+#   docker compose -f infra/docker-compose.yml up -d      start (first run downloads the images)
+#   docker compose -f infra/docker-compose.yml ps         check that everything is healthy
+#   docker compose -f infra/docker-compose.yml down       stop, keep the data
+#   docker compose -f infra/docker-compose.yml down -v    stop and delete all local data
+#
+# Every port listens on 127.0.0.1 only, so nothing on your network can reach these services.
+# Values come from infra/.env (copy infra/.env.example); the defaults below match the backend's
+# local profile, so it works without a .env file too. Nothing here is a real secret.
+
+name: retailos
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-retailos}
+      POSTGRES_USER: ${POSTGRES_USER:-retailos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-retailos}
+    # pg_stat_statements is on in every environment (Tech stack › Data); migrations create the extension.
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "timezone=UTC"]
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # PostgreSQL 18 images keep their data in a versioned folder under /var/lib/postgresql.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  s3:
+    # SeaweedFS: Apache-2.0, S3-compatible. MinIO no longer publishes free images (Tech stack › Tools).
+    image: chrislusf/seaweedfs:4.55
+    command: ["server", "-dir=/data", "-ip.bind=0.0.0.0", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json"]
+    ports:
+      - "127.0.0.1:${S3_PORT:-8333}:8333"
+    volumes:
+      - s3-data:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status && wget -q -O /dev/null http://127.0.0.1:8888/"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  s3-init:
+    # One-off job: creates the local bucket if it doesn't exist yet, then exits.
+    image: chrislusf/seaweedfs:4.55
+    depends_on:
+      s3:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if echo "s3.bucket.list" | weed shell -master=s3:9333 | grep -qw "$${S3_BUCKET}"; then
+          echo "bucket $${S3_BUCKET} already exists"
+        else
+          echo "s3.bucket.create -name $${S3_BUCKET}" | weed shell -master=s3:9333 && echo "bucket $${S3_BUCKET} created"
+        fi
+    environment:
+      S3_BUCKET: ${S3_BUCKET:-retailos-local}
+    restart: "no"
+
+  mailpit:
+    # Catches every e-mail the backend sends; read them at http://localhost:8025.
+    image: axllent/mailpit:v1.34.0
+    environment:
+      MP_MAX_MESSAGES: 500
+    ports:
+      - "127.0.0.1:${SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+
+volumes:
+  postgres-data:
+  s3-data:
