@@ -5,7 +5,8 @@
  *
  * <p>Owns tables: {@code audit_log}.
  *
- * <p>Other modules use it only through {@code AuditApi} in this package (INV-08). Everything under {@code internal} is private.
+ * <p>Other modules use it only through {@code AuditApi} in this package (INV-08). Everything under
+ * {@code internal} is private.
  */
 @ApplicationModule(displayName = "Audit")
 package com.devcity.retailos.audit;

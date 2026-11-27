@@ -1,0 +1,6 @@
+# Prettier formats everything outside backend/ (Spotless formats the backend; see backend/build.gradle.kts).
+# Files listed in .gitignore are skipped too.
+backend/
+pnpm-lock.yaml
+# A copy of ../Doc/ai/AGENTS.md: change it there and copy it here, so it is never reformatted here.
+AGENTS.md

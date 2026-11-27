@@ -29,234 +29,331 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * SET-06: the architecture rules from the developer guide and "Layers inside a module" (ADR-015),
- * written once so {@link ArchitectureTest} runs them on the real code and {@link ArchitectureGuardTest}
- * proves each one fails on a bad example.
+ * written once so {@link ArchitectureTest} runs them on the real code and {@link
+ * ArchitectureGuardTest} proves each one fails on a bad example.
  *
- * <p>{@code root} is the package whose direct sub-packages are modules ({@code com.devcity.retailos}).
- * Every rule allows an empty code base, so rules for layers that don't exist yet still pass.
+ * <p>{@code root} is the package whose direct sub-packages are modules ({@code
+ * com.devcity.retailos}). Every rule allows an empty code base, so rules for layers that don't
+ * exist yet still pass.
  */
 final class ArchitectureRules {
 
-    private static final Set<String> FLOATING_POINT = Set.of("double", "float", "java.lang.Double", "java.lang.Float");
-    private static final String PLATFORM = "platform";
+  private static final Set<String> FLOATING_POINT =
+      Set.of("double", "float", "java.lang.Double", "java.lang.Float");
+  private static final String PLATFORM = "platform";
 
-    private ArchitectureRules() {}
+  private ArchitectureRules() {}
 
-    /** Every rule by a short, stable name (used in test names and by the guard test). */
-    static Map<String, ArchRule> all(String root) {
-        Map<String, ArchRule> rules = new LinkedHashMap<>();
-        rules.put("no-floating-point", noFloatingPoint());
-        rules.put("no-other-module-internals", noOtherModuleInternals(root));
-        rules.put("other-modules-only-from-services", otherModulesOnlyFromServices(root));
-        rules.put("web-skips-no-layer", webSkipsNoLayer());
-        rules.put("service-has-no-http", serviceHasNoHttp());
-        rules.put("repository-calls-no-upper-layer", repositoryCallsNoUpperLayer());
-        rules.put("model-calls-no-layer", modelCallsNoLayer());
-        rules.put("controllers-in-web", controllersInWeb());
-        rules.put("services-in-service", servicesInService());
-        rules.put("repositories-in-repository", repositoriesInRepository());
-        rules.put("entities-in-model", entitiesInModel());
-        rules.put("module-api-is-interface", moduleApiIsInterface(root));
-        rules.put("events-are-records", eventsAreRecords());
-        rules.put("no-field-injection", noFieldInjection());
-        rules.put("no-setter-injection", noSetterInjection());
-        return rules;
+  /** Every rule by a short, stable name (used in test names and by the guard test). */
+  static Map<String, ArchRule> all(String root) {
+    Map<String, ArchRule> rules = new LinkedHashMap<>();
+    rules.put("no-floating-point", noFloatingPoint());
+    rules.put("no-other-module-internals", noOtherModuleInternals(root));
+    rules.put("other-modules-only-from-services", otherModulesOnlyFromServices(root));
+    rules.put("web-skips-no-layer", webSkipsNoLayer());
+    rules.put("service-has-no-http", serviceHasNoHttp());
+    rules.put("repository-calls-no-upper-layer", repositoryCallsNoUpperLayer());
+    rules.put("model-calls-no-layer", modelCallsNoLayer());
+    rules.put("controllers-in-web", controllersInWeb());
+    rules.put("services-in-service", servicesInService());
+    rules.put("repositories-in-repository", repositoriesInRepository());
+    rules.put("entities-in-model", entitiesInModel());
+    rules.put("module-api-is-interface", moduleApiIsInterface(root));
+    rules.put("events-are-records", eventsAreRecords());
+    rules.put("no-field-injection", noFieldInjection());
+    rules.put("no-setter-injection", noSetterInjection());
+    return rules;
+  }
+
+  // ---- INV-03: money and quantities ------------------------------------------------------------
+
+  static ArchRule noFloatingPoint() {
+    return classes()
+        .should(
+            new ArchCondition<JavaClass>(
+                "not use double or float in fields, parameters or return types") {
+              @Override
+              public void check(JavaClass type, ConditionEvents events) {
+                type.getFields().stream()
+                    .filter(field -> isFloatingPoint(field.getRawType()))
+                    .forEach(field ->
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                field,
+                                field.getFullName() + " is " + field.getRawType().getName())));
+                type.getCodeUnits().stream()
+                    .filter(unit -> !unit.getModifiers().contains(JavaModifier.SYNTHETIC))
+                    .filter(ArchitectureRules::usesFloatingPoint)
+                    .forEach(unit ->
+                        events.add(
+                            SimpleConditionEvent.violated(
+                                unit, unit.getFullName() + " takes or returns double/float")));
+              }
+            })
+        .because(
+            "money and quantities are BigDecimal (Money, Quantity), never double or float (INV-03)")
+        .allowEmptyShould(true);
+  }
+
+  private static boolean usesFloatingPoint(JavaCodeUnit unit) {
+    return isFloatingPoint(unit.getRawReturnType())
+        || unit.getRawParameterTypes().stream().anyMatch(ArchitectureRules::isFloatingPoint);
+  }
+
+  private static boolean isFloatingPoint(JavaClass type) {
+    return FLOATING_POINT.contains(type.getName());
+  }
+
+  // ---- INV-08: modules
+  // ---------------------------------------------------------------------------
+
+  static ArchRule noOtherModuleInternals(String root) {
+    return classes()
+        .should(
+            new ArchCondition<JavaClass>("not use another module's internal package") {
+              @Override
+              public void check(JavaClass type, ConditionEvents events) {
+                String own = moduleOf(root, type);
+                if (own == null) {
+                  return;
+                }
+                for (Dependency dependency : type.getDirectDependenciesFromSelf()) {
+                  JavaClass target = dependency.getTargetClass();
+                  String other = moduleOf(root, target);
+                  if (other != null
+                      && !other.equals(own)
+                      && target.getPackageName().startsWith(root + "." + other + ".internal")) {
+                    events.add(
+                        SimpleConditionEvent.violated(dependency, dependency.getDescription()));
+                  }
+                }
+              }
+            })
+        .because("modules use each other only through the *Api, events and spi (INV-08)")
+        .allowEmptyShould(true);
+  }
+
+  static ArchRule otherModulesOnlyFromServices(String root) {
+    return classes()
+        .that()
+        .resideInAPackage("..internal..")
+        .and()
+        .resideOutsideOfPackage("..internal.service..")
+        .should(
+            new ArchCondition<JavaClass>("not use another business module") {
+              @Override
+              public void check(JavaClass type, ConditionEvents events) {
+                String own = moduleOf(root, type);
+                for (Dependency dependency : type.getDirectDependenciesFromSelf()) {
+                  String other = moduleOf(root, dependency.getTargetClass());
+                  if (other != null && !other.equals(own) && !other.equals(PLATFORM)) {
+                    events.add(
+                        SimpleConditionEvent.violated(dependency, dependency.getDescription()));
+                  }
+                }
+              }
+            })
+        .because(
+            "another module is called only from a service, through its *Api or events (ADR-015)")
+        .allowEmptyShould(true);
+  }
+
+  /**
+   * The module a class belongs to: the first package below {@code root}, or null outside any
+   * module.
+   */
+  static String moduleOf(String root, JavaClass type) {
+    String pkg = type.getPackageName();
+    if (!pkg.startsWith(root + ".")) {
+      return null;
     }
+    String rest = pkg.substring(root.length() + 1);
+    int dot = rest.indexOf('.');
+    return dot < 0 ? rest : rest.substring(0, dot);
+  }
 
-    // ---- INV-03: money and quantities ------------------------------------------------------------
+  // ---- Layers inside a module (ADR-015) ---------------------------------------------------------
 
-    static ArchRule noFloatingPoint() {
-        return classes().should(new ArchCondition<JavaClass>("not use double or float in fields, parameters or return types") {
-                    @Override
-                    public void check(JavaClass type, ConditionEvents events) {
-                        type.getFields().stream()
-                                .filter(field -> isFloatingPoint(field.getRawType()))
-                                .forEach(field -> events.add(SimpleConditionEvent.violated(field,
-                                        field.getFullName() + " is " + field.getRawType().getName())));
-                        type.getCodeUnits().stream()
-                                .filter(unit -> !unit.getModifiers().contains(JavaModifier.SYNTHETIC))
-                                .filter(ArchitectureRules::usesFloatingPoint)
-                                .forEach(unit -> events.add(SimpleConditionEvent.violated(unit,
-                                        unit.getFullName() + " takes or returns double/float")));
-                    }
-                })
-                .because("money and quantities are BigDecimal (Money, Quantity), never double or float (INV-03)")
-                .allowEmptyShould(true);
-    }
+  static ArchRule webSkipsNoLayer() {
+    return noClasses()
+        .that()
+        .resideInAPackage("..internal.web..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAPackage("..internal.repository..")
+        .because("a controller calls one service method and never skips the service (ADR-015)")
+        .allowEmptyShould(true);
+  }
 
-    private static boolean usesFloatingPoint(JavaCodeUnit unit) {
-        return isFloatingPoint(unit.getRawReturnType()) || unit.getRawParameterTypes().stream().anyMatch(ArchitectureRules::isFloatingPoint);
-    }
+  static ArchRule serviceHasNoHttp() {
+    DescribedPredicate<JavaClass> httpTypes =
+        resideInAnyPackage(
+                "..internal.web..",
+                "jakarta.servlet..",
+                "org.springframework.web.bind..",
+                "org.springframework.web.server..")
+            .or(belongToAnyOf(ResponseEntity.class, HttpStatus.class))
+            .as("controllers or HTTP types");
+    return noClasses()
+        .that()
+        .resideInAPackage("..internal.service..")
+        .should()
+        .dependOnClassesThat(httpTypes)
+        .because(
+            "services hold business rules and know nothing about HTTP requests, responses or status"
+                + " codes (ADR-015)")
+        .allowEmptyShould(true);
+  }
 
-    private static boolean isFloatingPoint(JavaClass type) {
-        return FLOATING_POINT.contains(type.getName());
-    }
+  static ArchRule repositoryCallsNoUpperLayer() {
+    return noClasses()
+        .that()
+        .resideInAPackage("..internal.repository..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAnyPackage("..internal.service..", "..internal.web..")
+        .because(
+            "repositories read and write the database and never call services or controllers"
+                + " (ADR-015)")
+        .allowEmptyShould(true);
+  }
 
-    // ---- INV-08: modules ---------------------------------------------------------------------------
+  static ArchRule modelCallsNoLayer() {
+    return noClasses()
+        .that()
+        .resideInAPackage("..internal.model..")
+        .should()
+        .dependOnClassesThat()
+        .resideInAnyPackage("..internal.repository..", "..internal.service..", "..internal.web..")
+        .because(
+            "entities and value objects never call repositories, services or controllers (ADR-015)")
+        .allowEmptyShould(true);
+  }
 
-    static ArchRule noOtherModuleInternals(String root) {
-        return classes().should(new ArchCondition<JavaClass>("not use another module's internal package") {
-                    @Override
-                    public void check(JavaClass type, ConditionEvents events) {
-                        String own = moduleOf(root, type);
-                        if (own == null) {
-                            return;
-                        }
-                        for (Dependency dependency : type.getDirectDependenciesFromSelf()) {
-                            JavaClass target = dependency.getTargetClass();
-                            String other = moduleOf(root, target);
-                            if (other != null && !other.equals(own) && target.getPackageName().startsWith(root + "." + other + ".internal")) {
-                                events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
-                            }
-                        }
-                    }
-                })
-                .because("modules use each other only through the *Api, events and spi (INV-08)")
-                .allowEmptyShould(true);
-    }
+  // ---- Naming and placement -------------------------------------------------------------------
 
-    static ArchRule otherModulesOnlyFromServices(String root) {
-        return classes().that().resideInAPackage("..internal..").and().resideOutsideOfPackage("..internal.service..")
-                .should(new ArchCondition<JavaClass>("not use another business module") {
-                    @Override
-                    public void check(JavaClass type, ConditionEvents events) {
-                        String own = moduleOf(root, type);
-                        for (Dependency dependency : type.getDirectDependenciesFromSelf()) {
-                            String other = moduleOf(root, dependency.getTargetClass());
-                            if (other != null && !other.equals(own) && !other.equals(PLATFORM)) {
-                                events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
-                            }
-                        }
-                    }
-                })
-                .because("another module is called only from a service, through its *Api or events (ADR-015)")
-                .allowEmptyShould(true);
-    }
+  static ArchRule controllersInWeb() {
+    return classes()
+        .that()
+        .areAnnotatedWith(RestController.class)
+        .or()
+        .areAnnotatedWith(Controller.class)
+        .should()
+        .resideInAPackage("..internal.web..")
+        .andShould()
+        .haveSimpleNameEndingWith("Controller")
+        .because("controllers live in internal/web and are named *Controller (ADR-015)")
+        .allowEmptyShould(true);
+  }
 
-    /** The module a class belongs to: the first package below {@code root}, or null outside any module. */
-    static String moduleOf(String root, JavaClass type) {
-        String pkg = type.getPackageName();
-        if (!pkg.startsWith(root + ".")) {
-            return null;
-        }
-        String rest = pkg.substring(root.length() + 1);
-        int dot = rest.indexOf('.');
-        return dot < 0 ? rest : rest.substring(0, dot);
-    }
+  static ArchRule servicesInService() {
+    return classes()
+        .that()
+        .areAnnotatedWith(Service.class)
+        .should()
+        .resideInAPackage("..internal.service..")
+        .because("services live in internal/service (ADR-015)")
+        .allowEmptyShould(true);
+  }
 
-    // ---- Layers inside a module (ADR-015) ---------------------------------------------------------
+  static ArchRule repositoriesInRepository() {
+    return classes()
+        .that()
+        .areAnnotatedWith(Repository.class)
+        .or()
+        .areAssignableTo("org.springframework.data.repository.Repository")
+        .should()
+        .resideInAPackage("..internal.repository..")
+        .andShould()
+        .haveSimpleNameEndingWith("Repository")
+        .because("repositories live in internal/repository and are named *Repository (ADR-015)")
+        .allowEmptyShould(true);
+  }
 
-    static ArchRule webSkipsNoLayer() {
-        return noClasses().that().resideInAPackage("..internal.web..")
-                .should().dependOnClassesThat().resideInAPackage("..internal.repository..")
-                .because("a controller calls one service method and never skips the service (ADR-015)")
-                .allowEmptyShould(true);
-    }
+  static ArchRule entitiesInModel() {
+    return classes()
+        .that()
+        .areAnnotatedWith("jakarta.persistence.Entity")
+        .or()
+        .areAnnotatedWith("jakarta.persistence.Embeddable")
+        .should()
+        .resideInAPackage("..internal.model..")
+        .because("entities live in internal/model and are never handed to another module (ADR-015)")
+        .allowEmptyShould(true);
+  }
 
-    static ArchRule serviceHasNoHttp() {
-        DescribedPredicate<JavaClass> httpTypes = resideInAnyPackage(
-                        "..internal.web..", "jakarta.servlet..", "org.springframework.web.bind..", "org.springframework.web.server..")
-                .or(belongToAnyOf(ResponseEntity.class, HttpStatus.class))
-                .as("controllers or HTTP types");
-        return noClasses().that().resideInAPackage("..internal.service..")
-                .should().dependOnClassesThat(httpTypes)
-                .because("services hold business rules and know nothing about HTTP requests, responses or status codes (ADR-015)")
-                .allowEmptyShould(true);
-    }
+  static ArchRule moduleApiIsInterface(String root) {
+    DescribedPredicate<JavaClass> inModuleRoot =
+        DescribedPredicate.describe(
+            "in a module's root package",
+            type ->
+                type.getPackageName().startsWith(root + ".")
+                    && type.getPackageName().indexOf('.', root.length() + 1) < 0);
+    return classes()
+        .that(inModuleRoot)
+        .and()
+        .haveSimpleNameEndingWith("Api")
+        .should()
+        .beInterfaces()
+        .because(
+            "other modules see only the *Api interface; a service in internal/service implements it"
+                + " (INV-08)")
+        .allowEmptyShould(true);
+  }
 
-    static ArchRule repositoryCallsNoUpperLayer() {
-        return noClasses().that().resideInAPackage("..internal.repository..")
-                .should().dependOnClassesThat().resideInAnyPackage("..internal.service..", "..internal.web..")
-                .because("repositories read and write the database and never call services or controllers (ADR-015)")
-                .allowEmptyShould(true);
-    }
+  static ArchRule eventsAreRecords() {
+    return classes()
+        .that()
+        .resideInAPackage("..events..")
+        .and()
+        .doNotHaveSimpleName("package-info")
+        .and()
+        .areNotNestedClasses()
+        .should(
+            new ArchCondition<JavaClass>("be records") {
+              @Override
+              public void check(JavaClass type, ConditionEvents events) {
+                boolean record =
+                    type.getRawSuperclass().map(s -> s.isEquivalentTo(Record.class)).orElse(false);
+                if (!record) {
+                  events.add(
+                      SimpleConditionEvent.violated(type, type.getName() + " is not a record"));
+                }
+              }
+            })
+        .because("events are immutable records (developer guide, Java conventions)")
+        .allowEmptyShould(true);
+  }
 
-    static ArchRule modelCallsNoLayer() {
-        return noClasses().that().resideInAPackage("..internal.model..")
-                .should().dependOnClassesThat().resideInAnyPackage("..internal.repository..", "..internal.service..", "..internal.web..")
-                .because("entities and value objects never call repositories, services or controllers (ADR-015)")
-                .allowEmptyShould(true);
-    }
+  // ---- Constructor injection only -------------------------------------------------------------
 
-    // ---- Naming and placement -------------------------------------------------------------------
+  static ArchRule noFieldInjection() {
+    return noFields()
+        .should()
+        .beAnnotatedWith("org.springframework.beans.factory.annotation.Autowired")
+        .orShould()
+        .beAnnotatedWith("org.springframework.beans.factory.annotation.Value")
+        .orShould()
+        .beAnnotatedWith("jakarta.inject.Inject")
+        .orShould()
+        .beAnnotatedWith("jakarta.annotation.Resource")
+        .because(
+            "dependencies come in through the constructor, so they are final and visible in tests")
+        .allowEmptyShould(true);
+  }
 
-    static ArchRule controllersInWeb() {
-        return classes().that().areAnnotatedWith(RestController.class).or().areAnnotatedWith(Controller.class)
-                .should().resideInAPackage("..internal.web..")
-                .andShould().haveSimpleNameEndingWith("Controller")
-                .because("controllers live in internal/web and are named *Controller (ADR-015)")
-                .allowEmptyShould(true);
-    }
+  static ArchRule noSetterInjection() {
+    return noMethods()
+        .should()
+        .beAnnotatedWith("org.springframework.beans.factory.annotation.Autowired")
+        .orShould()
+        .beAnnotatedWith("jakarta.inject.Inject")
+        .because("dependencies come in through the constructor, not setters")
+        .allowEmptyShould(true);
+  }
 
-    static ArchRule servicesInService() {
-        return classes().that().areAnnotatedWith(Service.class)
-                .should().resideInAPackage("..internal.service..")
-                .because("services live in internal/service (ADR-015)")
-                .allowEmptyShould(true);
-    }
-
-    static ArchRule repositoriesInRepository() {
-        return classes().that().areAnnotatedWith(Repository.class)
-                .or().areAssignableTo("org.springframework.data.repository.Repository")
-                .should().resideInAPackage("..internal.repository..")
-                .andShould().haveSimpleNameEndingWith("Repository")
-                .because("repositories live in internal/repository and are named *Repository (ADR-015)")
-                .allowEmptyShould(true);
-    }
-
-    static ArchRule entitiesInModel() {
-        return classes().that().areAnnotatedWith("jakarta.persistence.Entity")
-                .or().areAnnotatedWith("jakarta.persistence.Embeddable")
-                .should().resideInAPackage("..internal.model..")
-                .because("entities live in internal/model and are never handed to another module (ADR-015)")
-                .allowEmptyShould(true);
-    }
-
-    static ArchRule moduleApiIsInterface(String root) {
-        DescribedPredicate<JavaClass> inModuleRoot = DescribedPredicate.describe("in a module's root package",
-                type -> type.getPackageName().startsWith(root + ".") && type.getPackageName().indexOf('.', root.length() + 1) < 0);
-        return classes().that(inModuleRoot).and().haveSimpleNameEndingWith("Api")
-                .should().beInterfaces()
-                .because("other modules see only the *Api interface; a service in internal/service implements it (INV-08)")
-                .allowEmptyShould(true);
-    }
-
-    static ArchRule eventsAreRecords() {
-        return classes().that().resideInAPackage("..events..").and().doNotHaveSimpleName("package-info")
-                .and().areNotNestedClasses()
-                .should(new ArchCondition<JavaClass>("be records") {
-                    @Override
-                    public void check(JavaClass type, ConditionEvents events) {
-                        boolean record = type.getRawSuperclass().map(s -> s.isEquivalentTo(Record.class)).orElse(false);
-                        if (!record) {
-                            events.add(SimpleConditionEvent.violated(type, type.getName() + " is not a record"));
-                        }
-                    }
-                })
-                .because("events are immutable records (developer guide, Java conventions)")
-                .allowEmptyShould(true);
-    }
-
-    // ---- Constructor injection only -------------------------------------------------------------
-
-    static ArchRule noFieldInjection() {
-        return noFields().should().beAnnotatedWith("org.springframework.beans.factory.annotation.Autowired")
-                .orShould().beAnnotatedWith("org.springframework.beans.factory.annotation.Value")
-                .orShould().beAnnotatedWith("jakarta.inject.Inject")
-                .orShould().beAnnotatedWith("jakarta.annotation.Resource")
-                .because("dependencies come in through the constructor, so they are final and visible in tests")
-                .allowEmptyShould(true);
-    }
-
-    static ArchRule noSetterInjection() {
-        return noMethods().should().beAnnotatedWith("org.springframework.beans.factory.annotation.Autowired")
-                .orShould().beAnnotatedWith("jakarta.inject.Inject")
-                .because("dependencies come in through the constructor, not setters")
-                .allowEmptyShould(true);
-    }
-
-    /** All rule names, for parameterised tests. */
-    static Stream<String> names() {
-        return all("x").keySet().stream();
-    }
+  /** All rule names, for parameterised tests. */
+  static Stream<String> names() {
+    return all("x").keySet().stream();
+  }
 }

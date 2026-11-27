@@ -10,94 +10,117 @@ import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.context.ConfigurationPropertiesAutoConfiguration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 
-/** SET-07: the four profiles load, settings are checked at start-up, and secrets come only from the environment. */
+/**
+ * SET-07: the four profiles load, settings are checked at start-up, and secrets come only from the
+ * environment.
+ */
 class ConfigProfilesTest {
 
-    /** Stand-ins for the environment variables a staging or production host sets. */
-    static final String[] HOST_VARIABLES = {
-        "DB_URL=jdbc:postgresql://db:5432/retailos", "DB_USER=retailos_app", "DB_PASSWORD=from-the-secret-store",
-        "ADMIN_ORIGIN=https://admin.example.lk"
-    };
+  /** Stand-ins for the environment variables a staging or production host sets. */
+  static final String[] HOST_VARIABLES = {
+    "DB_URL=jdbc:postgresql://db:5432/retailos",
+    "DB_USER=retailos_app",
+    "DB_PASSWORD=from-the-secret-store",
+    "ADMIN_ORIGIN=https://admin.example.lk"
+  };
 
-    @EnableConfigurationProperties(RetailOsProperties.class)
-    static class Settings {}
+  @EnableConfigurationProperties(RetailOsProperties.class)
+  static class Settings {}
 
-    static ApplicationContextRunner withProfile(String profile) {
-        return new ApplicationContextRunner()
-                .withInitializer(new ConfigDataApplicationContextInitializer())
-                .withInitializer(new RequiredSettingsCheck())
-                .withConfiguration(AutoConfigurations.of(
-                        ConfigurationPropertiesAutoConfiguration.class, ValidationAutoConfiguration.class))
-                .withUserConfiguration(Settings.class)
-                .withSystemProperties("spring.profiles.active=" + profile);
-    }
+  static ApplicationContextRunner withProfile(String profile) {
+    return new ApplicationContextRunner()
+        .withInitializer(new ConfigDataApplicationContextInitializer())
+        .withInitializer(new RequiredSettingsCheck())
+        .withConfiguration(
+            AutoConfigurations.of(
+                ConfigurationPropertiesAutoConfiguration.class, ValidationAutoConfiguration.class))
+        .withUserConfiguration(Settings.class)
+        .withSystemProperties("spring.profiles.active=" + profile);
+  }
 
-    @ParameterizedTest(name = "{0}")
-    @CsvSource({"local, LOCAL", "test, TEST"})
-    void localAndTestNeedNoEnvironmentVariables(String profile, EnvironmentName expected) {
-        withProfile(profile).run(context -> {
-            assertThat(context).hasNotFailed();
-            assertThat(context.getBean(RetailOsProperties.class).environment()).isEqualTo(expected);
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({"local, LOCAL", "test, TEST"})
+  void localAndTestNeedNoEnvironmentVariables(String profile, EnvironmentName expected) {
+    withProfile(profile)
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          assertThat(context.getBean(RetailOsProperties.class).environment()).isEqualTo(expected);
         });
-    }
+  }
 
-    @ParameterizedTest(name = "{0}")
-    @CsvSource({"staging, STAGING", "prod, PROD"})
-    void stagingAndProdStartWhenTheHostSetsTheVariables(String profile, EnvironmentName expected) {
-        withProfile(profile).withSystemProperties(HOST_VARIABLES).run(context -> {
-            assertThat(context).hasNotFailed();
-            RetailOsProperties settings = context.getBean(RetailOsProperties.class);
-            assertThat(settings.environment()).isEqualTo(expected);
-            assertThat(settings.environment().isShared()).isTrue();
-            assertThat(settings.web().allowedOrigins()).containsExactly(URI.create("https://admin.example.lk"));
-            assertThat(context.getEnvironment().getProperty("spring.datasource.password")).isEqualTo("from-the-secret-store");
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({"staging, STAGING", "prod, PROD"})
+  void stagingAndProdStartWhenTheHostSetsTheVariables(String profile, EnvironmentName expected) {
+    withProfile(profile)
+        .withSystemProperties(HOST_VARIABLES)
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          RetailOsProperties settings = context.getBean(RetailOsProperties.class);
+          assertThat(settings.environment()).isEqualTo(expected);
+          assertThat(settings.environment().isShared()).isTrue();
+          assertThat(settings.web().allowedOrigins())
+              .containsExactly(URI.create("https://admin.example.lk"));
+          assertThat(context.getEnvironment().getProperty("spring.datasource.password"))
+              .isEqualTo("from-the-secret-store");
         });
-    }
+  }
 
-    @ParameterizedTest(name = "{0}")
-    @CsvSource({"staging", "prod"})
-    void stagingAndProdRefuseToStartWithoutTheVariablesAndNameThem(String profile) {
-        withProfile(profile).run(context -> assertThat(context)
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({"staging", "prod"})
+  void stagingAndProdRefuseToStartWithoutTheVariablesAndNameThem(String profile) {
+    withProfile(profile)
+        .run(context ->
+            assertThat(context)
                 .hasFailed()
                 .getFailure()
-                .hasMessageContaining("Missing environment variables: DB_URL, DB_USER, DB_PASSWORD, ADMIN_ORIGIN"));
-    }
+                .hasMessageContaining(
+                    "Missing environment variables: DB_URL, DB_USER, DB_PASSWORD, ADMIN_ORIGIN"));
+  }
 
-    @Test
-    void refusesToStartWithoutAnEnvironmentProfile() {
-        withProfile("").run(context -> assertThat(context)
+  @Test
+  void refusesToStartWithoutAnEnvironmentProfile() {
+    withProfile("")
+        .run(context ->
+            assertThat(context)
                 .hasFailed()
                 .getFailure()
                 .rootCause()
                 .hasMessageContaining("choose an environment profile"));
-    }
+  }
 
-    @Test
-    void businessDatesFollowSriLankaTime() {
-        withProfile("local").run(context ->
-                assertThat(context.getBean(RetailOsProperties.class).timeZone()).isEqualTo(ZoneId.of("Asia/Colombo")));
-    }
+  @Test
+  void businessDatesFollowSriLankaTime() {
+    withProfile("local")
+        .run(context ->
+            assertThat(context.getBean(RetailOsProperties.class).timeZone())
+                .isEqualTo(ZoneId.of("Asia/Colombo")));
+  }
 
-    @Test
-    void rejectsAnUnknownTimeZone() {
-        withProfile("local").withPropertyValues("retailos.time-zone=Mars/Olympus").run(context -> assertThat(context).hasFailed());
-    }
+  @Test
+  void rejectsAnUnknownTimeZone() {
+    withProfile("local")
+        .withPropertyValues("retailos.time-zone=Mars/Olympus")
+        .run(context -> assertThat(context).hasFailed());
+  }
 
-    @Test
-    void localUsesTheDockerComposeDatabaseUnlessOverridden() {
-        withProfile("local").run(context -> {
-            assertThat(context.getEnvironment().getProperty("spring.datasource.url"))
-                    .isEqualTo("jdbc:postgresql://localhost:5432/retailos");
+  @Test
+  void localUsesTheDockerComposeDatabaseUnlessOverridden() {
+    withProfile("local")
+        .run(context -> {
+          assertThat(context.getEnvironment().getProperty("spring.datasource.url"))
+              .isEqualTo("jdbc:postgresql://localhost:5432/retailos");
         });
-        withProfile("local").withSystemProperties("DB_URL=jdbc:postgresql://elsewhere:5432/retailos").run(context ->
-                assertThat(context.getEnvironment().getProperty("spring.datasource.url"))
-                        .isEqualTo("jdbc:postgresql://elsewhere:5432/retailos"));
-    }
+    withProfile("local")
+        .withSystemProperties("DB_URL=jdbc:postgresql://elsewhere:5432/retailos")
+        .run(context ->
+            assertThat(context.getEnvironment().getProperty("spring.datasource.url"))
+                .isEqualTo("jdbc:postgresql://elsewhere:5432/retailos"));
+  }
 }

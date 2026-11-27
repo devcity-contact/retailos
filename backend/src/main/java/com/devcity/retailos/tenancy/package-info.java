@@ -5,7 +5,8 @@
  *
  * <p>Owns tables: {@code tenant}, {@code tenant_module}, {@code branch}, {@code register}.
  *
- * <p>Other modules use it only through {@code TenancyApi} in this package (INV-08). Everything under {@code internal} is private.
+ * <p>Other modules use it only through {@code TenancyApi} in this package (INV-08). Everything
+ * under {@code internal} is private.
  */
 @ApplicationModule(displayName = "Tenancy")
 package com.devcity.retailos.tenancy;

@@ -15,7 +15,10 @@ Run from this folder (or add `-p backend` from the repository root):
 ./gradlew build          # compile, run the tests
 ./gradlew test           # tests only
 ./gradlew modulithVerify # module boundaries and architecture rules only, plus module docs
+./gradlew spotlessApply  # format the code (google-java-format); `build` fails until it's formatted
 ```
+
+`build` also fails on any compiler warning (`-Xlint:all -Werror`) and on wildcard imports.
 
 `modulithVerify` fails when a module uses another module's `internal` package or modules
 depend on each other in a circle (INV-08), or when an architecture rule is broken: `double`

@@ -1,6 +1,7 @@
 plugins {
     java
     alias(libs.plugins.spring.boot)
+    alias(libs.plugins.spotless)
 }
 
 group = "com.devcity.retailos"
@@ -45,7 +46,28 @@ dependencies {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     // -parameters: Spring reads parameter names for binding and @PreAuthorize expressions.
-    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:deprecation,unchecked"))
+    // -Xlint:all -Werror: every compiler warning fails the build (SET-09).
+    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:all", "-Werror"))
+}
+
+// Formatting (SET-09): google-java-format for Java, plain whitespace rules for the other files.
+// `./gradlew check` (and so `build`) fails on a badly formatted file; `./gradlew spotlessApply` fixes it.
+spotless {
+    java {
+        target("src/*/java/**/*.java")
+        googleJavaFormat(libs.versions.google.java.format.get()).reflowLongStrings()
+        formatAnnotations()
+        forbidWildcardImports()
+    }
+    format("misc") {
+        target(
+            "*.gradle.kts", "gradle/*.toml", "*.properties", "gradle/*.properties",
+            "src/**/*.yml", "src/**/*.yaml", "src/**/*.properties", "src/**/*.sql", "src/**/*.factories",
+        )
+        trimTrailingWhitespace()
+        leadingTabsToSpaces(4)
+        endWithNewline()
+    }
 }
 
 tasks.withType<Test>().configureEach {
@@ -61,7 +83,7 @@ tasks.bootRun {
 
 // Module boundaries and architecture rules on their own (INV-03, INV-08, ADR-015): ./gradlew modulithVerify
 // The same tests also run in `test`, so CI fails on a forbidden dependency either way.
-val modulithVerify by tasks.registering(Test::class) {
+tasks.register<Test>("modulithVerify") {
     description = "Checks the module boundaries and architecture rules, and writes the module docs to build/spring-modulith-docs."
     group = LifecycleBasePlugin.VERIFICATION_GROUP
     testClassesDirs = sourceSets.test.get().output.classesDirs

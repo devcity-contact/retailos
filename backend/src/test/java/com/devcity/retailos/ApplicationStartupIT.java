@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,53 +20,56 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** SET-03: the application starts against an empty PostgreSQL 18 and serves requests on virtual threads. */
+/**
+ * SET-03: the application starts against an empty PostgreSQL 18 and serves requests on virtual
+ * threads.
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
 @Import(ApplicationStartupIT.ThreadProbe.class)
 class ApplicationStartupIT {
 
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
+  @Container @ServiceConnection
+  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
 
-    @Autowired
-    JdbcClient jdbc;
+  @Autowired JdbcClient jdbc;
 
-    @LocalServerPort
-    int port;
+  @LocalServerPort int port;
 
-    @Test
-    void startsAgainstAnEmptyPostgres18Database() {
-        String version = jdbc.sql("show server_version").query(String.class).single();
-        Integer tables = jdbc.sql("select count(*) from information_schema.tables where table_schema = 'public'")
-                .query(Integer.class)
-                .single();
+  @Test
+  void startsAgainstAnEmptyPostgres18Database() {
+    String version = jdbc.sql("show server_version").query(String.class).single();
+    Integer tables =
+        jdbc.sql("select count(*) from information_schema.tables where table_schema = 'public'")
+            .query(Integer.class)
+            .single();
 
-        assertThat(version).startsWith("18");
-        assertThat(tables).isZero();
+    assertThat(version).startsWith("18");
+    assertThat(tables).isZero();
+  }
+
+  @Test
+  void handlesRequestsOnVirtualThreads() throws Exception {
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      HttpResponse<String> response =
+          client.send(
+              HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/test/thread"))
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+
+      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(response.body()).isEqualTo("virtual=true");
     }
+  }
 
-    @Test
-    void handlesRequestsOnVirtualThreads() throws Exception {
-        try (HttpClient client = HttpClient.newHttpClient()) {
-            HttpResponse<String> response = client.send(
-                    HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/test/thread")).build(),
-                    HttpResponse.BodyHandlers.ofString());
+  /** Test-only endpoint that reports the kind of thread serving the request. */
+  @TestConfiguration
+  @RestController
+  static class ThreadProbe {
 
-            assertThat(response.statusCode()).isEqualTo(200);
-            assertThat(response.body()).isEqualTo("virtual=true");
-        }
+    @GetMapping("/test/thread")
+    String thread() {
+      return "virtual=" + Thread.currentThread().isVirtual();
     }
-
-    /** Test-only endpoint that reports the kind of thread serving the request. */
-    @TestConfiguration
-    @RestController
-    static class ThreadProbe {
-
-        @GetMapping("/test/thread")
-        String thread() {
-            return "virtual=" + Thread.currentThread().isVirtual();
-        }
-    }
+  }
 }
