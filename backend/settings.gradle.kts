@@ -25,7 +25,8 @@ buildCache {
     local {
         isEnabled = true
     }
-    // A remote cache shared with CI is added with the CI pipeline (SET-10).
+    // CI keeps Gradle's caches between runs through the GitHub Actions cache (setup-gradle, SET-10).
+    // A remote cache server shared with developers isn't needed yet.
 }
 
 rootProject.name = "retailos-backend"
