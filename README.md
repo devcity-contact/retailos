@@ -32,7 +32,8 @@ Gradle downloads JDK 25 itself; `corepack enable` gives you the pnpm version pin
 - Trunk-based: `main` is always deployable; there is no `develop` branch.
 - Branch names: `<type>/<module>/<ticket>-<short-name>`, e.g. `feat/iam/AUTN-09-refresh-rotation`.
 - Commits and pull request titles: Conventional Commits, e.g. `feat(iam): rotate refresh tokens on every use (AUTN-09)`.
-- Squash merge only. Details: `../Doc/branches.html` and `../Doc/repository.html`.
+- Squash merge only, and only when the **CI result** check is green. GitHub doesn't block a red merge on our
+  plan yet, so this is a team rule. Details: `../Doc/branches.html` and `../Doc/repository.html`.
 - Rules for AI coding assistants: `AGENTS.md`.
 
 ## Formatting and lint (SET-09)
