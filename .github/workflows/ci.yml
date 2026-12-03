@@ -77,10 +77,43 @@ jobs:
           cache: pnpm
       - run: bash infra/ci/typescript.sh
 
+  # Security scans (SET-11) run on every change. Doc: security.html#sdlc
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # gitleaks reads the whole history, so a secret added and then deleted is still found.
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash infra/ci/secret-scan.sh
+
+  dependencies:
+    name: Dependency scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash infra/ci/dependency-scan.sh
+
+  static-analysis:
+    name: Static analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash infra/ci/static-analysis.sh
+
   # The one check to require before merging. Jobs skipped by the path filters count as passed.
   result:
     name: CI result
-    needs: [changes, backend, typescript]
+    needs: [changes, backend, typescript, secrets, dependencies, static-analysis]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
