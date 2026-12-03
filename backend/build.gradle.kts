@@ -76,6 +76,11 @@ tasks.withType<Test>().configureEach {
     systemProperty("spring.profiles.active", "test")
 }
 
+// Only the executable jar: the container image (SET-12, Dockerfile) copies the single jar in build/libs.
+tasks.jar {
+    enabled = false
+}
+
 // ./gradlew bootRun uses the local profile unless SPRING_PROFILES_ACTIVE says otherwise.
 tasks.bootRun {
     systemProperty("spring.profiles.active", providers.environmentVariable("SPRING_PROFILES_ACTIVE").getOrElse("local"))
