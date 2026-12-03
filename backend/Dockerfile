@@ -25,8 +25,10 @@ LABEL org.opencontainers.image.title="retailos-backend" \
       org.opencontainers.image.source="https://github.com/devcity-contact/retailos" \
       org.opencontainers.image.revision="${REVISION}"
 
+# Security fixes Alpine published after the base image was built (Trivy lists them otherwise; NFR-08).
 # A fixed numeric user, so platforms that require a non-root user can check it without a lookup.
-RUN addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app
+RUN apk upgrade --no-cache \
+    && addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app
 
 WORKDIR /app
 # Least-changing layers first. The files stay owned by root, so the app can't change its own code.
