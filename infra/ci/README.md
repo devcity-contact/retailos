@@ -1,4 +1,4 @@
-# CI scripts (SET-10, SET-11, SET-12)
+# CI and release scripts (SET-10 to SET-13)
 
 Each CI job is a plain script here, so the pipeline can move off GitHub Actions without a rewrite.
 `.github/workflows/ci.yml` only installs the tools, caches them and calls these scripts.
@@ -37,6 +37,28 @@ bash infra/ci/image-build.sh && bash infra/ci/image-smoke-test.sh
 
 To accept an image vulnerability for a while, add its ID to `.trivyignore` at the repository root, with
 a comment and an `exp:YYYY-MM-DD` date.
+
+## Releases (SET-13)
+
+Each app has its own version and tag: `backend-v1.4.0`, `admin-v1.3.0`, `register-v1.6.0` (semantic
+versioning). Pushing a tag runs `.github/workflows/release.yml`:
+
+1. `release-tag.sh` checks the tag's format and that it points to a commit on `main`.
+2. The backend checks and the image steps above run again on the tagged commit. The image gets the
+   version label and is pushed as `ghcr.io/devcity-contact/retailos-backend:<version>`.
+3. `release-publish.sh` creates the GitHub Release: the image digest, then the commit subjects that
+   changed `backend/` or `shared/test-vectors/` since the previous backend tag.
+
+Only the backend has a release build so far; an `admin-v*` or `register-v*` tag fails until those apps
+exist. To release, tag a commit on `main` whose **CI result** passed:
+
+```bash
+git switch main && git pull
+git tag -a backend-v0.1.0 -m "Backend 0.1.0"
+git push origin backend-v0.1.0
+```
+
+To preview the notes without creating a release: `RELEASE_DRY_RUN=1 bash infra/ci/release-publish.sh <tag> <digest>`.
 
 The last job, **CI result**, passes only when every job that ran passed. It is the one check to
 require before merging; jobs skipped by the path filters don't block it.

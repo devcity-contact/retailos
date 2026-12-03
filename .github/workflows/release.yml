@@ -1,0 +1,63 @@
+# Release builds (SET-13). Each app has its own tag: backend-v1.4.0, admin-v1.3.0, register-v1.6.0.
+# Every step is a script in infra/ci/. Docs: ../Doc/repository.html#releases
+# Only the backend has a release build so far; admin and register tags fail until their apps exist.
+name: Release
+
+on:
+  push:
+    tags: ["backend-v*", "admin-v*", "register-v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      # The GitHub Release.
+      contents: write
+      # The image in the container registry.
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All history and tags: release-tag.sh checks the tag is on main, and the notes start at the previous tag.
+          fetch-depth: 0
+          persist-credentials: false
+      - id: tag
+        run: bash infra/ci/release-tag.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+      # The same checks as a pull request, then the same image steps as main (SET-12), from the tagged commit.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+      - run: bash infra/ci/backend.sh
+      - run: bash infra/ci/image-build.sh
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+      - run: bash infra/ci/image-scan.sh
+      - run: bash infra/ci/image-smoke-test.sh
+      - name: Push to GitHub Container Registry
+        id: push
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          ACTOR: ${{ github.actor }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
+          bash infra/ci/image-push.sh "ghcr.io/${OWNER,,}/retailos-backend" "$VERSION"
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: bash infra/ci/release-publish.sh "$GITHUB_REF_NAME" "$DIGEST"

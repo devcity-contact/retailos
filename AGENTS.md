@@ -38,6 +38,7 @@ listed there without adding it (with a reason) in the same change; new datastore
 - New UI text: keys in `packages/i18n/{en,si,ta}.json`.
 - Audit entry for any action on money, stock, permissions or settings.
 - Reference requirement IDs (F-xxx, BR-xx, NFR-xx) in PRs; update the matching `../Doc/` page.
+- Pull requests: title is a Conventional Commit with the task ID (it becomes the squash commit); fill in `.github/pull_request_template.md`, including the security checklist.
 
 ## Never
 - Update or delete `sale*`, `payment`, `stock_movement`, `audit_log` rows.
