@@ -1,13 +1,16 @@
-# CI scripts (SET-10)
+# CI scripts (SET-10, SET-11)
 
 Each CI job is a plain script here, so the pipeline can move off GitHub Actions without a rewrite.
 `.github/workflows/ci.yml` only installs the tools, caches them and calls these scripts.
 
-| Script             | What it does                                                                                                       | Runs when                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
-| `changed-areas.sh` | Lists which areas a change touches                                                                                 | first, on every run                                |
-| `backend.sh`       | `./gradlew build modulithVerify`: Spotless, `-Werror` compile, unit and Testcontainers tests, boundaries, ArchUnit | `backend/**` or `shared/test-vectors/**` changed   |
-| `typescript.sh`    | `pnpm install --frozen-lockfile` and `pnpm check`: Prettier, ESLint, rule tests                                    | every run (formatting covers the whole repository) |
+| Script               | What it does                                                                                                       | Fails on                                    | Runs when                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- | -------------------------------------------------- |
+| `changed-areas.sh`   | Lists which areas a change touches                                                                                 | —                                           | first, on every run                                |
+| `backend.sh`         | `./gradlew build modulithVerify`: Spotless, `-Werror` compile, unit and Testcontainers tests, boundaries, ArchUnit | any failure                                 | `backend/**` or `shared/test-vectors/**` changed   |
+| `typescript.sh`      | `pnpm install --frozen-lockfile` and `pnpm check`: Prettier, ESLint, rule tests                                    | any failure                                 | every run (formatting covers the whole repository) |
+| `secret-scan.sh`     | gitleaks over the whole git history                                                                                | any secret                                  | every run                                          |
+| `dependency-scan.sh` | OSV-Scanner over every lockfile                                                                                    | a critical vulnerability (CVSS 9.0 or more) | every run                                          |
+| `static-analysis.sh` | Semgrep's open-source Java, TypeScript, JavaScript and React rules                                                 | an ERROR, HIGH or CRITICAL finding          | every run                                          |
 
 A change to `.github/workflows/` or `infra/ci/` runs everything.
 
@@ -15,3 +18,26 @@ The last job, **CI result**, passes only when every job that ran passed. It is t
 require before merging; jobs skipped by the path filters don't block it.
 
 Run a script locally from the repository root, for example `bash infra/ci/backend.sh`.
+The scan scripts need Docker: they run pinned scanner images from `lib.sh`.
+
+## When a scan fails
+
+- **Secret scan:** rotate the secret first; deleting it from the history doesn't make it safe again.
+  For a false positive, add a `gitleaks:allow` comment on that line.
+- **Dependency scan:** update the dependency. To accept a vulnerability for a while, add it to
+  `osv-scanner.toml` with a reason and an `ignoreUntil` date. Vulnerabilities that don't block
+  are still listed; fix high ones within 14 days (NFR-08).
+- **Static analysis:** fix the code. For a false positive, add `// nosemgrep: <rule-id>` with a reason.
+  Findings that don't block are listed in the job log.
+
+## Dependency updates (Renovate)
+
+`renovate.json` at the repository root. Renovate opens pull requests on Monday mornings (Sri Lanka time):
+
+- one for all patch updates, which merges itself once **CI result** is green;
+- one for all minor updates, reviewed by hand;
+- one per major update, which is planned work;
+- security fixes at any time, without waiting for Monday.
+
+It also updates the action SHAs in `ci.yml` and the scanner images in `lib.sh`, and lists everything on
+its Dependency Dashboard issue. It needs the Mend Renovate GitHub app installed on this repository.

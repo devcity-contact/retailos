@@ -1,0 +1,6 @@
+# Semgrep skips everything git ignores, plus these.
+:include .gitignore
+node_modules/
+build/
+.gradle/
+pnpm-lock.yaml
