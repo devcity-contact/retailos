@@ -6,6 +6,13 @@ set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 report="$(mktemp)"
 trap 'rm -f "$report"' EXIT
-run_in_repo "$SEMGREP_IMAGE" semgrep scan --metrics=off --json --quiet \
-  --config p/java --config p/typescript --config p/javascript --config p/react >"$report"
+status=0
+run_in_repo "$SEMGREP_IMAGE" semgrep scan --metrics=off --json \
+  --config p/java --config p/typescript --config p/javascript --config p/react >"$report" || status=$?
+if [[ $status -ne 0 ]]; then
+  # The gate prints the errors Semgrep put in its report; the scan itself still fails.
+  "$(python_cmd)" "$(dirname "$0")/scan-gate.py" semgrep "$report" || true
+  echo "::error::Semgrep failed (exit $status)."
+  exit "$status"
+fi
 "$(python_cmd)" "$(dirname "$0")/scan-gate.py" semgrep "$report"
