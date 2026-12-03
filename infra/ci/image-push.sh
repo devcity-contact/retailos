@@ -15,3 +15,5 @@ done
 digest="$(docker image inspect "$repository:$1" --format '{{index .RepoDigests 0}}')"
 echo "Pushed $digest (tags: $*)"
 echo "Deploy by digest, not by tag: $digest" >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+# For the release step (SET-13), which names the digest in the GitHub Release.
+echo "digest=$digest" >>"${GITHUB_OUTPUT:-/dev/null}"

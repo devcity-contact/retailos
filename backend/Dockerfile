@@ -20,10 +20,13 @@ RUN java -Djarmode=tools -jar application.jar extract --layers --destination ext
 FROM eclipse-temurin:25.0.5.1_2-jre-alpine-3.24@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89
 
 ARG REVISION=unknown
+# The release version (SET-13), e.g. 1.4.0; "dev" for builds from main.
+ARG VERSION=dev
 LABEL org.opencontainers.image.title="retailos-backend" \
       org.opencontainers.image.description="RetailOS backend: Spring Boot modular monolith" \
       org.opencontainers.image.source="https://github.com/devcity-contact/retailos" \
-      org.opencontainers.image.revision="${REVISION}"
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.version="${VERSION}"
 
 # Security fixes Alpine published after the base image was built (Trivy lists them otherwise; NFR-08).
 # A fixed numeric user, so platforms that require a non-root user can check it without a lookup.
