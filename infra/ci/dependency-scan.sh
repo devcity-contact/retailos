@@ -7,7 +7,7 @@ source "$(dirname "$0")/lib.sh"
 report="$(mktemp)"
 trap 'rm -f "$report"' EXIT
 status=0
-run_in_repo "$OSV_SCANNER_IMAGE" scan source --recursive --format json /repo >"$report" || status=$?
+run_in_repo "$OSV_SCANNER_IMAGE" scan source --recursive --format json /src >"$report" || status=$?
 # 0: nothing found. 1: vulnerabilities found (the gate decides). Anything else: the scan itself failed.
 if [[ $status -ne 0 && $status -ne 1 ]]; then
   echo "::error::OSV-Scanner failed (exit $status)."

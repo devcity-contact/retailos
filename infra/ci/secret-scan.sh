@@ -4,4 +4,4 @@
 # A real secret: rotate it first; removing it from the history doesn't make it safe again.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
-run_in_repo "$GITLEAKS_IMAGE" git --redact --no-banner --verbose --exit-code 1 /repo
+run_in_repo "$GITLEAKS_IMAGE" git --redact --no-banner --verbose --exit-code 1 /src

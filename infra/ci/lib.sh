@@ -11,16 +11,17 @@ SEMGREP_IMAGE="semgrep/semgrep:1.185.0@sha256:67518c174185a2043fdbed16c70631b792
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 
-# run_in_repo <image> <args...>: runs a scanner with the repository mounted read-only at /repo.
+# run_in_repo <image> <args...>: runs a scanner with the repository mounted read-only at /src.
 run_in_repo() {
   local image="$1" mount="$REPO_ROOT"
   shift
-  # Git Bash on Windows: Docker needs a Windows path, and MSYS must not rewrite /repo.
+  # Git Bash on Windows: Docker needs a Windows path, and MSYS must not rewrite /src.
   if command -v cygpath >/dev/null 2>&1; then mount="$(cygpath -w "$REPO_ROOT")"; fi
+  # /src is where the Semgrep image expects the code.
   # The checkout belongs to another user than the container's, so tell git it is safe to read.
   MSYS_NO_PATHCONV=1 docker run --rm \
     -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
-    -v "$mount:/repo:ro" -w /repo "$image" "$@"
+    -v "$mount:/src:ro" -w /src "$image" "$@"
 }
 
 # python: python3 on Linux and macOS, python on Windows.
