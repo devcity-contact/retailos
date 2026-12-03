@@ -20,6 +20,9 @@ Run from this folder (or add `-p backend` from the repository root):
 
 `build` also fails on any compiler warning (`-Xlint:all -Werror`) and on wildcard imports.
 
+The container image (`Dockerfile`) is built from the jar that `./gradlew bootJar` writes to `build/libs`.
+CI builds, scans and smoke-tests it on every backend change and pushes it from `main`; see `../infra/ci/README.md`.
+
 `modulithVerify` fails when a module uses another module's `internal` package or modules
 depend on each other in a circle (INV-08), or when an architecture rule is broken: `double`
 or `float` anywhere (INV-03), a controller calling a repository, HTTP types in a service,

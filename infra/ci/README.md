@@ -1,4 +1,4 @@
-# CI scripts (SET-10, SET-11)
+# CI scripts (SET-10, SET-11, SET-12)
 
 Each CI job is a plain script here, so the pipeline can move off GitHub Actions without a rewrite.
 `.github/workflows/ci.yml` only installs the tools, caches them and calls these scripts.
@@ -13,6 +13,30 @@ Each CI job is a plain script here, so the pipeline can move off GitHub Actions 
 | `static-analysis.sh` | Semgrep's open-source Java, TypeScript, JavaScript and React rules                                                 | an ERROR, HIGH or CRITICAL finding          | every run                                          |
 
 A change to `.github/workflows/` or `infra/ci/` runs everything.
+
+## Backend container image (SET-12)
+
+After the backend job passes, the **Backend image** job turns its tested jar into the image
+(`backend/Dockerfile`) and runs these scripts in order. Any failure stops it.
+
+| Script                | What it does                                                                                                                               | Fails on                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| `image-build.sh`      | Builds `retailos-backend:local` from the single jar in `backend/build/libs`: Spring Boot layers on a Temurin JRE 25 (Alpine), user `10001` | no jar, or more than one                                      |
+| `image-scan.sh`       | Trivy: vulnerabilities in the image's OS packages and Java libraries, and Dockerfile misconfigurations                                     | a CRITICAL vulnerability; a HIGH or CRITICAL misconfiguration |
+| `image-smoke-test.sh` | Starts the image against a throwaway PostgreSQL with the staging profile, a read-only filesystem and no Linux capabilities                 | it doesn't start, doesn't answer HTTP, or runs as root        |
+| `image-push.sh`       | Pushes to `ghcr.io/devcity-contact/retailos-backend` with the tags `main` and `sha-<first 12 of the commit>`                               | — (runs on `main` only)                                       |
+
+Deploy by digest, which the push step writes to the job summary, not by the `main` tag.
+
+To try it locally (needs Docker and about 1 GB free on Docker's disk):
+
+```bash
+./backend/gradlew -p backend bootJar
+bash infra/ci/image-build.sh && bash infra/ci/image-smoke-test.sh
+```
+
+To accept an image vulnerability for a while, add its ID to `.trivyignore` at the repository root, with
+a comment and an `exp:YYYY-MM-DD` date.
 
 The last job, **CI result**, passes only when every job that ran passed. It is the one check to
 require before merging; jobs skipped by the path filters don't block it.

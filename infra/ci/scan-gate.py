@@ -1,7 +1,8 @@
-"""Reads a scanner's JSON report, prints every finding, and fails on the ones that block a merge (SET-11).
+"""Reads a scanner's JSON report, prints every finding, and fails on the ones that block a merge (SET-11, SET-12).
 
     python scan-gate.py osv <report.json>      critical vulnerabilities (CVSS 9.0 or higher) block
     python scan-gate.py semgrep <report.json>  ERROR, HIGH and CRITICAL findings block
+    python scan-gate.py trivy <report.json>    CRITICAL vulnerabilities and HIGH or CRITICAL misconfigurations block
 """
 
 import json
@@ -9,6 +10,8 @@ import sys
 
 OSV_CRITICAL = 9.0
 SEMGREP_BLOCKING = {"ERROR", "HIGH", "CRITICAL"}
+TRIVY_VULN_BLOCKING = {"CRITICAL"}
+TRIVY_MISCONFIG_BLOCKING = {"HIGH", "CRITICAL"}
 
 
 def osv(report: dict) -> int:
@@ -43,16 +46,37 @@ def semgrep(report: dict) -> int:
     return blocking
 
 
+def trivy(report: dict) -> int:
+    blocking = 0
+    for result in report.get("Results") or []:
+        target = result.get("Target", "?")
+        for v in result.get("Vulnerabilities") or []:
+            severity = v.get("Severity", "?")
+            blocks = severity in TRIVY_VULN_BLOCKING
+            blocking += blocks
+            fixed = f"fixed in {v['FixedVersion']}" if v.get("FixedVersion") else "no fix yet"
+            print(f"{'BLOCKS' if blocks else 'listed':>6}  {severity:<8} {v.get('PkgName')}@{v.get('InstalledVersion')}"
+                  f"  {v.get('VulnerabilityID')}  {fixed}  ({target})")
+        for m in result.get("Misconfigurations") or []:
+            if m.get("Status", "FAIL") != "FAIL":
+                continue
+            severity = m.get("Severity", "?")
+            blocks = severity in TRIVY_MISCONFIG_BLOCKING
+            blocking += blocks
+            print(f"{'BLOCKS' if blocks else 'listed':>6}  {severity:<8} {m.get('ID')}  {m.get('Title')}  ({target})")
+    return blocking
+
+
 def main() -> int:
     kind, path = sys.argv[1], sys.argv[2]
     with open(path, encoding="utf-8") as f:
         text = f.read().strip()
     if not text:
-        # Both scanners print a JSON report even when they find nothing, so an empty one means the scan failed.
+        # Every scanner writes a JSON report even when it finds nothing, so an empty one means the scan failed.
         print(f"::error::{kind}: the scanner wrote no report.")
         return 1
     report = json.loads(text)
-    blocking = {"osv": osv, "semgrep": semgrep}[kind](report)
+    blocking = {"osv": osv, "semgrep": semgrep, "trivy": trivy}[kind](report)
     if blocking:
         print(f"::error::{kind}: {blocking} finding(s) block the merge.")
         return 1

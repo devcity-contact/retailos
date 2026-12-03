@@ -1,0 +1,3 @@
+# The image is built from the jar only (Dockerfile): send nothing else to Docker.
+*
+!build/libs/*.jar
