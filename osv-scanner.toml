@@ -1,0 +1,98 @@
+# Accepted dependency vulnerabilities (SET-11, NFR-08). Each entry has a reason and an expiry:
+# after `ignoreUntil` the scan reports it again. Remove an entry as soon as a fix is available.
+# Read by infra/ci/dependency-scan.sh (OSV-Scanner finds this file next to pnpm-lock.yaml).
+
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-3wwj-8j6r-q339"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-4pf9-5fpx-xmr6"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-6wwr-g865-f46r"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-72fp-85cc-g945"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-98v3-7xjr-fg83"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-9hmx-4f52-v64x"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-p96f-8xj2-g85p"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
+
+[[IgnoredVulns]]
+id = "GHSA-xm6h-2993-3ch9"
+ignoreUntil = 2027-02-02T00:00:00Z
+reason = "tar 7.5.24, pulled in only by @capacitor/cli (apps/register-android). The CLI uses it to unpack Capacitor's own native templates in `cap add` / `cap update`; it never handles an untrusted archive and is not in the APK. No 7.x release has the fixes (tar 8 does) and Capacitor 8 and 9 both require tar ^7. Accepted on 2026-12-04; recheck when Capacitor moves to tar 8."
