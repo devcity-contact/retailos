@@ -1,0 +1,17 @@
+{
+  "name": "@retailos/admin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Back-office web app.",
+  "type": "module",
+  "dependencies": {
+    "@retailos/api-client": "workspace:*",
+    "@retailos/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@retailos/register-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure TypeScript domain: cart, pricing, tax, sale, shift, sync.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

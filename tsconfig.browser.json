@@ -1,0 +1,8 @@
+{
+  // Apps and the UI package: browser code with React's JSX.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx"
+  }
+}

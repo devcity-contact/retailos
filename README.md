@@ -37,6 +37,30 @@ Gradle downloads JDK 25 itself; `corepack enable` gives you the pnpm version pin
   plan yet, so this is a team rule. Details: `../Doc/branches.html` and `../Doc/repository.html`.
 - Rules for AI coding assistants: `AGENTS.md`.
 
+## TypeScript workspace (WEB-01)
+
+pnpm workspaces (`pnpm-workspace.yaml`): every folder in `apps/` and `packages/` with a `package.json`.
+
+| Package                   | Folder                    | Uses                                | TypeScript settings                   |
+| ------------------------- | ------------------------- | ----------------------------------- | ------------------------------------- |
+| `@retailos/admin`         | `apps/admin/`             | `ui`, `api-client`                  | `tsconfig.browser.json`               |
+| `@retailos/register`      | `apps/register/`          | `register-core`, `ui`, `api-client` | `tsconfig.browser.json`               |
+| `@retailos/ui`            | `packages/ui/`            | —                                   | `tsconfig.browser.json`               |
+| `@retailos/api-client`    | `packages/api-client/`    | —                                   | `tsconfig.browser.json`               |
+| `@retailos/register-core` | `packages/register-core/` | —                                   | `tsconfig.pure.json`: no DOM, no Node |
+
+- One package uses another with `"@retailos/ui": "workspace:*"` and imports it as `@retailos/ui`. Packages
+  export their TypeScript source (`src/index.ts`); Vite compiles it in the app, so there is no build step
+  between packages.
+- Strict TypeScript for all of them comes from `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`,
+  no unused code, explicit `override`, and `import type` for types. `pnpm typecheck` checks every package.
+- `tools/typescript-rules.test.js` proves these settings still catch the mistakes they are there for.
+- Shared tool versions (TypeScript) are in the `catalog:` of `pnpm-workspace.yaml`; a package asks for one
+  with `"typescript": "catalog:"`.
+- Run a script in one package by its short name: `pnpm --filter admin typecheck`.
+- `apps/register-electron`, `apps/register-android` and `packages/i18n` join the workspace with their
+  own tasks.
+
 ## Formatting and lint (SET-09)
 
 Style is checked by the build, so it never comes up in review.
@@ -47,8 +71,8 @@ Style is checked by the build, so it never comes up in review.
 | Everything else: TypeScript, JSON, YAML, Markdown (Prettier)                                            | `pnpm format:check`                                                        | `pnpm format`                                |
 | TypeScript rules (ESLint): no `any`, no number arithmetic on money (INV-03), `register-core` stays pure | `pnpm lint`                                                                | by hand                                      |
 
-- `pnpm check` runs Prettier, ESLint and `pnpm lint:rules`, which proves the project's own ESLint rules
-  still fire (`tools/lint-rules.test.js`).
+- `pnpm check` runs Prettier, ESLint, `pnpm typecheck` and `pnpm lint:rules`, which proves the project's
+  own ESLint rules and TypeScript settings still fire (`tools/*.test.js`).
 - Java compiles with `-Xlint:all -Werror`: a compiler warning fails the build.
 - Wildcard imports fail `spotlessCheck`; `spotlessApply` can't fix them, so write the imports out.
 - Install the tools once with `pnpm install` at the repository root.

@@ -4,6 +4,12 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    typescript:
+      specifier: 5.9.3
+      version: 5.9.3
+
 importers:
 
   .:
@@ -24,11 +30,58 @@ importers:
         specifier: 3.10.1
         version: 3.10.1
       typescript:
-        specifier: 5.9.3
+        specifier: 'catalog:'
         version: 5.9.3
       typescript-eslint:
         specifier: 8.74.0
         version: 8.74.0(eslint@10.15.0)(typescript@5.9.3)
+
+  apps/admin:
+    dependencies:
+      '@retailos/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@retailos/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  apps/register:
+    dependencies:
+      '@retailos/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@retailos/register-core':
+        specifier: workspace:*
+        version: link:../../packages/register-core
+      '@retailos/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/api-client:
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/register-core:
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+
+  packages/ui:
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
 
 packages:
 

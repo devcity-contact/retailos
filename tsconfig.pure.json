@@ -1,0 +1,9 @@
+{
+  // register-core: plain TypeScript with no DOM and no Node, so they run unchanged in the
+  // browser, in Electron and on Android. Reaching for `window` or `process` is a type error here; go
+  // through a port instead (register-core/src/ports).
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"]
+  }
+}
