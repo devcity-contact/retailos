@@ -39,7 +39,36 @@ components from `@retailos/ui`.
 | `TextField`                                                               | Label always visible; `hint` and `error` are linked to the input for screen readers.                                                                            |
 | `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell` | Plain table in a card. `numeric` right-aligns money and quantities; `selected` tints a row.                                                                     |
 | `Dialog`, `DialogTrigger`, `DialogContent`, `DialogFooter`, `DialogClose` | Radix dialog: focus is trapped, Esc closes, focus returns. `title` is required.                                                                                 |
+| `Form`, `FormTextField`, `FormError`, `FormSubmit`, `useZodForm`          | The forms pattern below.                                                                                                                                        |
 | `ToastProvider`, `useToast`                                               | `toast({ title, tone, action })`; an Undo action instead of "Are you sure?". Alt+N focuses the toasts (F8 is Return on the register).                           |
+
+## Forms (WEB-05)
+
+React Hook Form holds the values, a zod schema checks them, and the server's errors land on the same
+fields. Money and quantities stay strings in the schema (INV-03).
+
+```tsx
+const schema = z.object({ name: z.string().trim().min(1).max(80) });
+const form = useZodForm(schema, { defaultValues: { name: "" } });
+
+<Form form={form} onSubmit={(values) => saveSupplier(values)}>
+  <FormTextField name="name" label={t("…")} />
+  <FormError />
+  <FormSubmit>{t("…")}</FormSubmit>
+</Form>;
+```
+
+- A field shows its error once it is left, then on every change; submitting checks them all and moves
+  focus to the first one. Messages come from `form.*` in `@retailos/i18n`, in the user's language; a
+  message written in the schema wins.
+- `onSubmit` throws `ApiError` (`@retailos/api-client`) on an error response:
+  - `VAL-001`: each `errors[]` entry goes on its field (`lines[0].qty` → `lines.0.qty`), focusing the
+    first. An entry for a field the form doesn't have goes to `FormError`, so none is lost.
+  - Any other code (`AUTH-003`, `PRC-001` …): its title shows in `FormError`, with the code.
+  - No connection (`fetch` throws `TypeError`): a "can't reach the server" message. The values stay.
+- Give every field a default value: server errors only go on fields the form's values have.
+- The pure logic is in `src/form-errors.ts`; `tools/form-errors.test.js` checks it against real zod
+  issues.
 
 See them all, in both themes: `pnpm --filter admin dev`, then http://localhost:5173/dev/ui (dev only).
 

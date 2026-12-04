@@ -24,7 +24,7 @@ Whether the docs move into `docs/` here is still open (question Q-08 in the docs
 
 ## Prerequisites
 
-Git, Docker Desktop, Node 22 LTS (22.13 or newer) with Corepack, IntelliJ IDEA or VS Code.
+Git, Docker Desktop, Node 22 LTS (22.18 or newer, which runs TypeScript directly) with Corepack, IntelliJ IDEA or VS Code.
 Gradle downloads JDK 25 itself; `corepack enable` gives you the pnpm version pinned in `package.json`.
 
 ## Working here

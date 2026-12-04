@@ -2,6 +2,7 @@
 // compare with the prototype (../Doc/prototype/), and the UI languages (WEB-04). Only in
 // `pnpm --filter admin dev`; a production build answers "Page not found". The page's own text isn't
 // translated: it is a developer page.
+import { ApiError, VALIDATION_FAILED } from "@retailos/api-client";
 import { LANGUAGES, setLanguage, useTranslation } from "@retailos/i18n";
 import {
   Button,
@@ -10,6 +11,10 @@ import {
   DialogContent,
   DialogFooter,
   DialogTrigger,
+  Form,
+  FormError,
+  FormSubmit,
+  FormTextField,
   Table,
   TableBody,
   TableCell,
@@ -18,11 +23,13 @@ import {
   TableRow,
   TextField,
   useToast,
+  useZodForm,
   type ButtonSize,
   type ButtonVariant,
 } from "@retailos/ui";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
+import { z } from "zod";
 import { i18n } from "../../i18n";
 
 export const Route = createFileRoute("/dev/ui")({
@@ -42,6 +49,107 @@ const rows = [
   { sku: "RCE-5KG", name: "Basmati rice 5 kg", stock: "8", price: "2,480.00" },
   { sku: "PCM-500", name: "Paracetamol 500 mg strip", stock: "120", price: "45.00" },
 ];
+
+// The forms pattern (WEB-05). Money and quantities stay strings (INV-03).
+const supplierSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  email: z.union([z.literal(""), z.email()]),
+  creditDays: z.string().regex(/^\d{1,3}$/),
+});
+
+type ServerReply = "ok" | "duplicate" | "unknownField" | "notAllowed" | "offline";
+
+const replies: { value: ServerReply; label: string }[] = [
+  { value: "ok", label: "Saves" },
+  { value: "duplicate", label: "VAL-001 on name" },
+  { value: "unknownField", label: "VAL-001, field not on screen" },
+  { value: "notAllowed", label: "AUTH-003" },
+  { value: "offline", label: "Network down" },
+];
+
+// What a fake server answers, to see each kind of error on the form.
+function fakeSave(reply: ServerReply): Promise<void> {
+  const problem = (code: string, title: string, status: number, errors = []) =>
+    new ApiError({ code, title, status, errors, requestId: "01JDEV" });
+  return new Promise((resolve, reject) =>
+    setTimeout(() => {
+      switch (reply) {
+        case "ok":
+          return resolve();
+        case "duplicate":
+          return reject(
+            new ApiError({
+              code: VALIDATION_FAILED,
+              title: "Validation failed",
+              status: 400,
+              errors: [
+                { field: "name", code: "UNIQUE", message: "A supplier with this name exists" },
+              ],
+            }),
+          );
+        case "unknownField":
+          return reject(
+            new ApiError({
+              code: VALIDATION_FAILED,
+              title: "Validation failed",
+              status: 400,
+              errors: [{ field: "address.city", code: "REQUIRED", message: "City is required" }],
+            }),
+          );
+        case "notAllowed":
+          return reject(problem("AUTH-003", "Permission denied", 403));
+        case "offline":
+          return reject(new TypeError("Failed to fetch"));
+      }
+    }, 400),
+  );
+}
+
+function SupplierForm() {
+  const toast = useToast();
+  const [reply, setReply] = useState<ServerReply>("duplicate");
+  const form = useZodForm(supplierSchema, {
+    defaultValues: { name: "", email: "", creditDays: "30" },
+  });
+
+  return (
+    <div className="grid gap-6 sm:grid-cols-[1fr_220px]">
+      <Form
+        form={form}
+        onSubmit={async (values) => {
+          await fakeSave(reply);
+          toast({ title: `Supplier ${values.name} saved` });
+        }}
+      >
+        <FormTextField name="name" label="Supplier name" />
+        <FormTextField name="email" label="E-mail" type="email" hint="Optional" />
+        <FormTextField name="creditDays" label="Credit days" inputMode="numeric" />
+        <FormError />
+        <div className="flex gap-3">
+          <FormSubmit>Save supplier</FormSubmit>
+          <Button onClick={() => form.reset()}>Reset</Button>
+        </div>
+      </Form>
+      <fieldset className="m-0 flex flex-col gap-2 rounded-card border border-border p-4">
+        <legend className="px-1 text-xs font-semibold uppercase tracking-[.06em] text-fg-muted">
+          Server answers
+        </legend>
+        {replies.map(({ value, label }) => (
+          <label key={value} className="flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="reply"
+              checked={reply === value}
+              onChange={() => setReply(value)}
+              className="accent-primary"
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+    </div>
+  );
+}
 
 function Gallery() {
   const toast = useToast();
@@ -91,6 +199,10 @@ function Gallery() {
           {t("admin.dashboard.title")} · {t("admin.notFound.title")} · {t("admin.notFound.back")}
         </p>
         <TextField label={t("admin.notFound.title")} defaultValue={t("admin.notFound.back")} />
+      </Section>
+
+      <Section title="Form">
+        <SupplierForm />
       </Section>
 
       <Section title="Buttons">
