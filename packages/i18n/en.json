@@ -1,0 +1,15 @@
+{
+  "ui": {
+    "close": "Close",
+    "notifications": "Notifications ({hotkey})"
+  },
+  "admin": {
+    "dashboard": {
+      "title": "Dashboard"
+    },
+    "notFound": {
+      "title": "Page not found",
+      "back": "Back to the dashboard"
+    }
+  }
+}

@@ -1,10 +1,11 @@
 // Entry of the admin web app (WEB-02): one QueryClient for server state and the type-safe router
-// generated from src/routes/ (../Doc/dev-guide.html#ts).
+// generated from src/routes/ (../Doc/dev-guide.html#ts). ./i18n starts the UI language (WEB-04).
 import { ToastProvider } from "@retailos/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import "./i18n";
 import { routeTree } from "./routeTree.gen";
 import "./styles.css";
 

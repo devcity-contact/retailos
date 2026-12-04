@@ -43,10 +43,11 @@ pnpm workspaces (`pnpm-workspace.yaml`): every folder in `apps/` and `packages/`
 
 | Package                   | Folder                    | Uses                                | TypeScript settings                   |
 | ------------------------- | ------------------------- | ----------------------------------- | ------------------------------------- |
-| `@retailos/admin`         | `apps/admin/`             | `ui`, `api-client`                  | `tsconfig.browser.json`               |
+| `@retailos/admin`         | `apps/admin/`             | `ui`, `i18n`, `api-client`          | `tsconfig.browser.json`               |
 | `@retailos/register`      | `apps/register/`          | `register-core`, `ui`, `api-client` | `tsconfig.browser.json`               |
-| `@retailos/ui`            | `packages/ui/`            | —                                   | `tsconfig.browser.json`               |
+| `@retailos/ui`            | `packages/ui/`            | `i18n`                              | `tsconfig.browser.json`               |
 | `@retailos/api-client`    | `packages/api-client/`    | —                                   | `tsconfig.browser.json`               |
+| `@retailos/i18n`          | `packages/i18n/`          | —                                   | `tsconfig.browser.json`               |
 | `@retailos/register-core` | `packages/register-core/` | —                                   | `tsconfig.pure.json`: no DOM, no Node |
 
 - One package uses another with `"@retailos/ui": "workspace:*"` and imports it as `@retailos/ui`. Packages
@@ -59,8 +60,7 @@ pnpm workspaces (`pnpm-workspace.yaml`): every folder in `apps/` and `packages/`
   one with `"typescript": "catalog:"`.
 - Run a script in one package by its short name: `pnpm --filter admin typecheck`, or start the admin app
   with `pnpm --filter admin dev` (`apps/admin/README.md`).
-- `apps/register-electron`, `apps/register-android` and `packages/i18n` join the workspace with their
-  own tasks.
+- `apps/register-electron` and `apps/register-android` join the workspace with their own tasks.
 
 ## Formatting and lint (SET-09)
 

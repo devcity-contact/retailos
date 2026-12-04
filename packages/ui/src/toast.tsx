@@ -1,3 +1,4 @@
+import { useTranslation } from "@retailos/i18n";
 import { Check, Info, X } from "lucide-react";
 import { Toast as ToastPrimitive } from "radix-ui";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
@@ -34,17 +35,15 @@ export interface ToastProviderProps {
   children: ReactNode;
   /**
    * Accessible name of the toast region; {hotkey} becomes the key that moves focus there. Alt+N,
-   * because the register's F-keys (F8 is Return) are taken (../Doc/ui-design.html). Translated with
-   * WEB-04.
+   * because the register's F-keys (F8 is Return) are taken (../Doc/ui-design.html). In the user's
+   * language by default.
    */
   label?: string;
 }
 
 /** Wrap the app once; then call useToast() anywhere below it. Toasts stack at the bottom centre. */
-export function ToastProvider({
-  children,
-  label = "Notifications ({hotkey})",
-}: ToastProviderProps) {
+export function ToastProvider({ children, label }: ToastProviderProps) {
+  const { t } = useTranslation();
   const [toasts, setToasts] = useState<(ToastOptions & { id: number })[]>([]);
 
   const show = useCallback<ShowToast>((toast) => {
@@ -105,7 +104,7 @@ export function ToastProvider({
         })}
         <ToastPrimitive.Viewport
           hotkey={["altKey", "KeyN"]}
-          label={label}
+          label={label ?? t("ui.notifications")}
           className="pointer-events-none fixed bottom-6 left-1/2 z-60 m-0 flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 list-none flex-col items-center gap-2 p-0 outline-none"
         />
       </ToastPrimitive.Provider>

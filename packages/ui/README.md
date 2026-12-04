@@ -27,8 +27,9 @@ components from `@retailos/ui`.
 - Text on a coloured tint uses the `*-text` shade (`text-success-text` on `bg-success-tint`); text on a
   green or orange fill is `text-charcoal`, never white. `tools/ui-tokens.test.js` checks contrast
   (WCAG 2.2 AA, 4.5:1) for every text pair in both themes, and that the two dark blocks match.
-- Inter is bundled (`@fontsource-variable/inter`), so it works offline. Sinhala and Tamil fonts come
-  with WEB-04.
+- Inter, Noto Sans Sinhala and Noto Sans Tamil are bundled (`@fontsource-variable/*`), so they work
+  offline; a browser downloads only the subsets a page uses. With `<html lang="si">` or `"ta"` the
+  body line height is 1.5, for the taller glyphs.
 
 ## Components
 
@@ -42,5 +43,5 @@ components from `@retailos/ui`.
 
 See them all, in both themes: `pnpm --filter admin dev`, then http://localhost:5173/dev/ui (dev only).
 
-Labels inside components ("Close", "Notifications") are English defaults until i18n arrives (WEB-04);
-each one is a prop, so the apps pass translated text.
+Labels inside components ("Close", "Notifications") come from `@retailos/i18n` in the user's
+language; each one is also a prop, to say something more specific.

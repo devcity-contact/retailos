@@ -35,7 +35,7 @@ listed there without adding it (with a reason) in the same change; new datastore
 - Run `./backend/gradlew -p backend test modulithVerify` and `pnpm -r test lint` before saying done.
 - New table: `tenant_id`, RLS policy, entry in `TenantIsolationIT`, expand-only Flyway script.
 - New endpoint: `@PreAuthorize` with a specific permission + a test that a cashier token is refused.
-- New UI text: keys in `packages/i18n/{en,si,ta}.json`.
+- New UI text: keys in `packages/i18n/{en,si,ta}.json`, read with `t()` from `@retailos/i18n`; list machine-drafted Sinhala and Tamil in `packages/i18n/review.json`.
 - New server message (error, e-mail): key in `backend/src/main/resources/i18n/messages{,_si,_ta}.properties`, read through `platform.i18n.Messages`; mark machine-drafted Sinhala and Tamil with `# draft`.
 - Audit entry for any action on money, stock, permissions or settings.
 - Reference requirement IDs (F-xxx, BR-xx, NFR-xx) in PRs; update the matching `../Doc/` page.

@@ -76,6 +76,12 @@ const mustFail = [
     'import { CompilerOptions } from "typescript";\nexport type O = CompilerOptions;\n',
     "TS1484",
   ],
+  [
+    "a UI text key that isn't in en.json",
+    ADMIN,
+    'import { useTranslation } from "@retailos/i18n";\nexport function F() {\n  const { t } = useTranslation();\n  return t("admin.no.such.key");\n}\n',
+    "TS2345",
+  ],
   ["register-core uses the DOM", CORE, "export const t = document.title;\n", "TS2584"],
   ["register-core uses Node", CORE, "export const e = process.env;\n", "TS2591"],
 ];
@@ -90,6 +96,11 @@ for (const [name, file, code, error] of mustFail) {
 const mustPass = [
   ["JSX in the admin app", ADMIN, "export const Hello = () => <p>Hello</p>;\n"],
   ["Vite types in the admin app", ADMIN, "export const mode: string = import.meta.env.MODE;\n"],
+  [
+    "a UI text key from en.json",
+    ADMIN,
+    'import { useTranslation } from "@retailos/i18n";\nexport function F() {\n  const { t } = useTranslation();\n  return t("admin.notFound.title");\n}\n',
+  ],
   ["an app uses the DOM", APP, "export const t = document.title;\n"],
   [
     "an app imports workspace packages",

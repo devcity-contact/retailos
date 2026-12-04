@@ -6,6 +6,7 @@
   "type": "module",
   "dependencies": {
     "@retailos/api-client": "workspace:*",
+    "@retailos/i18n": "workspace:*",
     "@retailos/ui": "workspace:*",
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-router": "1.170.46",

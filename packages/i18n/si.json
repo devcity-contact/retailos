@@ -1,0 +1,15 @@
+{
+  "ui": {
+    "close": "වසන්න",
+    "notifications": "දැනුම්දීම් ({hotkey})"
+  },
+  "admin": {
+    "dashboard": {
+      "title": "උපකරණ පුවරුව"
+    },
+    "notFound": {
+      "title": "පිටුව හමු නොවීය",
+      "back": "උපකරණ පුවරුවට ආපසු"
+    }
+  }
+}

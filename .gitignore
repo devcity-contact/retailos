@@ -25,6 +25,8 @@ coverage/
 .vite/
 *.tsbuildinfo
 .pnpm-store/
+# TanStack Router plugin scratch files (apps/admin)
+.tanstack/
 npm-debug.log*
 pnpm-debug.log*
 
