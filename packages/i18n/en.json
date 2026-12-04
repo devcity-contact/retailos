@@ -5,11 +5,50 @@
   },
   "admin": {
     "dashboard": {
-      "title": "Dashboard"
+      "title": "Dashboard",
+      "empty": "Today's sales, stock alerts and open exceptions will show here."
     },
     "notFound": {
       "title": "Page not found",
       "back": "Back to the dashboard"
+    },
+    "nav": {
+      "main": "Main",
+      "inventory": "Inventory",
+      "finance": "Finance",
+      "management": "Management",
+      "setup": "Setup",
+      "dashboard": "Dashboard",
+      "sales": "Sales",
+      "returns": "Returns",
+      "customers": "Customers",
+      "products": "Products",
+      "stock": "Stock",
+      "receiving": "Receiving",
+      "expiry": "Expiry",
+      "cash": "Cash & shifts",
+      "exceptions": "Exceptions",
+      "reports": "Reports",
+      "tax": "Tax",
+      "suppliers": "Suppliers",
+      "pricing": "Pricing",
+      "staff": "Staff",
+      "business": "Business",
+      "branches": "Branches",
+      "receipts": "Receipts",
+      "audit": "Audit log"
+    },
+    "shell": {
+      "navigation": "Main navigation",
+      "menu": "Menu",
+      "collapse": "Collapse sidebar",
+      "expand": "Expand sidebar",
+      "language": "Language",
+      "lightTheme": "Switch to light theme",
+      "darkTheme": "Switch to dark theme",
+      "branch": "Branch",
+      "allBranches": "All branches",
+      "comingSoon": "Coming soon"
     }
   },
   "form": {

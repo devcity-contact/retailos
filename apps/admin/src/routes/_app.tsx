@@ -1,0 +1,17 @@
+// Every signed-in page sits inside the admin shell (WEB-06). Pages outside it, such as sign-in
+// (A-01) and the dev gallery, are routes next to this one. `?branch=` picks the branch the pages
+// show; it is kept on every link inside the shell.
+import { createFileRoute, retainSearchParams } from "@tanstack/react-router";
+import { z } from "zod";
+import { AppShell } from "../shell/AppShell";
+
+const searchSchema = z.object({
+  /** A branch code such as CMB01; absent means all branches. */
+  branch: z.string().optional(),
+});
+
+export const Route = createFileRoute("/_app")({
+  validateSearch: searchSchema,
+  search: { middlewares: [retainSearchParams(["branch"])] },
+  component: AppShell,
+});

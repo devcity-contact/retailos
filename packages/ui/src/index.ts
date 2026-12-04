@@ -36,7 +36,9 @@ export {
   type FormMessage,
   type FormMessageKey,
 } from "./form-errors";
+export { Sheet, SheetClose, SheetContent, SheetTrigger, type SheetContentProps } from "./sheet";
 export { TextField, type TextFieldProps } from "./text-field";
+export { applyTheme, effectiveTheme, storedTheme, type ThemeChoice } from "./theme";
 export {
   ToastProvider,
   useToast,

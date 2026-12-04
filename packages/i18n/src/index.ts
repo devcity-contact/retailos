@@ -2,7 +2,7 @@
 // t("key"), with the key in en.json, si.json and ta.json at the root of this package. Keys are typed
 // from en.json, so t("a.missing.key") is a type error; tools/i18n-keys.test.js checks that Sinhala and
 // Tamil have every key, with the same {{placeholders}} and every plural form their language needs.
-import i18next, { type i18n } from "i18next";
+import i18next, { type i18n, type ParseKeys } from "i18next";
 import { initReactI18next } from "react-i18next";
 import en from "../en.json";
 import si from "../si.json";
@@ -10,6 +10,9 @@ import ta from "../ta.json";
 
 export { Trans, useTranslation } from "react-i18next";
 export type { i18n } from "i18next";
+
+/** Any key in en.json, e.g. "admin.dashboard.title": for a key passed around before t() reads it. */
+export type TranslationKey = ParseKeys;
 
 /** The UI languages, in switcher order (EN | සිං | தமி, as in the prototype). Each name is in its own
  * script and never translated. */
