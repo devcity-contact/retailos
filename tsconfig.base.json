@@ -1,0 +1,30 @@
+{
+  // Strict TypeScript for every app and package (WEB-01, ../Doc/dev-guide.html#ts).
+  // Each package's tsconfig.json extends tsconfig.browser.json or tsconfig.pure.json, never this file.
+  // tools/typescript-rules.test.js proves these settings still catch the mistakes they are here for.
+  "compilerOptions": {
+    "strict": true,
+    // list[0] and record[key] may be undefined: check before use.
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowUnreachableCode": false,
+
+    // Vite bundles the code; tsc only checks it. Workspace packages are consumed as TypeScript source.
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    // No global types unless a package asks for them (e.g. "vite/client" in an app).
+    "types": []
+  }
+}

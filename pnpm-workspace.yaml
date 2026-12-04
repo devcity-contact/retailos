@@ -1,0 +1,11 @@
+# pnpm workspaces (WEB-01): every folder under apps/ and packages/ that has a package.json.
+# Packages are named @retailos/<folder> and depend on each other with "workspace:*".
+# Folders that are only a README so far (apps/register-electron, apps/register-android,
+# packages/i18n) join when their task adds a package.json.
+packages:
+  - apps/*
+  - packages/*
+
+# One version for tools every package uses: a package asks for it with "catalog:".
+catalog:
+  typescript: 5.9.3

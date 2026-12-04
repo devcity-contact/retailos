@@ -1,7 +1,7 @@
 {
   "name": "retailos",
   "private": true,
-  "description": "Workspace root: formatting and lint for every TypeScript app and package (SET-09).",
+  "description": "Workspace root: formatting, lint and type checks for every app and package (SET-09, WEB-01).",
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "engines": {
@@ -12,7 +12,8 @@
     "format:check": "prettier --check .",
     "lint": "eslint --max-warnings 0 .",
     "lint:rules": "node --test \"tools/*.test.js\"",
-    "check": "pnpm format:check && pnpm lint && pnpm lint:rules"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm lint:rules",
+    "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -20,7 +21,7 @@
     "eslint-config-prettier": "10.1.9",
     "globals": "17.14.0",
     "prettier": "3.10.1",
-    "typescript": "5.9.3",
+    "typescript": "catalog:",
     "typescript-eslint": "8.74.0"
   }
 }

@@ -108,7 +108,7 @@ export default defineConfig([
                 "register-core never talks to a shell or the OS: go through the ports in register-core/src/ports.",
             },
             {
-              // Package names are set by WEB-01; keep this in step if the scope changes.
+              // Workspace package names (WEB-01, pnpm-workspace.yaml); keep this in step if the scope changes.
               group: ["@retailos/ui", "@retailos/ui/*", "**/apps/**"],
               message: "register-core does not depend on the UI package or on an app.",
             },
