@@ -2,17 +2,34 @@
   "name": "@retailos/register",
   "version": "0.0.0",
   "private": true,
-  "description": "Register UI, bundled into the Windows and Android shells.",
+  "description": "Register UI (React), bundled into the Windows (Electron) and Android (Capacitor) shells.",
   "type": "module",
   "dependencies": {
     "@retailos/api-client": "workspace:*",
+    "@retailos/i18n": "workspace:*",
     "@retailos/register-core": "workspace:*",
-    "@retailos/ui": "workspace:*"
+    "@retailos/ui": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:"
+    "@tailwindcss/vite": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "happy-dom": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   }
 }

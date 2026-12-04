@@ -57,7 +57,8 @@
     "admin.shell.branch",
     "admin.shell.allBranches",
     "admin.shell.comingSoon",
-    "admin.dashboard.empty"
+    "admin.dashboard.empty",
+    "register.start.setUp"
   ],
   "ta": [
     "ui.close",
@@ -116,6 +117,7 @@
     "admin.shell.branch",
     "admin.shell.allBranches",
     "admin.shell.comingSoon",
-    "admin.dashboard.empty"
+    "admin.dashboard.empty",
+    "register.start.setUp"
   ]
 }
