@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the admin web app (WEB-02): the static files the CDN serves. Lint and type checks run in
 # typescript.sh for every package; this script adds what only a build shows.
-# Needs Node 22.13+ and the pnpm version pinned in package.json.
+# Needs Node 22.18+ (it runs TypeScript tests directly) and the pnpm version pinned in package.json.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 

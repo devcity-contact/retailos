@@ -11,5 +11,24 @@
       "title": "Page not found",
       "back": "Back to the dashboard"
     }
+  },
+  "form": {
+    "required": "Required",
+    "tooShort_one": "Use at least {{count}} character",
+    "tooShort_other": "Use at least {{count}} characters",
+    "tooLong_one": "Use at most {{count}} character",
+    "tooLong_other": "Use at most {{count}} characters",
+    "tooSmall": "Must be at least {{minimum}}",
+    "tooSmallExclusive": "Must be more than {{minimum}}",
+    "tooBig": "Must be at most {{maximum}}",
+    "tooBigExclusive": "Must be less than {{maximum}}",
+    "tooFew_one": "Add at least {{count}} item",
+    "tooFew_other": "Add at least {{count}} items",
+    "tooMany_one": "Add at most {{count}} item",
+    "tooMany_other": "Add at most {{count}} items",
+    "invalidEmail": "Enter an e-mail address like name@example.lk",
+    "invalid": "Check this value",
+    "networkError": "Can't reach the server. What you entered is still here; try again when you're online.",
+    "unexpected": "Something went wrong. Try again."
   }
 }
