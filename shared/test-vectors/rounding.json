@@ -1,0 +1,134 @@
+{
+  "description": "Rounding cases for money (scale 4) and quantities (scale 3), HALF_UP (BR-03, INV-03). The server (Money, Quantity) and the register (decimal.js) must give these answers. Every value is a decimal string.",
+  "money": [
+    {
+      "input": "1250.5",
+      "expected": "1250.5000"
+    },
+    {
+      "input": "0.00005",
+      "expected": "0.0001"
+    },
+    {
+      "input": "0.00004",
+      "expected": "0.0000"
+    },
+    {
+      "input": "-0.00005",
+      "expected": "-0.0001"
+    },
+    {
+      "input": "2.34565",
+      "expected": "2.3457"
+    },
+    {
+      "input": "-2.34565",
+      "expected": "-2.3457"
+    },
+    {
+      "input": "0",
+      "expected": "0.0000"
+    }
+  ],
+  "quantity": [
+    {
+      "input": "1.2345",
+      "expected": "1.235"
+    },
+    {
+      "input": "1.2344",
+      "expected": "1.234"
+    },
+    {
+      "input": "-0.0005",
+      "expected": "-0.001"
+    },
+    {
+      "input": "2",
+      "expected": "2.000"
+    }
+  ],
+  "lineAmount": [
+    {
+      "unitPrice": "125.50",
+      "quantity": "0.333",
+      "expected": "41.7915"
+    },
+    {
+      "unitPrice": "333.3333",
+      "quantity": "3",
+      "expected": "999.9999"
+    },
+    {
+      "unitPrice": "0.3333",
+      "quantity": "0.335",
+      "expected": "0.1117"
+    },
+    {
+      "unitPrice": "99.99",
+      "quantity": "1.005",
+      "expected": "100.4900"
+    },
+    {
+      "unitPrice": "-12.3456",
+      "quantity": "2",
+      "expected": "-24.6912"
+    },
+    {
+      "unitPrice": "12.34565",
+      "quantity": "2",
+      "expected": "24.6914",
+      "note": "The unit price is rounded to 4 places before multiplying"
+    },
+    {
+      "unitPrice": "1.5",
+      "quantity": "0.0005",
+      "expected": "0.0015",
+      "note": "The quantity is rounded to 3 places (0.001) before multiplying"
+    }
+  ],
+  "roundedToCents": [
+    {
+      "amount": "12.345",
+      "expected": "12.3500"
+    },
+    {
+      "amount": "12.3449",
+      "expected": "12.3400"
+    },
+    {
+      "amount": "-12.345",
+      "expected": "-12.3500"
+    },
+    {
+      "amount": "0.005",
+      "expected": "0.0100"
+    },
+    {
+      "amount": "0.0049",
+      "expected": "0.0000"
+    },
+    {
+      "amount": "1250.5",
+      "expected": "1250.5000"
+    }
+  ],
+  "roundedToRupees": [
+    {
+      "amount": "1249.5",
+      "expected": "1250.0000"
+    },
+    {
+      "amount": "1249.4999",
+      "expected": "1249.0000"
+    },
+    {
+      "amount": "-0.5",
+      "expected": "-1.0000"
+    },
+    {
+      "amount": "0.4999",
+      "expected": "0.0000"
+    }
+  ]
+}

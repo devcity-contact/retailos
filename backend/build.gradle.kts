@@ -74,6 +74,9 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     // Tests run with the test profile (application-test.yml); the database comes from Testcontainers.
     systemProperty("spring.profiles.active", "test")
+    // The JSON cases shared with the TypeScript tests (e.g. rounding.json, CORE-01): a change there
+    // must rerun the tests, not reuse a cached result.
+    inputs.dir("../shared/test-vectors").withPropertyName("testVectors")
 }
 
 // Only the executable jar: the container image (SET-12, Dockerfile) copies the single jar in build/libs.
