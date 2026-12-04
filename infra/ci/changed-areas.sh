@@ -32,4 +32,6 @@ touches() {
 
 # Shared test vectors are read by the Java tests too.
 echo "backend=$(touches '^(backend/|shared/test-vectors/)')"
-# Areas for apps/admin, apps/register* and packages/ are added with their first build (WEB tasks).
+# The admin app is built from its own folder, the shared packages, and the workspace's root files.
+echo "admin=$(touches '^(apps/admin/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.[a-z]+\.json$)')"
+# Areas for apps/register* are added with their first build.

@@ -55,9 +55,10 @@ pnpm workspaces (`pnpm-workspace.yaml`): every folder in `apps/` and `packages/`
 - Strict TypeScript for all of them comes from `tsconfig.base.json`: `strict`, `noUncheckedIndexedAccess`,
   no unused code, explicit `override`, and `import type` for types. `pnpm typecheck` checks every package.
 - `tools/typescript-rules.test.js` proves these settings still catch the mistakes they are there for.
-- Shared tool versions (TypeScript) are in the `catalog:` of `pnpm-workspace.yaml`; a package asks for one
-  with `"typescript": "catalog:"`.
-- Run a script in one package by its short name: `pnpm --filter admin typecheck`.
+- Versions that several packages use are in the `catalog:` of `pnpm-workspace.yaml`; a package asks for
+  one with `"typescript": "catalog:"`.
+- Run a script in one package by its short name: `pnpm --filter admin typecheck`, or start the admin app
+  with `pnpm --filter admin dev` (`apps/admin/README.md`).
 - `apps/register-electron`, `apps/register-android` and `packages/i18n` join the workspace with their
   own tasks.
 

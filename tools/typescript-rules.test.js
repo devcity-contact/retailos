@@ -14,7 +14,14 @@ function errorCodes(code, file) {
   const packageDir = path.join(root, file.split("/").slice(0, 2).join("/"));
   const configFile = ts.findConfigFile(packageDir, ts.sys.fileExists, "tsconfig.json");
   const { config } = ts.readConfigFile(configFile, ts.sys.readFile);
-  const { options } = ts.parseJsonConfigFileContent(config, ts.sys, packageDir);
+  // The file name makes "types" (e.g. vite/client) resolve from the package, as tsc does.
+  const { options } = ts.parseJsonConfigFileContent(
+    config,
+    ts.sys,
+    packageDir,
+    undefined,
+    configFile,
+  );
 
   const snippet = path.join(root, file).replaceAll("\\", "/");
   const host = ts.createCompilerHost(options);
@@ -32,6 +39,7 @@ function errorCodes(code, file) {
 
 const CORE = "packages/register-core/src/guard.ts";
 const APP = "apps/register/src/guard.ts";
+const ADMIN = "apps/admin/src/guard.tsx";
 
 const mustFail = [
   ["implicit any", CORE, "export const f = (x) => x;\n", "TS7006"],
@@ -80,6 +88,8 @@ for (const [name, file, code, error] of mustFail) {
 }
 
 const mustPass = [
+  ["JSX in the admin app", ADMIN, "export const Hello = () => <p>Hello</p>;\n"],
+  ["Vite types in the admin app", ADMIN, "export const mode: string = import.meta.env.MODE;\n"],
   ["an app uses the DOM", APP, "export const t = document.title;\n"],
   [
     "an app imports workspace packages",

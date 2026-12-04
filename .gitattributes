@@ -22,3 +22,4 @@
 
 # Generated code: collapsed in GitHub diffs
 packages/api-client/src/generated/** linguist-generated=true
+**/routeTree.gen.ts linguist-generated=true
