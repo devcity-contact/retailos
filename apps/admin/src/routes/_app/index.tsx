@@ -2,11 +2,16 @@
 import { useTranslation } from "@retailos/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/")({
+export const Route = createFileRoute("/_app/")({
+  staticData: { titleKey: "admin.dashboard.title" },
   component: Dashboard,
 });
 
 function Dashboard() {
   const { t } = useTranslation();
-  return <h1>{t("admin.dashboard.title")}</h1>;
+  return (
+    <section className="rounded-card border border-divider bg-surface p-8 text-fg-muted shadow-card">
+      {t("admin.dashboard.empty")}
+    </section>
+  );
 }

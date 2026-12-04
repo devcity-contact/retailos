@@ -17,7 +17,7 @@
     "@fontsource-variable/noto-sans-tamil": "5.3.0",
     "@hookform/resolvers": "7.0.10",
     "@retailos/i18n": "workspace:*",
-    "lucide-react": "1.87.0",
+    "lucide-react": "catalog:",
     "radix-ui": "1.8.1",
     "react-hook-form": "7.92.0",
     "zod": "catalog:"
