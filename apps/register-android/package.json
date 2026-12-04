@@ -5,11 +5,11 @@
   "description": "Android shell for the register (Capacitor): wraps apps/register's build into an APK or AAB.",
   "type": "module",
   "dependencies": {
-    "@capacitor/android": "8.3.7",
-    "@capacitor/core": "8.3.7"
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.3.7",
+    "@capacitor/cli": "8.6.3",
     "typescript": "catalog:"
   },
   "scripts": {
