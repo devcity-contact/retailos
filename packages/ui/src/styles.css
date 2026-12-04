@@ -1,0 +1,122 @@
+/*
+ * @retailos/ui styles (WEB-03). An app imports Tailwind, then this file:
+ *   @import "tailwindcss";
+ *   @import "@retailos/ui/styles.css";
+ * Tailwind's default colours are switched off: use the token names below (bg-surface, text-fg-muted,
+ * border-border, bg-primary …), so a brand change stays a change in tokens/tokens.css.
+ */
+@import "@fontsource-variable/inter";
+@import "../tokens/tokens.css";
+
+/* Tailwind finds the classes used by these components. */
+@source "./";
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-page: var(--bg);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-hover: var(--hover);
+  --color-media: var(--media);
+  --color-border: var(--border);
+  --color-divider: var(--divider);
+
+  --color-fg: var(--text);
+  --color-fg-muted: var(--text-2);
+  --color-fg-faint: var(--text-3);
+  --color-on-primary: var(--on-primary);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-primary-tint: var(--primary-tint);
+  --color-primary-text: var(--primary-text);
+
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-tint: var(--warning-tint);
+  --color-error: var(--error);
+  --color-error-text: var(--error-text);
+  --color-error-tint: var(--error-tint);
+
+  --color-inverse: var(--inverse);
+  --color-inverse-fg: var(--inverse-text);
+  --color-inverse-accent: var(--inverse-accent);
+  --color-scrim: var(--scrim);
+  /* Fixed: the dark text on a green or orange fill, in both themes (never white on green). */
+  --color-charcoal: #272932;
+
+  --color-tile-blue: var(--tile-blue);
+  --color-tile-green: var(--tile-green);
+  --color-tile-orange: var(--tile-orange);
+  --color-tile-purple: var(--tile-purple);
+  --color-tile-pink: var(--tile-pink);
+  --color-tile-teal: var(--tile-teal);
+  --color-tile-yellow: var(--tile-yellow);
+  --color-icon-blue: var(--icon-blue);
+  --color-icon-green: var(--icon-green);
+  --color-icon-orange: var(--icon-orange);
+  --color-icon-purple: var(--icon-purple);
+  --color-icon-pink: var(--icon-pink);
+  --color-icon-teal: var(--icon-teal);
+  --color-icon-yellow: var(--icon-yellow);
+
+  --font-sans: var(--font);
+  --font-mono: var(--mono);
+
+  /* Badges 6, inputs 10, buttons and toasts 12, cards 16, dialogs 20 (prototype). */
+  --radius-badge: 6px;
+  --radius-control: 10px;
+  --radius-button: 12px;
+  --radius-card: 16px;
+  --radius-modal: 20px;
+
+  --shadow-card: var(--shadow-card);
+  --shadow-hover: var(--shadow-hover);
+  --shadow-modal: var(--shadow-modal);
+
+  --animate-fade: fade 150ms ease-out;
+  --animate-pop: pop 150ms ease-out;
+  --animate-rise: rise 200ms ease-out;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Tailwind's translate-* classes use the separate translate property, so scale composes with them. */
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@layer base {
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font: 15px/22px var(--font);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
