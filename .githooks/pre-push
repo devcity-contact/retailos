@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Optional Git hook (SET-15): refuses to push a branch whose name CI would fail (infra/ci/branch-name.sh).
+# Turn it on once per clone: git config core.hooksPath .githooks
+# Skip it once with: git push --no-verify
+set -euo pipefail
+
+zero='0000000000000000000000000000000000000000'
+status=0
+# Git sends one line per ref being pushed: <local ref> <local sha> <remote ref> <remote sha>.
+while read -r _ local_sha remote_ref _; do
+  # Deleting a branch, and pushing tags, are not checked.
+  if [[ "$local_sha" == "$zero" || "$remote_ref" != refs/heads/* ]]; then
+    continue
+  fi
+  if ! bash "$(git rev-parse --show-toplevel)/infra/ci/branch-name.sh" "${remote_ref#refs/heads/}"; then
+    status=1
+  fi
+done
+exit $status

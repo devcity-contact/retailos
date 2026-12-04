@@ -30,7 +30,8 @@ Gradle downloads JDK 25 itself; `corepack enable` gives you the pnpm version pin
 ## Working here
 
 - Trunk-based: `main` is always deployable; there is no `develop` branch.
-- Branch names: `<type>/<module>/<ticket>-<short-name>`, e.g. `feat/iam/AUTN-09-refresh-rotation`.
+- Branch names: `<type>/<module>/<ticket>-<short-name>`, e.g. `feat/iam/AUTN-09-refresh-rotation`, at most
+  60 characters. CI checks them; `git config core.hooksPath .githooks` checks them before every push too.
 - Commits and pull request titles: Conventional Commits, e.g. `feat(iam): rotate refresh tokens on every use (AUTN-09)`.
 - Squash merge only, and only when the **CI result** check is green. GitHub doesn't block a red merge on our
   plan yet, so this is a team rule. Details: `../Doc/branches.html` and `../Doc/repository.html`.

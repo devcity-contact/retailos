@@ -1,18 +1,35 @@
-# CI and release scripts (SET-10 to SET-13)
+# CI and release scripts (SET-10 to SET-15)
 
 Each CI job is a plain script here, so the pipeline can move off GitHub Actions without a rewrite.
 `.github/workflows/ci.yml` only installs the tools, caches them and calls these scripts.
 
-| Script               | What it does                                                                                                       | Fails on                                    | Runs when                                          |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- | -------------------------------------------------- |
-| `changed-areas.sh`   | Lists which areas a change touches                                                                                 | —                                           | first, on every run                                |
-| `backend.sh`         | `./gradlew build modulithVerify`: Spotless, `-Werror` compile, unit and Testcontainers tests, boundaries, ArchUnit | any failure                                 | `backend/**` or `shared/test-vectors/**` changed   |
-| `typescript.sh`      | `pnpm install --frozen-lockfile` and `pnpm check`: Prettier, ESLint, rule tests                                    | any failure                                 | every run (formatting covers the whole repository) |
-| `secret-scan.sh`     | gitleaks over the whole git history                                                                                | any secret                                  | every run                                          |
-| `dependency-scan.sh` | OSV-Scanner over every lockfile                                                                                    | a critical vulnerability (CVSS 9.0 or more) | every run                                          |
-| `static-analysis.sh` | Semgrep's open-source Java, TypeScript, JavaScript and React rules                                                 | an ERROR, HIGH or CRITICAL finding          | every run                                          |
+| Script               | What it does                                                                                                       | Fails on                                                                        | Runs when                                          |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `changed-areas.sh`   | Lists which areas a change touches                                                                                 | —                                                                               | first, on every run                                |
+| `branch-name.sh`     | Checks the pull request's branch name (SET-15), after `branch-name-test.sh` tests the check itself                 | a name that breaks `../Doc/branches.html#check` or is longer than 60 characters | pull requests only                                 |
+| `backend.sh`         | `./gradlew build modulithVerify`: Spotless, `-Werror` compile, unit and Testcontainers tests, boundaries, ArchUnit | any failure                                                                     | `backend/**` or `shared/test-vectors/**` changed   |
+| `typescript.sh`      | `pnpm install --frozen-lockfile` and `pnpm check`: Prettier, ESLint, rule tests                                    | any failure                                                                     | every run (formatting covers the whole repository) |
+| `secret-scan.sh`     | gitleaks over the whole git history                                                                                | any secret                                                                      | every run                                          |
+| `dependency-scan.sh` | OSV-Scanner over every lockfile                                                                                    | a critical vulnerability (CVSS 9.0 or more)                                     | every run                                          |
+| `static-analysis.sh` | Semgrep's open-source Java, TypeScript, JavaScript and React rules                                                 | an ERROR, HIGH or CRITICAL finding                                              | every run                                          |
 
 A change to `.github/workflows/` or `infra/ci/` runs everything.
+
+## Branch names (SET-15)
+
+A branch is `<type>/<module>/<ticket>-<short-name>`, at most 60 characters, e.g.
+`feat/iam/AUTN-09-refresh-rotation` (rules: `../Doc/branches.html#naming`). The **Branch name** job fails
+a pull request whose branch doesn't follow it; the error says which part is wrong. Rename the branch with
+`git branch -m <new-name>`, push it and open a new pull request, since GitHub can't move a pull request to
+another branch. Release branches (`release/register-1.6`) pass, and so do Renovate's own `renovate/…` branches.
+
+To catch a wrong name before pushing, turn on the hook in `.githooks/` once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+`git push --no-verify` skips it once. Test the check after changing it: `bash infra/ci/branch-name-test.sh`.
 
 ## Backend container image (SET-12)
 
