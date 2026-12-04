@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Builds the admin web app (WEB-02): the static files the CDN serves. Lint and type checks run in
-# typescript.sh for every package; this script adds what only a build shows.
-# Needs Node 22.18+ (it runs TypeScript tests directly) and the pnpm version pinned in package.json.
+# Builds the admin web app (WEB-02): the static files the CDN serves, and runs the browser tests on
+# them (WEB-07). Lint, type checks and unit tests run in typescript.sh for every package; this script
+# adds what only a build shows.
+# Needs Node 22.13+ and the pnpm version pinned in package.json. Locally the browser tests need a
+# browser: set PLAYWRIGHT_CHANNEL=msedge or chrome, or run `pnpm --filter admin exec playwright install chromium`.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -20,4 +22,10 @@ if grep -Eo '<script[^>]*>' apps/admin/dist/index.html | grep -vq 'src='; then
   echo "::error::apps/admin/dist/index.html has an inline <script>; the CSP would block it."
   exit 1
 fi
-echo "Admin build is ready in apps/admin/dist/."
+# Browser tests (Playwright) on the build: desktop and phone. CI downloads Playwright's Chromium.
+if [[ -n "${CI:-}" ]]; then
+  pnpm --filter admin exec playwright install --with-deps chromium
+fi
+pnpm --filter admin e2e
+
+echo "Admin build is ready in apps/admin/dist/ and passed the browser tests."
