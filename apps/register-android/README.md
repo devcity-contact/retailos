@@ -1,6 +1,6 @@
 # apps/register-android
 
-The Android shell for the register (WEB-08): a Capacitor 8 project that wraps `apps/register`'s
+The Android shell for the register (WEB-08): a Capacitor 9 project that wraps `apps/register`'s
 build into an Android app, `com.devcity.retailos.register`, for Android 10 and later (`minSdk` 29).
 Every pull request that touches the register or the shared packages builds a debug APK in CI (the
 **Android** job; the APK is a build artifact for 7 days).
@@ -8,7 +8,7 @@ Every pull request that touches the register or the shared packages builds a deb
 | Path                       | What it holds                                                            |
 | -------------------------- | ------------------------------------------------------------------------ |
 | `capacitor.config.ts`      | App ID and name, where the web build is (`../register/dist`), https only |
-| `android/`                 | The Gradle project (Android Gradle Plugin 8.13, Gradle 8.14, Java 21)    |
+| `android/`                 | The Gradle project (Android Gradle Plugin 9.4, Gradle 9.8, Java 21)      |
 | `android/variables.gradle` | SDK levels and AndroidX versions                                         |
 
 ## Build a debug APK

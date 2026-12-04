@@ -2,7 +2,7 @@
 # Builds the admin web app (WEB-02): the static files the CDN serves, and runs the browser tests on
 # them (WEB-07). Lint, type checks and unit tests run in typescript.sh for every package; this script
 # adds what only a build shows.
-# Needs Node 22.13+ and the pnpm version pinned in package.json. Locally the browser tests need a
+# Needs Node 24.11+ and the pnpm version pinned in package.json. Locally the browser tests need a
 # browser: set PLAYWRIGHT_CHANNEL=msedge or chrome, or run `pnpm --filter admin exec playwright install chromium`.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

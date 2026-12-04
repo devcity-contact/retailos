@@ -2,7 +2,7 @@
 # Builds the Android register as a debug APK (WEB-08), so Android never falls behind Windows: the
 # register UI's build, copied into the Capacitor project, compiled by Gradle. Release signing (AAB for
 # managed Google Play, signed APK for an MDM) comes with the release pipeline (../Doc/deployment.html).
-# Needs Node 22.13+, the pinned pnpm, JDK 21 and the Android SDK (ANDROID_HOME); GitHub's Ubuntu
+# Needs Node 24.11+, the pinned pnpm, JDK 21 and the Android SDK (ANDROID_HOME); GitHub's Ubuntu
 # runners have the SDK. The APK ends up in apps/register-android/android/app/build/outputs/apk/debug/.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
