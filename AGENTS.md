@@ -36,6 +36,7 @@ listed there without adding it (with a reason) in the same change; new datastore
 - New table: `tenant_id`, RLS policy, entry in `TenantIsolationIT`, expand-only Flyway script.
 - New endpoint: `@PreAuthorize` with a specific permission + a test that a cashier token is refused.
 - New UI text: keys in `packages/i18n/{en,si,ta}.json`.
+- New server message (error, e-mail): key in `backend/src/main/resources/i18n/messages{,_si,_ta}.properties`, read through `platform.i18n.Messages`; mark machine-drafted Sinhala and Tamil with `# draft`.
 - Audit entry for any action on money, stock, permissions or settings.
 - Reference requirement IDs (F-xxx, BR-xx, NFR-xx) in PRs; update the matching `../Doc/` page.
 - Pull requests: title is a Conventional Commit with the task ID (it becomes the squash commit); fill in `.github/pull_request_template.md`, including the security checklist.

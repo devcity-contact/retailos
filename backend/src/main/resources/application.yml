@@ -10,6 +10,12 @@ spring:
     virtual:
       # Every request and @Async task runs on a virtual thread, so blocking JDBC calls stay cheap.
       enabled: true
+  messages:
+    # Server messages in English, Sinhala and Tamil (SET-14): i18n/messages*.properties, UTF-8.
+    basename: i18n/messages
+    encoding: UTF-8
+    # A language without a bundle gets English, never the server's own language.
+    fallback-to-system-locale: false
   datasource:
     hikari:
       # Small on purpose: virtual threads wait for a connection cheaply.
