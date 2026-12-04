@@ -1,4 +1,5 @@
 // The dashboard (A-10 in ../Doc/ui-screens.html), filled in by its own task.
+import { useTranslation } from "@retailos/i18n";
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
@@ -6,5 +7,6 @@ export const Route = createFileRoute("/")({
 });
 
 function Dashboard() {
-  return <h1>RetailOS Admin</h1>;
+  const { t } = useTranslation();
+  return <h1>{t("admin.dashboard.title")}</h1>;
 }

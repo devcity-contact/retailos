@@ -1,0 +1,17 @@
+{
+  "$comment": "Sinhala and Tamil texts that are machine drafts, waiting for a native speaker's review (definition of done, ../Doc/dev-guide.html). Remove a key once it is reviewed. tools/i18n-keys.test.js checks every key listed here exists.",
+  "si": [
+    "ui.close",
+    "ui.notifications",
+    "admin.dashboard.title",
+    "admin.notFound.title",
+    "admin.notFound.back"
+  ],
+  "ta": [
+    "ui.close",
+    "ui.notifications",
+    "admin.dashboard.title",
+    "admin.notFound.title",
+    "admin.notFound.back"
+  ]
+}

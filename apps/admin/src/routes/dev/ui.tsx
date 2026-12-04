@@ -1,6 +1,8 @@
 // Component gallery (WEB-03): every @retailos/ui component in its variants, light and dark, to
-// compare with the prototype (../Doc/prototype/). Only in `pnpm --filter admin dev`; a production
-// build answers "Page not found". Not translated: it is a developer page.
+// compare with the prototype (../Doc/prototype/), and the UI languages (WEB-04). Only in
+// `pnpm --filter admin dev`; a production build answers "Page not found". The page's own text isn't
+// translated: it is a developer page.
+import { LANGUAGES, setLanguage, useTranslation } from "@retailos/i18n";
 import {
   Button,
   Dialog,
@@ -21,6 +23,7 @@ import {
 } from "@retailos/ui";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
+import { i18n } from "../../i18n";
 
 export const Route = createFileRoute("/dev/ui")({
   beforeLoad: () => {
@@ -48,6 +51,7 @@ function Gallery() {
       (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"),
   );
   const [picked, setPicked] = useState("RCE-5KG");
+  const { t, i18n: current } = useTranslation();
 
   function switchTheme(next: string) {
     document.documentElement.dataset["theme"] = next;
@@ -58,10 +62,36 @@ function Gallery() {
     <div className="mx-auto flex max-w-5xl flex-col gap-10 p-8">
       <header className="flex items-center gap-4">
         <h1 className="m-0 flex-1 text-2xl/8 font-semibold tracking-[-.02em]">Component gallery</h1>
+        <div
+          role="group"
+          aria-label="Language"
+          className="flex gap-1 rounded-control bg-subtle p-1"
+        >
+          {LANGUAGES.map(({ code, name, short }) => (
+            <Button
+              key={code}
+              size="sm"
+              variant={current.language === code ? "secondary" : "ghost"}
+              aria-pressed={current.language === code}
+              lang={code}
+              title={name}
+              onClick={() => void setLanguage(i18n, code)}
+            >
+              {short}
+            </Button>
+          ))}
+        </div>
         <Button size="sm" onClick={() => switchTheme(theme === "dark" ? "light" : "dark")}>
           {theme === "dark" ? "Light theme" : "Dark theme"}
         </Button>
       </header>
+
+      <Section title="Languages">
+        <p className="m-0">
+          {t("admin.dashboard.title")} · {t("admin.notFound.title")} · {t("admin.notFound.back")}
+        </p>
+        <TextField label={t("admin.notFound.title")} defaultValue={t("admin.notFound.back")} />
+      </Section>
 
       <Section title="Buttons">
         {sizes.map((size) => (

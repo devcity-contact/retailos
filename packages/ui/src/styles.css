@@ -5,7 +5,10 @@
  * Tailwind's default colours are switched off: use the token names below (bg-surface, text-fg-muted,
  * border-border, bg-primary …), so a brand change stays a change in tokens/tokens.css.
  */
+/* Bundled fonts, so the apps work offline; browsers load only the subsets a page uses. */
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/noto-sans-sinhala";
+@import "@fontsource-variable/noto-sans-tamil";
 @import "../tokens/tokens.css";
 
 /* Tailwind finds the classes used by these components. */
@@ -114,6 +117,11 @@
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+  }
+  /* Sinhala and Tamil glyphs are taller (../Doc/ui-design.html, typography). */
+  :root:lang(si) body,
+  :root:lang(ta) body {
+    line-height: 1.5;
   }
   :focus-visible {
     outline: 2px solid var(--primary);

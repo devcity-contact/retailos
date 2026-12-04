@@ -1,5 +1,6 @@
-// The root route: every admin page renders inside it. The shell (sidebar, top bar, branch switcher)
-// is WEB-06; the text moves to i18n keys with WEB-04.
+// The root route: every admin page renders inside it. The shell (sidebar, top bar, branch switcher,
+// language switch) is WEB-06.
+import { useTranslation } from "@retailos/i18n";
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
 
@@ -21,10 +22,11 @@ function RootLayout() {
 }
 
 function NotFound() {
+  const { t } = useTranslation();
   return (
     <section>
-      <h1>Page not found</h1>
-      <Link to="/">Back to the dashboard</Link>
+      <h1>{t("admin.notFound.title")}</h1>
+      <Link to="/">{t("admin.notFound.back")}</Link>
     </section>
   );
 }

@@ -1,0 +1,26 @@
+{
+  "name": "@retailos/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "description": "UI text in English, Sinhala and Tamil (i18next), shared by the admin web app and the register.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "i18next": "catalog:",
+    "react-i18next": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}
