@@ -1,0 +1,3 @@
+/* Admin web styles: Tailwind CSS 4 with the RetailOS tokens and components (WEB-03). */
+@import "tailwindcss";
+@import "@retailos/ui/styles.css";

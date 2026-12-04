@@ -14,12 +14,14 @@ allows the admin origin.
 
 ## Layout
 
-| Path                   | What it holds                                                                       |
-| ---------------------- | ----------------------------------------------------------------------------------- |
-| `src/main.tsx`         | Starts React with one `QueryClient` and the router                                  |
-| `src/routes/`          | One file per page (TanStack Router file routes); `__root.tsx` wraps every page      |
-| `src/routeTree.gen.ts` | Generated from `src/routes/` by `dev` and `build`. Commit it; never edit it by hand |
-| `vite.config.ts`       | The router plugin (before the React plugin), port 5173, source maps                 |
+| Path                    | What it holds                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| `src/main.tsx`          | Starts React with one `QueryClient`, the toasts and the router                      |
+| `src/styles.css`        | Tailwind CSS with the `@retailos/ui` tokens and components (WEB-03)                 |
+| `src/routes/`           | One file per page (TanStack Router file routes); `__root.tsx` wraps every page      |
+| `src/routes/dev/ui.tsx` | Component gallery at `/dev/ui`, light and dark; dev server only                     |
+| `src/routeTree.gen.ts`  | Generated from `src/routes/` by `dev` and `build`. Commit it; never edit it by hand |
+| `vite.config.ts`        | The router plugin (before the React plugin), Tailwind, port 5173, source maps       |
 
 - Add a page: create `src/routes/<path>.tsx` with `createFileRoute`, run `dev` or `build`, and commit the
   updated `routeTree.gen.ts` too. CI fails if it is out of date.

@@ -1,0 +1,176 @@
+/*
+ * RetailOS design tokens (WEB-03): every colour, shadow and font the apps use, light and dark.
+ * Values come from ../Doc/stitch-prompts.html (full token set) and the prototype
+ * (../Doc/prototype/prototype.css). A brand change is a change here only (../Doc/ui-design.html).
+ *
+ * Theme: light by default; dark when <html data-theme="dark">, or when the system prefers dark and
+ * the user hasn't picked light (<html data-theme="light">).
+ * Contrast rules (WCAG 2.2 AA): never white text on --success; green, orange and red text on light
+ * backgrounds uses the *-text shade, not the fill. tools/ui-tokens.test.js checks every text pair.
+ * Three *-text shades differ slightly from the Stitch token set so badges reach 4.5:1 on their
+ * tints: light --error-text #D61415 (was #D91415), dark --error-text #FF5152 (was #FF4D4E) and
+ * dark --primary-text #6F9AFF (was #5B8CFF).
+ */
+:root {
+  --bg: #fdfffc;
+  --canvas: #eef3fb;
+  --surface: #ffffff;
+  --subtle: #f3f5f9;
+  --hover: #eef1f6;
+  --media: #f7f9fc;
+  --border: #e4e7ec;
+  --divider: #edf0f4;
+
+  --text: #272932;
+  --text-2: #6b7080;
+  --text-3: #a3a8b8;
+  --on-primary: #ffffff;
+
+  --primary: #3772ff;
+  --primary-hover: #2a5bd9;
+  --primary-pressed: #2149b8;
+  --primary-tint: #ebf1ff;
+  --primary-text: #2a5bd9;
+
+  --success: #22c55e;
+  --success-text: #15803d;
+  --success-tint: #e8f9ee;
+  --warning: #ff7f11;
+  --warning-text: #c2410c;
+  --warning-tint: #fff1e5;
+  --error: #ff1b1c;
+  --error-text: #d61415;
+  --error-tint: #ffe8e8;
+
+  /* Toasts and other dark-on-light surfaces; --inverse-accent is the action link on them. */
+  --inverse: #272932;
+  --inverse-text: #ffffff;
+  --inverse-accent: #ebf1ff;
+  --scrim: rgba(39, 41, 50, 0.45);
+
+  /* Dashboard tiles: a soft fill with an icon in the matching colour. */
+  --tile-blue: #eef3ff;
+  --tile-green: #eaf8ef;
+  --tile-orange: #fff3e8;
+  --tile-purple: #f2eeff;
+  --tile-pink: #fdeef3;
+  --tile-teal: #e7f7f6;
+  --tile-yellow: #fff8e1;
+  --icon-blue: #3772ff;
+  --icon-green: #15803d;
+  --icon-orange: #c2410c;
+  --icon-purple: #6d4aff;
+  --icon-pink: #d63a6e;
+  --icon-teal: #0f8b8d;
+  --icon-yellow: #b7791f;
+
+  --shadow-card: 0 1px 2px rgba(39, 41, 50, 0.04), 0 2px 8px rgba(39, 41, 50, 0.05);
+  --shadow-hover: 0 8px 24px rgba(39, 41, 50, 0.1), 0 2px 6px rgba(39, 41, 50, 0.04);
+  --shadow-modal: 0 24px 64px rgba(39, 41, 50, 0.2);
+
+  /* Sinhala and Tamil fonts join with WEB-04; until then those scripts use the system font. */
+  --font:
+    "Inter Variable", "Noto Sans Sinhala", "Noto Sans Tamil", system-ui, -apple-system, "Segoe UI",
+    sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #1e2028;
+  --canvas: #15161c;
+  --surface: #272932;
+  --subtle: #31343f;
+  --hover: #3a3d4a;
+  --media: #2c2f3a;
+  --border: #3a3d4a;
+  --divider: #31343f;
+  --text: #fdfffc;
+  --text-2: #a3a8b8;
+  --text-3: #6b7080;
+  --primary-hover: #5b8cff;
+  --primary-pressed: #2a5bd9;
+  --primary-tint: #25335c;
+  --primary-text: #6f9aff;
+  --success-text: #22c55e;
+  --success-tint: #173826;
+  --warning-text: #ff7f11;
+  --warning-tint: #3d2a17;
+  --error: #ff4d4e;
+  --error-text: #ff5152;
+  --error-tint: #3d1c1e;
+  --inverse: #fdfffc;
+  --inverse-text: #272932;
+  --inverse-accent: #3772ff;
+  --scrim: rgba(11, 12, 16, 0.6);
+  --tile-blue: #25335c;
+  --tile-green: #173826;
+  --tile-orange: #3d2a17;
+  --tile-purple: #2e2647;
+  --tile-pink: #3d1f2b;
+  --tile-teal: #17383a;
+  --tile-yellow: #3b3418;
+  --icon-blue: #5b8cff;
+  --icon-green: #22c55e;
+  --icon-orange: #ff7f11;
+  --icon-purple: #a08cff;
+  --icon-pink: #f27ba3;
+  --icon-teal: #3cc7c9;
+  --icon-yellow: #e8b54a;
+  --shadow-card: none;
+  --shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* The same dark tokens when the system prefers dark and no theme was picked. Keep both blocks
+   identical: tools/ui-tokens.test.js checks it. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1e2028;
+    --canvas: #15161c;
+    --surface: #272932;
+    --subtle: #31343f;
+    --hover: #3a3d4a;
+    --media: #2c2f3a;
+    --border: #3a3d4a;
+    --divider: #31343f;
+    --text: #fdfffc;
+    --text-2: #a3a8b8;
+    --text-3: #6b7080;
+    --primary-hover: #5b8cff;
+    --primary-pressed: #2a5bd9;
+    --primary-tint: #25335c;
+    --primary-text: #6f9aff;
+    --success-text: #22c55e;
+    --success-tint: #173826;
+    --warning-text: #ff7f11;
+    --warning-tint: #3d2a17;
+    --error: #ff4d4e;
+    --error-text: #ff5152;
+    --error-tint: #3d1c1e;
+    --inverse: #fdfffc;
+    --inverse-text: #272932;
+    --inverse-accent: #3772ff;
+    --scrim: rgba(11, 12, 16, 0.6);
+    --tile-blue: #25335c;
+    --tile-green: #173826;
+    --tile-orange: #3d2a17;
+    --tile-purple: #2e2647;
+    --tile-pink: #3d1f2b;
+    --tile-teal: #17383a;
+    --tile-yellow: #3b3418;
+    --icon-blue: #5b8cff;
+    --icon-green: #22c55e;
+    --icon-orange: #ff7f11;
+    --icon-purple: #a08cff;
+    --icon-pink: #f27ba3;
+    --icon-teal: #3cc7c9;
+    --icon-yellow: #e8b54a;
+    --shadow-card: none;
+    --shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.35);
+    --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
