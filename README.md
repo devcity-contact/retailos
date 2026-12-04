@@ -24,7 +24,7 @@ Whether the docs move into `docs/` here is still open (question Q-08 in the docs
 
 ## Prerequisites
 
-Git, Docker Desktop, Node 22 LTS (22.18 or newer, which runs TypeScript directly) with Corepack, IntelliJ IDEA or VS Code.
+Git, Docker Desktop, Node 22 LTS (22.13 or newer) with Corepack, IntelliJ IDEA or VS Code.
 Gradle downloads JDK 25 itself; `corepack enable` gives you the pnpm version pinned in `package.json`.
 
 ## Working here
@@ -62,6 +62,20 @@ pnpm workspaces (`pnpm-workspace.yaml`): every folder in `apps/` and `packages/`
   with `pnpm --filter admin dev` (`apps/admin/README.md`).
 - `apps/register-electron` and `apps/register-android` join the workspace with their own tasks.
 
+## Front-end tests (WEB-07)
+
+| Kind               | Tool                                                   | Where                                           | Run                                                         |
+| ------------------ | ------------------------------------------------------ | ----------------------------------------------- | ----------------------------------------------------------- |
+| Unit and component | Vitest + Testing Library, in happy-dom                 | `*.test.ts(x)` next to the code in each package | `pnpm test`, or `pnpm --filter ui test`                     |
+| End to end         | Playwright, on the production build, desktop and phone | `apps/admin/e2e/`                               | `pnpm --filter admin build`, then `pnpm --filter admin e2e` |
+
+- Find elements the way a user does: by role and accessible name (`getByRole("button", { name: "Save" })`),
+  not by class or test ID. A test that can't find a control by its name has found an accessibility bug.
+- CI runs `pnpm test` on every pull request (Lint and unit tests) and the Playwright tests in the
+  Admin job, with Playwright's own Chromium. On a failure the report and traces are a build artifact.
+- Locally, Playwright can use a browser you already have: `PLAYWRIGHT_CHANNEL=msedge` (or `chrome`).
+  Otherwise install its Chromium once: `pnpm --filter admin exec playwright install chromium`.
+
 ## Formatting and lint (SET-09)
 
 Style is checked by the build, so it never comes up in review.
@@ -72,8 +86,9 @@ Style is checked by the build, so it never comes up in review.
 | Everything else: TypeScript, JSON, YAML, Markdown (Prettier)                                            | `pnpm format:check`                                                        | `pnpm format`                                |
 | TypeScript rules (ESLint): no `any`, no number arithmetic on money (INV-03), `register-core` stays pure | `pnpm lint`                                                                | by hand                                      |
 
-- `pnpm check` runs Prettier, ESLint, `pnpm typecheck` and `pnpm lint:rules`, which proves the project's
-  own ESLint rules and TypeScript settings still fire (`tools/*.test.js`).
+- `pnpm check` runs Prettier, ESLint, `pnpm typecheck`, `pnpm lint:rules` (proves the project's own
+  ESLint rules, TypeScript settings, design tokens and translations still hold: `tools/*.test.js`) and
+  `pnpm test`.
 - Java compiles with `-Xlint:all -Werror`: a compiler warning fails the build.
 - Wildcard imports fail `spotlessCheck`; `spotlessApply` can't fix them, so write the imports out.
 - Install the tools once with `pnpm install` at the repository root.

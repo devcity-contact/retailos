@@ -10,4 +10,4 @@
   a call; a `Form` from `@retailos/ui` shows a `VAL-001` problem's `errors` on the matching fields and
   any other problem above its buttons.
 
-`tools/api-problem.test.js` runs `src/problem.ts` directly in Node (`pnpm lint:rules`).
+`src/problem.test.ts` tests it (`pnpm --filter api-client test`).

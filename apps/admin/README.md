@@ -12,6 +12,19 @@ pnpm --filter admin preview    # serves dist/ on http://localhost:5173
 The backend's local profile already allows `http://localhost:5173` (CORS), the same way production
 allows the admin origin.
 
+## Tests (WEB-07)
+
+```bash
+pnpm --filter admin test                          # Vitest: the shell with the real routes, in memory
+pnpm --filter admin build && pnpm --filter admin e2e   # Playwright: the built app, desktop and phone
+```
+
+- `src/**/*.test.tsx`: component tests (Vitest + Testing Library, happy-dom); `src/test-setup.ts`
+  resets storage, theme and language after each test. Keep them out of `src/routes/`, where every file
+  is a route.
+- `e2e/*.spec.ts`: browser tests on `vite preview` of the build. Locally set
+  `PLAYWRIGHT_CHANNEL=msedge` (or `chrome`) to use an installed browser instead of downloading one.
+
 ## Layout
 
 | Path                    | What it holds                                                                            |

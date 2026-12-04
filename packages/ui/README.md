@@ -67,8 +67,10 @@ const form = useZodForm(schema, { defaultValues: { name: "" } });
   - Any other code (`AUTH-003`, `PRC-001` …): its title shows in `FormError`, with the code.
   - No connection (`fetch` throws `TypeError`): a "can't reach the server" message. The values stay.
 - Give every field a default value: server errors only go on fields the form's values have.
-- The pure logic is in `src/form-errors.ts`; `tools/form-errors.test.js` checks it against real zod
-  issues.
+- The pure logic is in `src/form-errors.ts`; `src/form-errors.test.ts` checks it against real zod
+  issues, and `src/form.test.tsx` the whole pattern in the DOM.
+
+Every component has its tests next to it (`*.test.tsx`, Vitest + Testing Library): `pnpm --filter ui test`.
 
 See them all, in both themes: `pnpm --filter admin dev`, then http://localhost:5173/dev/ui (dev only).
 

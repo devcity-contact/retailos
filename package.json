@@ -5,15 +5,16 @@
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.13"
   },
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint --max-warnings 0 .",
     "lint:rules": "node --test \"tools/*.test.js\"",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm lint:rules",
-    "typecheck": "pnpm -r typecheck"
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm lint:rules && pnpm test",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

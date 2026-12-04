@@ -118,13 +118,14 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
           bash infra/ci/image-push.sh "ghcr.io/${OWNER,,}/retailos-backend" main "sha-${GITHUB_SHA::12}"
 
-  # Admin web app (WEB-02): the static build, and checks that only a build shows.
+  # Admin web app (WEB-02): the static build, checks that only a build shows, and the browser tests
+  # (Playwright, WEB-07).
   admin:
     name: Admin
     needs: changes
     if: needs.changes.outputs.admin == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,9 +136,18 @@ jobs:
           node-version: "22"
           cache: pnpm
       - run: bash infra/ci/admin.sh
+      - name: Upload the browser test report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: admin-playwright-report
+          path: |
+            apps/admin/playwright-report/
+            apps/admin/test-results/
+          retention-days: 7
 
   typescript:
-    name: Formatting and lint
+    name: Lint and unit tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

@@ -338,6 +338,7 @@ function LanguageSwitch({ className }: { className?: string }) {
             type="button"
             lang={code}
             title={name}
+            aria-label={name}
             aria-pressed={pressed}
             onClick={() => void setLanguage(i18n, code)}
             className={cx(
