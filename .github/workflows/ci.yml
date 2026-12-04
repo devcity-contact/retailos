@@ -18,6 +18,22 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Branch names (SET-15): pull requests only, since main and tags aren't work branches.
+  branch-name:
+    name: Branch name
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash infra/ci/branch-name-test.sh
+      # Through env, never ${{ }} inside the script: a branch name is text the author controls.
+      - env:
+          BRANCH: ${{ github.head_ref }}
+        run: bash infra/ci/branch-name.sh "$BRANCH"
+
   changes:
     name: Changed areas
     runs-on: ubuntu-24.04
@@ -153,7 +169,8 @@ jobs:
   # The one check to require before merging. Jobs skipped by the path filters count as passed.
   result:
     name: CI result
-    needs: [changes, backend, image, typescript, secrets, dependencies, static-analysis]
+    needs:
+      [branch-name, changes, backend, image, typescript, secrets, dependencies, static-analysis]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
