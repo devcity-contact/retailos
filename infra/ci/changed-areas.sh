@@ -34,4 +34,6 @@ touches() {
 echo "backend=$(touches '^(backend/|shared/test-vectors/)')"
 # The admin app is built from its own folder, the shared packages, and the workspace's root files.
 echo "admin=$(touches '^(apps/admin/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.[a-z]+\.json$)')"
-# Areas for apps/register* are added with their first build.
+# The register (its UI and the Android shell, WEB-08) is built from its folders, the shared packages,
+# and the workspace's root files.
+echo "register=$(touches '^(apps/register/|apps/register-android/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.[a-z]+\.json$)')"

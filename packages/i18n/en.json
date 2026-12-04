@@ -69,5 +69,10 @@
     "invalid": "Check this value",
     "networkError": "Can't reach the server. What you entered is still here; try again when you're online.",
     "unexpected": "Something went wrong. Try again."
+  },
+  "register": {
+    "start": {
+      "setUp": "Set up this device to start selling."
+    }
   }
 }

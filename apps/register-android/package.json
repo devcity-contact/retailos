@@ -1,0 +1,19 @@
+{
+  "name": "@retailos/register-android",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Android shell for the register (Capacitor): wraps apps/register's build into an APK or AAB.",
+  "type": "module",
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3",
+    "typescript": "catalog:"
+  },
+  "scripts": {
+    "sync": "cap sync android",
+    "typecheck": "tsc --noEmit"
+  }
+}
