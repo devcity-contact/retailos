@@ -116,16 +116,13 @@ class ApplicationStartupIT {
     HttpResponse<String> response =
         postJson(
             "/test/json",
-            """
-            {"unitPrice":"320.5","quantity":"2","at":"2026-11-19T09:42:09.12+05:30"}\
-            """);
+            "{\"unitPrice\":\"320.5\",\"quantity\":\"2\",\"at\":\"2026-11-19T09:42:09.12+05:30\"}");
 
     assertThat(response.statusCode()).isEqualTo(200);
     assertThat(response.body())
         .isEqualTo(
-            """
-            {"unitPrice":"320.5000","quantity":"2.000","lineAmount":"641.0000",            "at":"2026-11-19T04:12:09.120Z"}\
-            """);
+            "{\"unitPrice\":\"320.5000\",\"quantity\":\"2.000\",\"lineAmount\":\"641.0000\","
+                + "\"at\":\"2026-11-19T04:12:09.120Z\"}");
   }
 
   @ParameterizedTest(name = "{0}")
