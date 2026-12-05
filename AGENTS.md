@@ -48,7 +48,7 @@ listed there without adding it (with a reason) in the same change; new datastore
 - Log secrets, PINs, tokens or personal data.
 - Add Redis/Kafka/Kubernetes/new datastores without an ADR in `../Doc/adr.html`.
 - Disable or skip failing tests.
-- Merge a pull request whose **CI result** check isn't green. GitHub doesn't block it yet, so this is a team rule.
+- Merge a pull request whose **CI result** check isn't green. A ruleset on `main` enforces it; don't use the admin bypass for it.
 
 ## Where to look
 | Task | Code | Doc |
