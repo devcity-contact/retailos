@@ -17,8 +17,14 @@ pnpm --filter register build
 # Copies the build into the Android project and writes the generated Gradle files.
 pnpm --filter register-android sync
 
+init_script="$PWD/infra/ci/maven-central-mirror.init.gradle"
 cd apps/register-android/android
-./gradlew --no-daemon assembleDebug
+# In CI, Maven Central comes through Google's mirror: Maven Central rate-limits shared runners (429).
+mirror=()
+if [[ -n "${CI:-}" ]]; then
+  mirror=(--init-script "$init_script")
+fi
+./gradlew --no-daemon "${mirror[@]}" assembleDebug
 
 apk=app/build/outputs/apk/debug/app-debug.apk
 echo "Debug APK: apps/register-android/android/$apk ($(du -h "$apk" | cut -f1))"
