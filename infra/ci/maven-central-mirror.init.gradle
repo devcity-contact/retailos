@@ -1,0 +1,25 @@
+// Gradle init script for CI (WEB-08): fetch Maven Central artifacts from Google's mirror of it.
+// Maven Central answers 429 Too Many Requests to GitHub's shared runners when many builds share an
+// IP address; the mirror serves the same files from another address. Only the URL changes: every
+// repository that points at Maven Central (mavenCentral(), in our build or in a Capacitor plugin's)
+// keeps its place in the search order. android.sh passes it with --init-script in CI.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+def useMirror = { RepositoryHandler repositories ->
+    repositories.withType(MavenArtifactRepository).configureEach { repo ->
+        def url = repo.url.toString()
+        if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
+            repo.url = mirror
+        }
+    }
+}
+
+beforeSettings { settings ->
+    useMirror(settings.pluginManagement.repositories)
+    useMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+allprojects { project ->
+    useMirror(project.buildscript.repositories)
+    useMirror(project.repositories)
+}

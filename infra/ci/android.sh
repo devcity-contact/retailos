@@ -2,7 +2,7 @@
 # Builds the Android register as a debug APK (WEB-08), so Android never falls behind Windows: the
 # register UI's build, copied into the Capacitor project, compiled by Gradle. Release signing (AAB for
 # managed Google Play, signed APK for an MDM) comes with the release pipeline (../Doc/deployment.html).
-# Needs Node 22.13+, the pinned pnpm, JDK 21 and the Android SDK (ANDROID_HOME); GitHub's Ubuntu
+# Needs Node 24.11+, the pinned pnpm, JDK 21 and the Android SDK (ANDROID_HOME); GitHub's Ubuntu
 # runners have the SDK. The APK ends up in apps/register-android/android/app/build/outputs/apk/debug/.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -17,8 +17,14 @@ pnpm --filter register build
 # Copies the build into the Android project and writes the generated Gradle files.
 pnpm --filter register-android sync
 
+init_script="$PWD/infra/ci/maven-central-mirror.init.gradle"
 cd apps/register-android/android
-./gradlew --no-daemon assembleDebug
+# In CI, Maven Central comes through Google's mirror: Maven Central rate-limits shared runners (429).
+mirror=()
+if [[ -n "${CI:-}" ]]; then
+  mirror=(--init-script "$init_script")
+fi
+./gradlew --no-daemon "${mirror[@]}" assembleDebug
 
 apk=app/build/outputs/apk/debug/app-debug.apk
 echo "Debug APK: apps/register-android/android/$apk ($(du -h "$apk" | cut -f1))"
