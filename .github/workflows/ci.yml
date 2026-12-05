@@ -230,6 +230,8 @@ jobs:
       - run: bash infra/ci/static-analysis.sh
 
   # The one check to require before merging. Jobs skipped by the path filters count as passed.
+  # A ruleset on main requires a check named exactly "CI result" from GitHub Actions: renaming this
+  # job leaves every pull request waiting for it. Change the ruleset in the same change if you must.
   result:
     name: CI result
     needs:
