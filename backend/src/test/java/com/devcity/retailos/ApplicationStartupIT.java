@@ -3,11 +3,14 @@ package com.devcity.retailos;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devcity.retailos.platform.i18n.Messages;
+import com.devcity.retailos.platform.money.Money;
+import com.devcity.retailos.platform.money.Quantity;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -19,6 +22,8 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -27,10 +32,15 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * SET-03: the application starts against an empty PostgreSQL 18 and serves requests on virtual
  * threads. SET-14: a request's {@code Accept-Language} picks the language of server messages.
+ * CORE-02: request and response bodies follow the JSON settings (decimals as strings, strict).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
-@Import({ApplicationStartupIT.ThreadProbe.class, ApplicationStartupIT.MessageProbe.class})
+@Import({
+  ApplicationStartupIT.ThreadProbe.class,
+  ApplicationStartupIT.MessageProbe.class,
+  ApplicationStartupIT.JsonProbe.class
+})
 class ApplicationStartupIT {
 
   @Container @ServiceConnection
@@ -90,6 +100,46 @@ class ApplicationStartupIT {
     }
   }
 
+  private HttpResponse<String> postJson(String path, String body) throws Exception {
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      return client.send(
+          HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+              .header("Content-Type", "application/json")
+              .POST(HttpRequest.BodyPublishers.ofString(body))
+              .build(),
+          HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+    }
+  }
+
+  @Test
+  void readsAndWritesDecimalsAsStringsAndTimesInUtc() throws Exception {
+    HttpResponse<String> response =
+        postJson(
+            "/test/json",
+            "{\"unitPrice\":\"320.5\",\"quantity\":\"2\",\"at\":\"2026-11-19T09:42:09.12+05:30\"}");
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    assertThat(response.body())
+        .isEqualTo(
+            "{\"unitPrice\":\"320.5000\",\"quantity\":\"2.000\",\"lineAmount\":\"641.0000\","
+                + "\"at\":\"2026-11-19T04:12:09.120Z\"}");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "an unknown field   |"
+            + " {\"unitPrice\":\"1\",\"quantity\":\"1\",\"at\":\"2026-11-19T04:12:09Z\",\"note\":\"x\"}",
+        "money as a number  |"
+            + " {\"unitPrice\":1.5,\"quantity\":\"1\",\"at\":\"2026-11-19T04:12:09Z\"}",
+        "a time with no zone |"
+            + " {\"unitPrice\":\"1\",\"quantity\":\"1\",\"at\":\"2026-11-19T04:12:09\"}"
+      })
+  void refusesABadCommand(String what, String body) throws Exception {
+    assertThat(postJson("/test/json", body).statusCode()).as(what).isEqualTo(400);
+  }
+
   /** Test-only endpoint that reports the kind of thread serving the request. */
   @TestConfiguration
   @RestController
@@ -115,6 +165,22 @@ class ApplicationStartupIT {
     @GetMapping(value = "/test/message", produces = "text/plain;charset=UTF-8")
     String message() {
       return messages.get("error.AUTH-003.title");
+    }
+  }
+
+  /** Test-only endpoint that echoes a sale line through Spring's JSON settings (CORE-02). */
+  @TestConfiguration
+  @RestController
+  static class JsonProbe {
+
+    record LineCommand(Money unitPrice, Quantity quantity, Instant at) {}
+
+    record LineView(Money unitPrice, Quantity quantity, Money lineAmount, Instant at) {}
+
+    @PostMapping("/test/json")
+    LineView echo(@RequestBody LineCommand line) {
+      return new LineView(
+          line.unitPrice(), line.quantity(), line.unitPrice().times(line.quantity()), line.at());
     }
   }
 }
