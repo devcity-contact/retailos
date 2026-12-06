@@ -1,6 +1,7 @@
 package com.devcity.retailos.platform.i18n;
 
 import java.util.Locale;
+import java.util.Optional;
 import org.springframework.context.MessageSource;
 import org.springframework.context.NoSuchMessageException;
 import org.springframework.context.i18n.LocaleContext;
@@ -38,6 +39,14 @@ public class Messages {
    */
   public String get(Locale language, String key, Object... args) {
     return messageSource.getMessage(key, args, language);
+  }
+
+  /**
+   * A message that may not exist, such as the optional {@code error.<CODE>.detail}: empty instead
+   * of throwing when the key is missing.
+   */
+  public Optional<String> find(Locale language, String key, Object... args) {
+    return Optional.ofNullable(messageSource.getMessage(key, args, null, language));
   }
 
   /** The current request's language, or {@link Languages#DEFAULT} outside a request. */
