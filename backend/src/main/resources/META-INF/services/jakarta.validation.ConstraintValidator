@@ -1,0 +1,18 @@
+# Validators for Bean Validation's built-in constraints on our own types (CORE-05).
+# Hibernate Validator loads them from here; ValidatorRegistrationTest checks every one is listed.
+com.devcity.retailos.platform.validation.MoneyValidators$DecimalMinForMoney
+com.devcity.retailos.platform.validation.MoneyValidators$DecimalMaxForMoney
+com.devcity.retailos.platform.validation.MoneyValidators$MinForMoney
+com.devcity.retailos.platform.validation.MoneyValidators$MaxForMoney
+com.devcity.retailos.platform.validation.MoneyValidators$PositiveForMoney
+com.devcity.retailos.platform.validation.MoneyValidators$PositiveOrZeroForMoney
+com.devcity.retailos.platform.validation.MoneyValidators$NegativeForMoney
+com.devcity.retailos.platform.validation.MoneyValidators$NegativeOrZeroForMoney
+com.devcity.retailos.platform.validation.QuantityValidators$DecimalMinForQuantity
+com.devcity.retailos.platform.validation.QuantityValidators$DecimalMaxForQuantity
+com.devcity.retailos.platform.validation.QuantityValidators$MinForQuantity
+com.devcity.retailos.platform.validation.QuantityValidators$MaxForQuantity
+com.devcity.retailos.platform.validation.QuantityValidators$PositiveForQuantity
+com.devcity.retailos.platform.validation.QuantityValidators$PositiveOrZeroForQuantity
+com.devcity.retailos.platform.validation.QuantityValidators$NegativeForQuantity
+com.devcity.retailos.platform.validation.QuantityValidators$NegativeOrZeroForQuantity
