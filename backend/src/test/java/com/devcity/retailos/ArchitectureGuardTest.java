@@ -25,6 +25,7 @@ class ArchitectureGuardTest {
   static final Map<String, String> EXPECTED =
       Map.ofEntries(
           Map.entry("no-floating-point", "PriceLine.price"),
+          Map.entry("no-system-clock", "ShiftService"),
           Map.entry("no-other-module-internals", "inventory.internal.service.StockService"),
           Map.entry("other-modules-only-from-services", "CatalogLookupController"),
           Map.entry("web-skips-no-layer", "SaleController"),
