@@ -4,40 +4,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-import com.devcity.retailos.platform.error.internal.web.ErrorPageController;
-import com.devcity.retailos.platform.i18n.LanguageConfiguration;
-import com.devcity.retailos.platform.i18n.Messages;
-import com.devcity.retailos.platform.json.JsonConfiguration;
 import com.devcity.retailos.platform.money.Money;
-import com.devcity.retailos.platform.web.RequestIdFilter;
 import com.devcity.retailos.platform.web.RequestIds;
 import jakarta.servlet.RequestDispatcher;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.autoconfigure.context.MessageSourceAutoConfiguration;
-import org.springframework.boot.http.converter.autoconfigure.HttpMessageConvertersAutoConfiguration;
-import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
-import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
-import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
-import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * CORE-04: every error is Problem Details with a stable code, the request id and text in the
@@ -106,44 +90,14 @@ class ProblemResponsesTest {
     record Line(Money unitPrice) {}
   }
 
-  final WebApplicationContextRunner runner =
-      new WebApplicationContextRunner()
-          .withInitializer(new ConfigDataApplicationContextInitializer())
-          .withSystemProperties("spring.profiles.active=test")
-          .withConfiguration(
-              AutoConfigurations.of(
-                  JacksonAutoConfiguration.class,
-                  HttpMessageConvertersAutoConfiguration.class,
-                  MessageSourceAutoConfiguration.class,
-                  DispatcherServletAutoConfiguration.class,
-                  WebMvcAutoConfiguration.class))
-          .withUserConfiguration(
-              JsonConfiguration.class,
-              LanguageConfiguration.class,
-              Messages.class,
-              ProblemWriter.class,
-              ApiExceptionHandler.class,
-              ErrorPageController.class,
-              ProbeController.class);
-
-  final JsonMapper json = JsonMapper.builder().build();
+  final WebApplicationContextRunner runner = ProblemMvc.runner(ProbeController.class);
 
   void call(RequestBuilder request, Consumer<MockHttpServletResponse> check) {
-    runner.run(context -> {
-      MockMvc mvc =
-          MockMvcBuilders.webAppContextSetup((WebApplicationContext) context)
-              .addFilters(new RequestIdFilter())
-              .build();
-      check.accept(mvc.perform(request).andReturn().getResponse());
-    });
+    ProblemMvc.call(runner, request, check);
   }
 
   JsonNode body(MockHttpServletResponse response) {
-    try {
-      return json.readTree(response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
-    } catch (java.io.UnsupportedEncodingException e) {
-      throw new IllegalStateException(e);
-    }
+    return ProblemMvc.body(response);
   }
 
   @Test
@@ -230,7 +184,7 @@ class ProblemResponsesTest {
           JsonNode body = body(response);
           assertThat(body.get("code").asString()).isEqualTo("VAL-001");
           assertThat(body.get("title").asString()).isEqualTo("Some fields are not valid");
-          assertThat(body.toString()).doesNotContain("320.5", "qty", "Jackson", "Exception");
+          assertThat(body.toString()).doesNotContain("320.5", "Jackson", "Exception");
         });
   }
 

@@ -44,6 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
  * CORE-02: request and response bodies follow the JSON settings (decimals as strings, strict).
  * CORE-03: database connections work in UTC and keep times to the microsecond. CORE-04: errors from
  * a controller, an unknown path or a servlet filter are Problem Details with the request id.
+ * CORE-05: a bad command's error names the field that is wrong.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -160,14 +161,24 @@ class ApplicationStartupIT {
       delimiter = '|',
       value = {
         "an unknown field   |"
-            + " {\"unitPrice\":\"1\",\"quantity\":\"1\",\"at\":\"2026-11-19T04:12:09Z\",\"note\":\"x\"}",
+            + " {\"unitPrice\":\"1\",\"quantity\":\"1\",\"at\":\"2026-11-19T04:12:09Z\",\"note\":\"x\"}"
+            + " | note | UNKNOWN_FIELD",
         "money as a number  |"
-            + " {\"unitPrice\":1.5,\"quantity\":\"1\",\"at\":\"2026-11-19T04:12:09Z\"}",
+            + " {\"unitPrice\":1.5,\"quantity\":\"1\",\"at\":\"2026-11-19T04:12:09Z\"}"
+            + " | unitPrice | INVALID",
         "a time with no zone |"
             + " {\"unitPrice\":\"1\",\"quantity\":\"1\",\"at\":\"2026-11-19T04:12:09\"}"
+            + " | at | INVALID"
       })
-  void refusesABadCommand(String what, String body) throws Exception {
-    assertThat(postJson("/test/json", body).statusCode()).as(what).isEqualTo(400);
+  void refusesABadCommand(String what, String body, String field, String code) throws Exception {
+    HttpResponse<String> response = postJson("/test/json", body);
+    JsonNode problem = JsonMapper.builder().build().readTree(response.body());
+
+    assertThat(response.statusCode()).as(what).isEqualTo(400);
+    assertThat(problem.get("code").asString()).isEqualTo("VAL-001");
+    assertThat(problem.get("errors")).hasSize(1);
+    assertThat(problem.get("errors").get(0).get("field").asString()).isEqualTo(field);
+    assertThat(problem.get("errors").get(0).get("code").asString()).isEqualTo(code);
   }
 
   @ParameterizedTest(name = "{0}")

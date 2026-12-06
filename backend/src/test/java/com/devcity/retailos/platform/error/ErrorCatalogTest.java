@@ -18,7 +18,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * CORE-04: every error code in the production code is well formed, used once, and has its title in
- * the message bundles (MessageBundlesTest then checks Sinhala and Tamil have it too).
+ * the message bundles (MessageBundlesTest then checks Sinhala and Tamil have it too). CORE-05: so
+ * does every field error code.
  */
 class ErrorCatalogTest {
 
@@ -63,6 +64,17 @@ class ErrorCatalogTest {
         .allSatisfy(error ->
             assertThat(messages.getProperty("error." + error.code() + ".title"))
                 .as("error.%s.title in messages.properties", error.code())
+                .isNotBlank());
+  }
+
+  @Test
+  void everyFieldErrorCodeHasAMessage() throws IOException {
+    Properties messages = english();
+
+    assertThat(InvalidField.CODES)
+        .allSatisfy(code ->
+            assertThat(messages.getProperty("validation." + code))
+                .as("validation.%s in messages.properties", code)
                 .isNotBlank());
   }
 

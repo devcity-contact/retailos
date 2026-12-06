@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
+import java.util.List;
 import java.util.Locale;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -58,6 +59,9 @@ public class ProblemWriter {
       problem.setInstance(instance);
     }
     problem.setProperty("code", error.code());
+    if (error == CommonError.VALIDATION_FAILED) {
+      problem.setProperty("errors", List.of());
+    }
     String requestId = RequestIds.of(request);
     if (requestId != null) {
       problem.setProperty("requestId", requestId);
@@ -72,6 +76,31 @@ public class ProblemWriter {
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(problem(request, error, args));
   }
+
+  /**
+   * A {@code VAL-001} response listing what is wrong with each field (CORE-05), each message in the
+   * caller's language from {@code validation.<CODE>}.
+   */
+  public ResponseEntity<ProblemDetail> invalid(
+      HttpServletRequest request, List<InvalidField> fields) {
+    Locale language = languages.resolveLocale(request);
+    ProblemDetail problem = problem(request, CommonError.VALIDATION_FAILED);
+    problem.setProperty(
+        "errors",
+        fields.stream()
+            .map(field ->
+                new ShownField(
+                    field.field(),
+                    field.code(),
+                    messages.get(language, "validation." + field.code(), field.args().toArray())))
+            .toList());
+    return ResponseEntity.status(CommonError.VALIDATION_FAILED.status())
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
+
+  /** One entry of {@code errors}, as clients read it (packages/api-client, fieldErrorSchema). */
+  record ShownField(String field, String code, String message) {}
 
   /** Writes the response directly, for a servlet filter that stops the request. */
   public void write(
