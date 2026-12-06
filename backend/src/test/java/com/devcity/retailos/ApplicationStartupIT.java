@@ -6,6 +6,7 @@ import com.devcity.retailos.platform.i18n.Messages;
 import com.devcity.retailos.platform.money.Money;
 import com.devcity.retailos.platform.money.Quantity;
 import com.devcity.retailos.platform.time.BusinessCalendar;
+import jakarta.servlet.Filter;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -23,6 +24,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,19 +35,23 @@ import org.springframework.web.bind.annotation.RestController;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * SET-03: the application starts against an empty PostgreSQL 18 and serves requests on virtual
  * threads. SET-14: a request's {@code Accept-Language} picks the language of server messages.
  * CORE-02: request and response bodies follow the JSON settings (decimals as strings, strict).
- * CORE-03: database connections work in UTC and keep times to the microsecond.
+ * CORE-03: database connections work in UTC and keep times to the microsecond. CORE-04: errors from
+ * a controller, an unknown path or a servlet filter are Problem Details with the request id.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
 @Import({
   ApplicationStartupIT.ThreadProbe.class,
   ApplicationStartupIT.MessageProbe.class,
-  ApplicationStartupIT.JsonProbe.class
+  ApplicationStartupIT.JsonProbe.class,
+  ApplicationStartupIT.ErrorProbe.class
 })
 class ApplicationStartupIT {
 
@@ -163,6 +170,34 @@ class ApplicationStartupIT {
     assertThat(postJson("/test/json", body).statusCode()).as(what).isEqualTo(400);
   }
 
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "an unknown path               | /test/nothing        | 404 | REQ-001",
+        "a bug in a controller         | /test/bug            | 500 | SYS-001",
+        "an exception in a servlet filter | /test/filter-failure | 500 | SYS-001"
+      })
+  void everyErrorIsProblemDetailsWithTheRequestId(String what, String path, int status, String code)
+      throws Exception {
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      HttpResponse<String> response =
+          client.send(
+              HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build(),
+              HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+      JsonNode body = JsonMapper.builder().build().readTree(response.body());
+
+      assertThat(response.statusCode()).as(what).isEqualTo(status);
+      assertThat(response.headers().firstValue("Content-Type"))
+          .hasValueSatisfying(type -> assertThat(type).startsWith("application/problem+json"));
+      assertThat(body.get("code").asString()).isEqualTo(code);
+      assertThat(body.get("instance").asString()).isEqualTo(path);
+      assertThat(response.headers().firstValue("X-Request-Id"))
+          .hasValue(body.get("requestId").asString());
+      assertThat(response.body()).doesNotContain("secret", "Exception", "trace");
+    }
+  }
+
   /** Test-only endpoint that reports the kind of thread serving the request. */
   @TestConfiguration
   @RestController
@@ -204,6 +239,27 @@ class ApplicationStartupIT {
     LineView echo(@RequestBody LineCommand line) {
       return new LineView(
           line.unitPrice(), line.quantity(), line.unitPrice().times(line.quantity()), line.at());
+    }
+  }
+
+  /** Test-only failures: a bug in a controller and an exception in a servlet filter (CORE-04). */
+  @TestConfiguration
+  @RestController
+  static class ErrorProbe {
+
+    @GetMapping("/test/bug")
+    String bug() {
+      throw new IllegalStateException("secret: select pin_hash from app_user");
+    }
+
+    @Bean
+    FilterRegistrationBean<Filter> failingFilter() {
+      FilterRegistrationBean<Filter> registration =
+          new FilterRegistrationBean<>((request, response, chain) -> {
+            throw new IllegalStateException("secret filter failure");
+          });
+      registration.addUrlPatterns("/test/filter-failure");
+      return registration;
     }
   }
 }
