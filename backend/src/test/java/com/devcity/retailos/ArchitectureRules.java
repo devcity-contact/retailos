@@ -9,6 +9,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaModifier;
@@ -48,6 +49,7 @@ final class ArchitectureRules {
   static Map<String, ArchRule> all(String root) {
     Map<String, ArchRule> rules = new LinkedHashMap<>();
     rules.put("no-floating-point", noFloatingPoint());
+    rules.put("no-system-clock", noSystemClock(root));
     rules.put("no-other-module-internals", noOtherModuleInternals(root));
     rules.put("other-modules-only-from-services", otherModulesOnlyFromServices(root));
     rules.put("web-skips-no-layer", webSkipsNoLayer());
@@ -102,6 +104,53 @@ final class ArchitectureRules {
 
   private static boolean isFloatingPoint(JavaClass type) {
     return FLOATING_POINT.contains(type.getName());
+  }
+
+  // ---- INV-15: clock and business date ---------------------------------------------------------
+
+  /** java.time types whose {@code now()} reads the computer's clock and time zone. */
+  private static final Set<String> NOW_TYPES =
+      Set.of(
+          "java.time.Instant",
+          "java.time.LocalDate",
+          "java.time.LocalDateTime",
+          "java.time.LocalTime",
+          "java.time.OffsetDateTime",
+          "java.time.OffsetTime",
+          "java.time.ZonedDateTime",
+          "java.time.Year",
+          "java.time.YearMonth",
+          "java.time.MonthDay");
+
+  /** Other ways to read the computer's clock or time zone: "owner#method". */
+  private static final Set<String> SYSTEM_CLOCK_METHODS =
+      Set.of(
+          "java.time.Clock#systemUTC",
+          "java.time.Clock#systemDefaultZone",
+          "java.time.Clock#system",
+          "java.time.ZoneId#systemDefault",
+          "java.util.TimeZone#getDefault",
+          "java.lang.System#currentTimeMillis");
+
+  static ArchRule noSystemClock(String root) {
+    DescribedPredicate<JavaAccess<?>> systemClock =
+        DescribedPredicate.describe(
+            "the computer's clock or time zone",
+            access -> {
+              String owner = access.getTarget().getOwner().getName();
+              String name = access.getTarget().getName();
+              return (NOW_TYPES.contains(owner) && name.equals("now"))
+                  || SYSTEM_CLOCK_METHODS.contains(owner + "#" + name);
+            });
+    return noClasses()
+        .that()
+        .resideOutsideOfPackages(root + ".platform.time..", root + ".platform.id..")
+        .should()
+        .accessTargetWhere(systemClock)
+        .because(
+            "the time comes from BusinessCalendar, so tests can fix it, and business dates follow"
+                + " the business time zone, not the server's (CORE-03, INV-15)")
+        .allowEmptyShould(true);
   }
 
   // ---- INV-08: modules

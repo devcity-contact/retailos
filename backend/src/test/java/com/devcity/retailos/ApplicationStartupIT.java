@@ -5,12 +5,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devcity.retailos.platform.i18n.Messages;
 import com.devcity.retailos.platform.money.Money;
 import com.devcity.retailos.platform.money.Quantity;
+import com.devcity.retailos.platform.time.BusinessCalendar;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -33,6 +37,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * SET-03: the application starts against an empty PostgreSQL 18 and serves requests on virtual
  * threads. SET-14: a request's {@code Accept-Language} picks the language of server messages.
  * CORE-02: request and response bodies follow the JSON settings (decimals as strings, strict).
+ * CORE-03: database connections work in UTC and keep times to the microsecond.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -48,6 +53,8 @@ class ApplicationStartupIT {
 
   @Autowired JdbcClient jdbc;
 
+  @Autowired BusinessCalendar calendar;
+
   @LocalServerPort int port;
 
   @Test
@@ -60,6 +67,22 @@ class ApplicationStartupIT {
 
     assertThat(version).startsWith("18");
     assertThat(tables).isZero();
+  }
+
+  @Test
+  void storesTimesInUtcToTheMicrosecond() {
+    Instant now = calendar.now();
+
+    String sessionZone = jdbc.sql("show timezone").query(String.class).single();
+    OffsetDateTime stored =
+        jdbc.sql("select cast(:at as timestamptz)")
+            .param("at", OffsetDateTime.ofInstant(now, ZoneOffset.UTC))
+            .query(OffsetDateTime.class)
+            .single();
+
+    assertThat(sessionZone).isEqualTo("UTC");
+    assertThat(stored.toInstant()).isEqualTo(now);
+    assertThat(calendar.zone()).isEqualTo(ZoneId.of("Asia/Colombo"));
   }
 
   @Test

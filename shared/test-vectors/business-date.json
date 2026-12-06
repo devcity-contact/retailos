@@ -1,0 +1,46 @@
+{
+  "description": "Business dates (INV-15, CORE-03). A business date is the date of a UTC moment in the business time zone; for a sale, the moment its cash session opened. The server (BusinessCalendar) and the register must give these answers. Times are ISO-8601 strings.",
+  "zone": "Asia/Colombo",
+  "dateOf": [
+    {
+      "at": "2026-11-19T00:00:00Z",
+      "expected": "2026-11-19",
+      "note": "05:30 in Colombo"
+    },
+    {
+      "at": "2026-11-19T18:29:59.999999Z",
+      "expected": "2026-11-19",
+      "note": "The last microsecond before midnight in Colombo"
+    },
+    {
+      "at": "2026-11-19T18:30:00Z",
+      "expected": "2026-11-20",
+      "note": "Midnight in Colombo, still 19 November in UTC"
+    },
+    {
+      "at": "2026-12-31T18:30:00Z",
+      "expected": "2027-01-01",
+      "note": "New year in Colombo"
+    },
+    {
+      "at": "2026-12-31T23:45:00+05:30",
+      "expected": "2026-12-31",
+      "note": "A time sent with its offset"
+    },
+    {
+      "at": "2028-02-28T18:30:00Z",
+      "expected": "2028-02-29",
+      "note": "Leap day"
+    }
+  ],
+  "startOf": [
+    {
+      "date": "2026-11-20",
+      "expected": "2026-11-19T18:30:00Z"
+    },
+    {
+      "date": "2027-01-01",
+      "expected": "2026-12-31T18:30:00Z"
+    }
+  ]
+}

@@ -20,6 +20,10 @@ spring:
     hikari:
       # Small on purpose: virtual threads wait for a connection cheaply.
       maximum-pool-size: 10
+      # Every connection works in UTC (INV-15), whatever the time zone of the computer it runs on,
+      # so SQL that turns a timestamptz into text or a date behaves the same everywhere. Business
+      # dates are never worked out in SQL: they come from BusinessCalendar (CORE-03).
+      connection-init-sql: SET TIME ZONE 'UTC'
 
 server:
   shutdown: graceful
