@@ -1,0 +1,58 @@
+package com.devcity.retailos.platform.error;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * One field error of a {@code VAL-001} problem (CORE-05), before it is put in the caller's
+ * language. {@link ProblemWriter} shows it as {@code {"field", "code", "message"}}, the message
+ * coming from {@code validation.<CODE>} in the message bundles with {@code args} filled in.
+ *
+ * @param field the path in the request, as the admin forms read it: {@code lines[0].quantity};
+ *     empty for the request as a whole
+ * @param code one of {@link #CODES}, the same set the admin app's own form checks use
+ * @param args values for the message, e.g. the minimum length
+ */
+public record InvalidField(String field, String code, List<Object> args) {
+
+  public static final String REQUIRED = "REQUIRED";
+  public static final String TOO_SHORT = "TOO_SHORT";
+  public static final String TOO_LONG = "TOO_LONG";
+  public static final String TOO_SMALL = "TOO_SMALL";
+  public static final String TOO_SMALL_EXCLUSIVE = "TOO_SMALL_EXCLUSIVE";
+  public static final String TOO_BIG = "TOO_BIG";
+  public static final String TOO_BIG_EXCLUSIVE = "TOO_BIG_EXCLUSIVE";
+  public static final String TOO_FEW = "TOO_FEW";
+  public static final String TOO_MANY = "TOO_MANY";
+  public static final String INVALID_EMAIL = "INVALID_EMAIL";
+  public static final String INVALID = "INVALID";
+  public static final String UNKNOWN_FIELD = "UNKNOWN_FIELD";
+
+  /** Every code; {@code ErrorCatalogTest} checks each has its message. */
+  public static final List<String> CODES =
+      List.of(
+          REQUIRED,
+          TOO_SHORT,
+          TOO_LONG,
+          TOO_SMALL,
+          TOO_SMALL_EXCLUSIVE,
+          TOO_BIG,
+          TOO_BIG_EXCLUSIVE,
+          TOO_FEW,
+          TOO_MANY,
+          INVALID_EMAIL,
+          INVALID,
+          UNKNOWN_FIELD);
+
+  public InvalidField {
+    Objects.requireNonNull(field, "field");
+    if (!CODES.contains(code)) {
+      throw new IllegalArgumentException("Unknown field error code: " + code);
+    }
+    args = List.copyOf(args);
+  }
+
+  public static InvalidField of(String field, String code, Object... args) {
+    return new InvalidField(field, code, List.of(args));
+  }
+}

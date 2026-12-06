@@ -2,6 +2,7 @@ package com.devcity.retailos.platform.error;
 
 import com.devcity.retailos.platform.web.RequestIds;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
@@ -10,15 +11,20 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.ErrorResponse;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 /**
  * Turns every exception a controller lets out into Problem Details (CORE-04):
  *
  * <ul>
  *   <li>{@link DomainException}: its own code, status and detail.
- *   <li>An unreadable body or a parameter of the wrong type: {@code VAL-001}.
+ *   <li>A broken constraint, an unreadable body or a parameter of the wrong type: {@code VAL-001}
+ *       with a field error for each (CORE-05).
  *   <li>A request Spring refuses (unknown path, wrong method or content type): the code for its
  *       status, with Spring's headers such as {@code Allow}.
  *   <li>Anything else is a bug: {@code SYS-001}, logged with the request id. The client sees no
@@ -41,11 +47,54 @@ public class ApiExceptionHandler {
     return problems.response(request, e.error(), e.args());
   }
 
-  /** Jackson's message quotes the bad value, so only its type is logged. */
-  @ExceptionHandler({HttpMessageNotReadableException.class, TypeMismatchException.class})
-  public ResponseEntity<ProblemDetail> unreadable(Exception e, HttpServletRequest request) {
+  /** {@code @Valid @RequestBody} found broken constraints: one field error each (CORE-05). */
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  public ResponseEntity<ProblemDetail> invalidBody(
+      MethodArgumentNotValidException e, HttpServletRequest request) {
+    log.debug("Request {} refused: invalid body", RequestIds.of(request));
+    return problems.invalid(request, InvalidFields.of(e.getBindingResult()));
+  }
+
+  /** Constraints on a controller's parameters, e.g. {@code @RequestParam @Max(200) int limit}. */
+  @ExceptionHandler(HandlerMethodValidationException.class)
+  public ResponseEntity<ProblemDetail> invalidParameters(
+      HandlerMethodValidationException e, HttpServletRequest request) {
+    log.debug("Request {} refused: invalid parameters", RequestIds.of(request));
+    return problems.invalid(request, InvalidFields.of(e));
+  }
+
+  /**
+   * A body Jackson can't read. The field error names the path of the bad value; the message Jackson
+   * writes quotes that value, so only the exception's type is logged.
+   */
+  @ExceptionHandler(HttpMessageNotReadableException.class)
+  public ResponseEntity<ProblemDetail> unreadable(
+      HttpMessageNotReadableException e, HttpServletRequest request) {
     log.debug("Request {} refused: {}", RequestIds.of(request), e.getClass().getSimpleName());
-    return problems.response(request, CommonError.VALIDATION_FAILED);
+    return problems.invalid(request, InvalidFields.of(e));
+  }
+
+  /** A required query parameter or header is missing. */
+  @ExceptionHandler({
+    MissingServletRequestParameterException.class,
+    MissingRequestHeaderException.class
+  })
+  public ResponseEntity<ProblemDetail> missing(Exception e, HttpServletRequest request) {
+    log.debug("Request {} refused: {}", RequestIds.of(request), e.getClass().getSimpleName());
+    String name =
+        e instanceof MissingServletRequestParameterException parameter
+            ? parameter.getParameterName()
+            : ((MissingRequestHeaderException) e).getHeaderName();
+    return problems.invalid(request, List.of(InvalidField.of(name, InvalidField.REQUIRED)));
+  }
+
+  /** A parameter that isn't the right type, e.g. {@code ?limit=ten}. */
+  @ExceptionHandler(TypeMismatchException.class)
+  public ResponseEntity<ProblemDetail> mismatch(
+      TypeMismatchException e, HttpServletRequest request) {
+    log.debug("Request {} refused: {}", RequestIds.of(request), e.getClass().getSimpleName());
+    String name = e.getPropertyName() == null ? "" : e.getPropertyName();
+    return problems.invalid(request, List.of(InvalidField.of(name, InvalidField.INVALID)));
   }
 
   @ExceptionHandler(Exception.class)
