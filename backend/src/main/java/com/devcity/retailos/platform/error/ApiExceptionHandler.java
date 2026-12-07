@@ -6,6 +6,8 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -93,7 +95,21 @@ public class ApiExceptionHandler {
         e instanceof MissingServletRequestParameterException parameter
             ? parameter.getParameterName()
             : ((MissingRequestHeaderException) e).getHeaderName();
+    if (HttpHeaders.IF_MATCH.equalsIgnoreCase(name)) {
+      return problems.response(request, CommonError.VERSION_REQUIRED);
+    }
     return problems.invalid(request, List.of(InvalidField.of(name, InvalidField.REQUIRED)));
+  }
+
+  /**
+   * The row changed between the version check and the write: a conditional update found no row, or
+   * JPA's {@code @Version} check failed at commit (CORE-07).
+   */
+  @ExceptionHandler(OptimisticLockingFailureException.class)
+  public ResponseEntity<ProblemDetail> changedMeanwhile(
+      OptimisticLockingFailureException e, HttpServletRequest request) {
+    log.debug("Request {} refused: changed meanwhile", RequestIds.of(request));
+    return problems.response(request, CommonError.CHANGED);
   }
 
   /** A parameter that isn't the right type, e.g. {@code ?limit=ten}. */

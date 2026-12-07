@@ -15,6 +15,10 @@ public enum CommonError implements ErrorCode {
   NOT_ACCEPTABLE("REQ-003", HttpStatus.NOT_ACCEPTABLE),
   TOO_LARGE("REQ-004", HttpStatus.CONTENT_TOO_LARGE),
   UNSUPPORTED_MEDIA_TYPE("REQ-005", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
+  /** Someone else changed it since the client read it: its {@code If-Match} is stale (CORE-07). */
+  CHANGED("REQ-006", HttpStatus.PRECONDITION_FAILED),
+  /** A {@code PUT} or {@code PATCH} without {@code If-Match} (CORE-07). */
+  VERSION_REQUIRED("REQ-007", HttpStatus.PRECONDITION_REQUIRED),
   /** A bug or an outage: the details are only in the log, found by the request id. */
   UNEXPECTED("SYS-001", HttpStatus.INTERNAL_SERVER_ERROR),
   UNAVAILABLE("SYS-002", HttpStatus.SERVICE_UNAVAILABLE);

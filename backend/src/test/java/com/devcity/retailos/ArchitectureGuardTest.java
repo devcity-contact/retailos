@@ -33,6 +33,7 @@ class ArchitectureGuardTest {
           Map.entry("repository-calls-no-upper-layer", "HeldBillRepository"),
           Map.entry("model-calls-no-layer", "SaleLine"),
           Map.entry("controllers-in-web", "PriceEndpoint"),
+          Map.entry("updates-need-if-match", "HoldController.rename"),
           Map.entry("services-in-service", "TotalsService"),
           Map.entry("repositories-in-repository", "SaleStore"),
           Map.entry("module-api-is-interface", "SalesApi"),

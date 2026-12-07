@@ -3,15 +3,19 @@ package com.devcity.retailos;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.belongToAnyOf;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 
+import com.devcity.retailos.platform.web.ExpectedVersion;
+import com.devcity.retailos.platform.web.NotVersioned;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
@@ -26,6 +30,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -57,6 +63,7 @@ final class ArchitectureRules {
     rules.put("repository-calls-no-upper-layer", repositoryCallsNoUpperLayer());
     rules.put("model-calls-no-layer", modelCallsNoLayer());
     rules.put("controllers-in-web", controllersInWeb());
+    rules.put("updates-need-if-match", updatesNeedIfMatch());
     rules.put("services-in-service", servicesInService());
     rules.put("repositories-in-repository", repositoriesInRepository());
     rules.put("entities-in-model", entitiesInModel());
@@ -292,6 +299,35 @@ final class ArchitectureRules {
         .andShould()
         .haveSimpleNameEndingWith("Controller")
         .because("controllers live in internal/web and are named *Controller (ADR-015)")
+        .allowEmptyShould(true);
+  }
+
+  // ---- CORE-07: optimistic locking -----------------------------------------------------------
+
+  static ArchRule updatesNeedIfMatch() {
+    return methods()
+        .that()
+        .areAnnotatedWith(PutMapping.class)
+        .or()
+        .areAnnotatedWith(PatchMapping.class)
+        .should(
+            new ArchCondition<JavaMethod>(
+                "take an ExpectedVersion from If-Match, or say why not with @NotVersioned") {
+              @Override
+              public void check(JavaMethod method, ConditionEvents events) {
+                boolean versioned =
+                    method.getRawParameterTypes().stream()
+                        .anyMatch(type -> type.isEquivalentTo(ExpectedVersion.class));
+                if (!versioned && !method.isAnnotatedWith(NotVersioned.class)) {
+                  events.add(
+                      SimpleConditionEvent.violated(
+                          method, method.getFullName() + " has no ExpectedVersion parameter"));
+                }
+              }
+            })
+        .because(
+            "PUT and PATCH require If-Match, so two people can't overwrite each other's changes"
+                + " (CORE-07)")
         .allowEmptyShould(true);
   }
 
