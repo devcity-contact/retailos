@@ -6,6 +6,9 @@
 spring:
   application:
     name: retailos
+  main:
+    # The banner isn't JSON: it would be the only line on stdout a log collector can't read.
+    banner-mode: off
   threads:
     virtual:
       # Every request and @Async task runs on a virtual thread, so blocking JDBC calls stay cheap.
@@ -32,10 +35,14 @@ spring:
       time: iso
 
 logging:
-  pattern:
-    # Each line names the request and trace it belongs to (CORE-08), so a request id from a support
-    # ticket or a sale's trace id finds every line. CORE-09 switches to JSON with all the fields.
-    correlation: "[%X{requestId:-} %X{traceId:-}] "
+  structured:
+    format:
+      # One JSON object per line on stdout (CORE-09, operations.html#logging): time, level, message
+      # and the request's fields (requestId, traceId, tenantId…), so a request id from a support
+      # ticket or a sale's trace id finds every line. Phone numbers, e-mails, tokens and PINs are
+      # masked. To read it locally:
+      #   ./gradlew bootRun | jq -rR 'fromjson? | "\(.ts) \(.level) \(.msg) \(.error.stack // "")"'
+      console: com.devcity.retailos.platform.logging.JsonLogFormatter
 
 server:
   shutdown: graceful

@@ -48,7 +48,8 @@ import tools.jackson.databind.json.JsonMapper;
  * CORE-03: database connections work in UTC and keep times to the microsecond. CORE-04: errors from
  * a controller, an unknown path or a servlet filter are Problem Details with the request id.
  * CORE-05: a bad command's error names the field that is wrong. CORE-08: log lines carry the
- * request id, even for a failure the container forwards to the error page.
+ * request id, even for a failure the container forwards to the error page. CORE-09: log lines are
+ * JSON, with phone numbers masked.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -236,7 +237,24 @@ class ApplicationStartupIT {
 
     assertThat(output.getOut().lines().filter(text -> text.contains(line)))
         .as(where)
-        .anySatisfy(text -> assertThat(text).contains("[" + requestId + " "));
+        .isNotEmpty()
+        .allSatisfy(text -> {
+          JsonNode json = JsonMapper.builder().build().readTree(text);
+          assertThat(json.get("msg").asString()).contains(line);
+          assertThat(json.get("requestId").asString()).isEqualTo(requestId);
+          assertThat(json.get("traceId").asString()).hasSize(32);
+        });
+  }
+
+  @Test
+  void logLinesAreMasked(CapturedOutput output) throws Exception {
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      client.send(
+          HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/test/log")).build(),
+          HttpResponse.BodyHandlers.ofString());
+    }
+
+    assertThat(output.getOut()).contains("probe log line for ***567").doesNotContain("0771234567");
   }
 
   /** Test-only endpoint that reports the kind of thread serving the request. */
@@ -304,7 +322,7 @@ class ApplicationStartupIT {
     }
   }
 
-  /** Test-only endpoint that writes one log line (CORE-08). */
+  /** Test-only endpoint that writes one log line, with a phone number (CORE-08, CORE-09). */
   @TestConfiguration
   @RestController
   static class LogProbe {
@@ -313,7 +331,7 @@ class ApplicationStartupIT {
 
     @GetMapping("/test/log")
     String log() {
-      log.info("probe log line");
+      log.info("probe log line for {}", "0771234567");
       return "logged";
     }
   }
