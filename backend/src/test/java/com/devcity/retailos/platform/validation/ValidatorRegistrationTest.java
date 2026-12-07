@@ -12,10 +12,12 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.ResolvableType;
 
 /**
- * CORE-05: Hibernate Validator finds our validators only through {@code
- * META-INF/services/jakarta.validation.ConstraintValidator}, so every one must be listed there.
+ * CORE-05: Hibernate Validator finds our validators for its built-in constraints on our types only
+ * through {@code META-INF/services/jakarta.validation.ConstraintValidator}, so every one must be
+ * listed there. Validators of our own constraints are named by the annotation instead.
  */
 class ValidatorRegistrationTest {
 
@@ -28,6 +30,7 @@ class ValidatorRegistrationTest {
                 .stream()
                 .filter(type -> type.isAssignableTo(ConstraintValidator.class))
                 .filter(type -> !type.getModifiers().contains(JavaModifier.ABSTRACT))
+                .filter(ValidatorRegistrationTest::checksABuiltInConstraint)
                 .map(JavaClass::getName)
                 .sorted()
                 .toList();
@@ -47,5 +50,19 @@ class ValidatorRegistrationTest {
 
     assertThat(validators).hasSize(16);
     assertThat(listed).isEqualTo(validators);
+  }
+
+  /**
+   * A validator for one of our own constraints, such as {@code PeriodInOrder}, is named by the
+   * annotation's {@code validatedBy}; only validators for Bean Validation's built-in constraints on
+   * our types need the services file.
+   */
+  static boolean checksABuiltInConstraint(JavaClass type) {
+    Class<?> constraint =
+        ResolvableType.forClass(type.reflect())
+            .as(ConstraintValidator.class)
+            .getGeneric(0)
+            .resolve();
+    return constraint != null && !constraint.getName().startsWith("com.devcity.");
   }
 }
