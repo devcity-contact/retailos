@@ -46,7 +46,8 @@ class FieldErrorsTest {
 
     record Address(@NotBlank String city) {}
 
-    record Line(@NotBlank String sku, @Min(1) @Max(1000) Integer cases, Money unitPrice) {}
+    record Line(
+        @NotBlank String sku, @Min(1) @Max(1000) Integer cases, @Positive Money unitPrice) {}
 
     record NewSupplier(
         @NotBlank @Size(min = 2, max = 40) String name,
@@ -186,6 +187,17 @@ class FieldErrorsTest {
         response ->
             assertThat(errors(response))
                 .containsExactly("lines TOO_FEW குறைந்தது 1 பொருளைச் சேர்க்கவும்"));
+  }
+
+  @Test
+  void checksConstraintsOnMoney() {
+    call(
+        postSupplier(
+            "{\"name\": \"Lanka Traders\", \"address\": {\"city\": \"Kandy\"},"
+                + " \"lines\": [{\"sku\": \"SKU-1\", \"cases\": 1, \"unitPrice\": \"0\"}]}"),
+        response ->
+            assertThat(errors(response))
+                .containsExactly("lines[0].unitPrice TOO_SMALL_EXCLUSIVE Must be more than 0"));
   }
 
   @ParameterizedTest(name = "{0}")
