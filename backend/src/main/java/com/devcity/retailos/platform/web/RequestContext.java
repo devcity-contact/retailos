@@ -1,0 +1,98 @@
+package com.devcity.retailos.platform.web;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Who and what a request is about (CORE-08, ../Doc/security.html#request-context): read-only, built
+ * only from checked headers and, once sign-in exists, the signed token; never from a URL or a body.
+ *
+ * <p>{@link RequestIdFilter} makes it for every request, and {@link #current()} gives it to any
+ * code on the request's thread. Its fields are also in every log line written during the request
+ * ({@link LogFields}). Tenant, user and branch are empty until the token is checked: the sign-in
+ * filter (AUTN tasks) adds them with {@link #signedIn}.
+ *
+ * @param requestId from {@code X-Request-Id} if it is plain, or a new UUIDv7
+ * @param traceId from {@code traceparent}, or a new trace
+ * @param spanId this server's span of the trace, always new
+ * @param appVersion from {@code X-App-Version} if it is a version number, e.g. {@code 1.6.0}
+ * @param deviceId from {@code X-Device-Id} if it is a UUID; the token check makes sure it is the
+ *     device the token belongs to
+ * @param tenantId the shop, from the token
+ * @param userId the signed-in user, from the token
+ * @param branchId the branch the user works in, from the token
+ */
+public record RequestContext(
+    String requestId,
+    String traceId,
+    String spanId,
+    String appVersion,
+    UUID deviceId,
+    UUID tenantId,
+    UUID userId,
+    UUID branchId) {
+
+  static final String ATTRIBUTE = RequestContext.class.getName();
+
+  private static final ScopedValue<RequestContext> CURRENT = ScopedValue.newInstance();
+
+  public RequestContext {
+    Objects.requireNonNull(requestId, "requestId");
+    Objects.requireNonNull(traceId, "traceId");
+    Objects.requireNonNull(spanId, "spanId");
+  }
+
+  /** The context of the request this thread is serving; empty outside a request. */
+  public static Optional<RequestContext> current() {
+    return CURRENT.isBound() ? Optional.of(CURRENT.get()) : Optional.empty();
+  }
+
+  /** The context {@link RequestIdFilter} made for this request, or {@code null}. */
+  public static RequestContext of(HttpServletRequest request) {
+    return request.getAttribute(ATTRIBUTE) instanceof RequestContext context ? context : null;
+  }
+
+  /** The same request once the token is checked: who is calling, for which shop and branch. */
+  public RequestContext signedIn(UUID tenantId, UUID userId, UUID branchId) {
+    return new RequestContext(
+        requestId, traceId, spanId, appVersion, deviceId, tenantId, userId, branchId);
+  }
+
+  /** Work that a servlet filter does with the context in place, usually {@code chain.doFilter}. */
+  @FunctionalInterface
+  public interface Work {
+    void run() throws IOException, ServletException;
+  }
+
+  /**
+   * Runs the rest of the request with this context: {@link #current()} returns it, the request
+   * holds it, and the log fields show it. The previous context and log fields come back afterwards,
+   * so a filter can run the chain with a {@link #signedIn} copy.
+   */
+  public void runFor(HttpServletRequest request, Work work) throws IOException, ServletException {
+    Object previous = request.getAttribute(ATTRIBUTE);
+    request.setAttribute(ATTRIBUTE, this);
+    LogFields.Scope fields = LogFields.of(this);
+    try {
+      ScopedValue.where(CURRENT, this)
+          .call(() -> {
+            work.run();
+            return null;
+          });
+    } catch (IOException | ServletException | RuntimeException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new ServletException(e);
+    } finally {
+      fields.close();
+      // The outermost context stays on the request: the container's error page comes after it.
+      if (previous != null) {
+        request.setAttribute(ATTRIBUTE, previous);
+      }
+    }
+  }
+}

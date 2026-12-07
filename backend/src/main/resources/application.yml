@@ -31,6 +31,12 @@ spring:
       date-time: iso
       time: iso
 
+logging:
+  pattern:
+    # Each line names the request and trace it belongs to (CORE-08), so a request id from a support
+    # ticket or a sale's trace id finds every line. CORE-09 switches to JSON with all the fields.
+    correlation: "[%X{requestId:-} %X{traceId:-}] "
+
 server:
   shutdown: graceful
 
