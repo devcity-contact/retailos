@@ -47,6 +47,14 @@ public class ApiExceptionHandler {
     return problems.response(request, e.error(), e.args());
   }
 
+  /** Code found a value it refuses, e.g. a sort field the endpoint doesn't offer (CORE-06). */
+  @ExceptionHandler(InvalidRequestException.class)
+  public ResponseEntity<ProblemDetail> invalidRequest(
+      InvalidRequestException e, HttpServletRequest request) {
+    log.debug("Request {} refused: invalid values", RequestIds.of(request));
+    return problems.invalid(request, e.fields());
+  }
+
   /** {@code @Valid @RequestBody} found broken constraints: one field error each (CORE-05). */
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ProblemDetail> invalidBody(

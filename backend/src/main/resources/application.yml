@@ -24,6 +24,12 @@ spring:
       # so SQL that turns a timestamptz into text or a date behaves the same everywhere. Business
       # dates are never worked out in SQL: they come from BusinessCalendar (CORE-03).
       connection-init-sql: SET TIME ZONE 'UTC'
+  mvc:
+    format:
+      # Dates and times in query parameters are ISO-8601, as in JSON: ?from=2026-11-01 (CORE-06).
+      date: iso
+      date-time: iso
+      time: iso
 
 server:
   shutdown: graceful

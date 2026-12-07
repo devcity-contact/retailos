@@ -29,13 +29,13 @@ import tools.jackson.databind.json.JsonMapper;
  * Spring MVC with the real settings (application.yml, JSON, languages, Bean Validation, error
  * handling) but without a server or database, for the error and validation tests.
  */
-final class ProblemMvc {
+public final class ProblemMvc {
 
   private static final JsonMapper JSON = JsonMapper.builder().build();
 
   private ProblemMvc() {}
 
-  static WebApplicationContextRunner runner(Class<?>... controllers) {
+  public static WebApplicationContextRunner runner(Class<?>... controllers) {
     return new WebApplicationContextRunner()
         .withInitializer(new ConfigDataApplicationContextInitializer())
         .withSystemProperties("spring.profiles.active=test")
@@ -58,7 +58,7 @@ final class ProblemMvc {
   }
 
   /** Sends one request through the request-id filter and Spring MVC. */
-  static void call(
+  public static void call(
       WebApplicationContextRunner runner,
       RequestBuilder request,
       Consumer<MockHttpServletResponse> check) {
@@ -71,7 +71,7 @@ final class ProblemMvc {
     });
   }
 
-  static JsonNode body(MockHttpServletResponse response) {
+  public static JsonNode body(MockHttpServletResponse response) {
     try {
       return JSON.readTree(response.getContentAsString(StandardCharsets.UTF_8));
     } catch (UnsupportedEncodingException e) {
