@@ -17,11 +17,14 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -44,7 +47,8 @@ import tools.jackson.databind.json.JsonMapper;
  * CORE-02: request and response bodies follow the JSON settings (decimals as strings, strict).
  * CORE-03: database connections work in UTC and keep times to the microsecond. CORE-04: errors from
  * a controller, an unknown path or a servlet filter are Problem Details with the request id.
- * CORE-05: a bad command's error names the field that is wrong.
+ * CORE-05: a bad command's error names the field that is wrong. CORE-08: log lines carry the
+ * request id, even for a failure the container forwards to the error page.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -52,8 +56,10 @@ import tools.jackson.databind.json.JsonMapper;
   ApplicationStartupIT.ThreadProbe.class,
   ApplicationStartupIT.MessageProbe.class,
   ApplicationStartupIT.JsonProbe.class,
-  ApplicationStartupIT.ErrorProbe.class
+  ApplicationStartupIT.ErrorProbe.class,
+  ApplicationStartupIT.LogProbe.class
 })
+@ExtendWith(OutputCaptureExtension.class)
 class ApplicationStartupIT {
 
   @Container @ServiceConnection
@@ -209,6 +215,30 @@ class ApplicationStartupIT {
     }
   }
 
+  @ParameterizedTest(name = "{0}")
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "a controller          | /test/log            | it-log-1    | probe log line",
+        "the error page        | /test/filter-failure | it-filter-1 | failed outside the"
+            + " controllers"
+      })
+  void logLinesCarryTheRequestId(
+      String where, String path, String requestId, String line, CapturedOutput output)
+      throws Exception {
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      client.send(
+          HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+              .header("X-Request-Id", requestId)
+              .build(),
+          HttpResponse.BodyHandlers.ofString());
+    }
+
+    assertThat(output.getOut().lines().filter(text -> text.contains(line)))
+        .as(where)
+        .anySatisfy(text -> assertThat(text).contains("[" + requestId + " "));
+  }
+
   /** Test-only endpoint that reports the kind of thread serving the request. */
   @TestConfiguration
   @RestController
@@ -271,6 +301,20 @@ class ApplicationStartupIT {
           });
       registration.addUrlPatterns("/test/filter-failure");
       return registration;
+    }
+  }
+
+  /** Test-only endpoint that writes one log line (CORE-08). */
+  @TestConfiguration
+  @RestController
+  static class LogProbe {
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LogProbe.class);
+
+    @GetMapping("/test/log")
+    String log() {
+      log.info("probe log line");
+      return "logged";
     }
   }
 }

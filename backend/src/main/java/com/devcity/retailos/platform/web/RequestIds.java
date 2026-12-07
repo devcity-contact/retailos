@@ -12,8 +12,6 @@ public final class RequestIds {
 
   public static final String HEADER = "X-Request-Id";
 
-  static final String ATTRIBUTE = RequestIds.class.getName();
-
   /** Short, plain ids only: anything else could forge log lines, so it gets a new id. */
   private static final Pattern ACCEPTED = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,63}");
 
@@ -21,7 +19,8 @@ public final class RequestIds {
 
   /** The request's id, or {@code null} if {@link RequestIdFilter} didn't see this request. */
   public static String of(HttpServletRequest request) {
-    return request.getAttribute(ATTRIBUTE) instanceof String id ? id : null;
+    RequestContext context = RequestContext.of(request);
+    return context == null ? null : context.requestId();
   }
 
   static boolean isAcceptable(String id) {
