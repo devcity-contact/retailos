@@ -1,0 +1,28 @@
+# Staging reverse proxy (DEPL-01). Caddy gets and renews a Let's Encrypt certificate for each host
+# on its own, as long as both names point at this VM in DNS and ports 80 and 443 are open.
+# With STAGING_DOMAIN=localhost (infra/ci/staging-test.sh) it uses its own local certificates.
+
+api.{$STAGING_DOMAIN} {
+	encode zstd gzip
+	header -Server
+
+	reverse_proxy backend:8080 {
+		# Traffic goes to the backend only while it is ready (CORE-14): Caddy asks readiness on the
+		# management port, which nothing outside this VM's Docker network can reach. While it is
+		# DOWN (starting, stopping, no database) callers get 503 and the registers retry.
+		health_uri /actuator/health/readiness
+		health_port 8081
+		health_interval 5s
+		health_timeout 3s
+	}
+}
+
+admin.{$STAGING_DOMAIN} {
+	encode zstd gzip
+	header -Server
+
+	# The admin web app is a static single-page app (WEB-02): unknown paths get index.html.
+	root * /srv/admin
+	try_files {path} /index.html
+	file_server
+}

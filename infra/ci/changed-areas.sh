@@ -31,7 +31,8 @@ touches() {
 }
 
 # Shared test vectors are read by the Java tests too.
-echo "backend=$(touches '^(backend/|shared/test-vectors/)')"
+# infra/staging/ counts as backend: the image job tests the staging stack with the new image.
+echo "backend=$(touches '^(backend/|shared/test-vectors/|infra/staging/)')"
 # The admin app is built from its own folder, the shared packages, and the workspace's root files.
 echo "admin=$(touches '^(apps/admin/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.[a-z]+\.json$)')"
 # The register (its UI and the Android shell, WEB-08) is built from its folders, the shared packages,
