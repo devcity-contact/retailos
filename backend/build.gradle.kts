@@ -22,6 +22,10 @@ dependencyLocking {
     lockMode = LockMode.STRICT
 }
 
+// openapi-diff (CORE-11) runs on its own classpath: it uses swagger-parser with Jackson 2, which must
+// not meet springdoc's swagger-core 3 on the application's classpath.
+val openApiDiff: Configuration by configurations.creating
+
 dependencies {
     // The Spring Boot and Spring Modulith BOMs manage the versions of everything without a version in the catalog.
     implementation(platform(libs.spring.boot.dependencies))
@@ -43,6 +47,8 @@ dependencies {
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+
+    openApiDiff(libs.openapi.diff.cli)
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -79,6 +85,10 @@ tasks.withType<Test>().configureEach {
     // The JSON cases shared with the TypeScript tests (e.g. rounding.json, CORE-01): a change there
     // must rerun the tests, not reuse a cached result.
     inputs.dir("../shared/test-vectors").withPropertyName("testVectors")
+    // The committed OpenAPI documents (CORE-11): OpenApiDocumentsIT checks they are the ones the
+    // application serves. With -PupdateOpenApi it writes them instead.
+    inputs.dir("openapi").withPropertyName("openApiDocuments")
+    systemProperty("retailos.openapi.update", providers.gradleProperty("updateOpenApi").isPresent)
 }
 
 // Only the executable jar: the container image (SET-12, Dockerfile) copies the single jar in build/libs.
@@ -102,4 +112,15 @@ tasks.register<Test>("modulithVerify") {
         includeTestsMatching("com.devcity.retailos.Modularity*")
         includeTestsMatching("com.devcity.retailos.Architecture*")
     }
+}
+
+// Breaking API changes (CORE-11, INV-13): compares two OpenAPI documents and fails when the new one
+// would break a client built from the old one, e.g. a removed path or field, or a new required one.
+// CI runs it for each group against the base branch (infra/ci/openapi-breaking.sh):
+//   ./gradlew openApiDiff --args="--fail-on-incompatible <old.json> <new.json>"
+tasks.register<JavaExec>("openApiDiff") {
+    group = "verification"
+    description = "Compares two OpenAPI documents (openapi-diff); pass them with --args."
+    classpath = openApiDiff
+    mainClass = "org.openapitools.openapidiff.cli.Main"
 }

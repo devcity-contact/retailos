@@ -71,6 +71,10 @@ jobs:
           # The open-source (MIT) cache on top of the GitHub Actions cache. Only main writes it.
           cache-provider: basic
       - run: bash infra/ci/backend.sh
+      # Breaking API changes (CORE-11, INV-13): the OpenAPI documents against the base commit's.
+      - env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: bash infra/ci/openapi-breaking.sh "$BASE"
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
