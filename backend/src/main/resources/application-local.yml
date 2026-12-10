@@ -13,6 +13,11 @@ logging:
     # Show the SQL that runs (developer guide, Debugging).
     org.springframework.jdbc.core: DEBUG
 
+springdoc:
+  swagger-ui:
+    # http://localhost:8080/swagger-ui.html (CORE-10).
+    enabled: true
+
 retailos:
   environment: local
   web:

@@ -44,6 +44,20 @@ logging:
       #   ./gradlew bootRun | jq -rR 'fromjson? | "\(.ts) \(.level) \(.msg) \(.error.stack // "")"'
       console: com.devcity.retailos.platform.logging.JsonLogFormatter
 
+springdoc:
+  # OpenAPI documents per API group: /v3/api-docs/api and /v3/api-docs/sync (CORE-10,
+  # platform.openapi.OpenApiConfiguration). The TypeScript client is generated from them (CORE-11).
+  api-docs:
+    path: /v3/api-docs
+  # Swagger UI is off here and turned on only in application-local.yml and application-staging.yml.
+  swagger-ui:
+    enabled: false
+  # Errors are described once, as the Problem response; don't guess more from the exception handlers.
+  override-with-generic-response: false
+  # Same order every time, so a diff of two documents shows only real changes.
+  writer-with-order-by-keys: true
+  default-produces-media-type: application/json
+
 server:
   shutdown: graceful
 

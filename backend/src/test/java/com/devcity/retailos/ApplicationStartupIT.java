@@ -49,7 +49,7 @@ import tools.jackson.databind.json.JsonMapper;
  * a controller, an unknown path or a servlet filter are Problem Details with the request id.
  * CORE-05: a bad command's error names the field that is wrong. CORE-08: log lines carry the
  * request id, even for a failure the container forwards to the error page. CORE-09: log lines are
- * JSON, with phone numbers masked.
+ * JSON, with phone numbers masked. CORE-10: the OpenAPI document of each API group.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -98,6 +98,24 @@ class ApplicationStartupIT {
     assertThat(sessionZone).isEqualTo("UTC");
     assertThat(stored.toInstant()).isEqualTo(now);
     assertThat(calendar.zone()).isEqualTo(ZoneId.of("Asia/Colombo"));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({"api, RetailOS API", "sync, RetailOS sync API"})
+  void servesTheOpenApiDocumentOfEachGroup(String group, String title) throws Exception {
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      HttpResponse<String> response =
+          client.send(
+              HttpRequest.newBuilder(
+                      URI.create("http://localhost:" + port + "/v3/api-docs/" + group))
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+
+      assertThat(response.statusCode()).isEqualTo(200);
+      JsonNode document = JsonMapper.builder().build().readTree(response.body());
+      assertThat(document.get("info").get("title").asString()).isEqualTo(title);
+      assertThat(document.get("openapi").asString()).startsWith("3.1");
+    }
   }
 
   @Test

@@ -7,6 +7,11 @@ spring:
     username: ${DB_USER}
     password: ${DB_PASSWORD}
 
+springdoc:
+  swagger-ui:
+    # Staging has synthetic data only; the pilot shops' testers read the API here (CORE-10).
+    enabled: true
+
 retailos:
   environment: staging
   web:
