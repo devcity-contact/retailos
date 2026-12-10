@@ -1,5 +1,6 @@
 package com.devcity.retailos.platform.web;
 
+import com.devcity.retailos.platform.id.Ids;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -60,6 +61,37 @@ public record RequestContext(
   public RequestContext signedIn(UUID tenantId, UUID userId, UUID branchId) {
     return new RequestContext(
         requestId, traceId, spanId, appVersion, deviceId, tenantId, userId, branchId);
+  }
+
+  /**
+   * A context for work no request started, such as a scheduled job (CORE-13), for one shop or for
+   * none ({@code tenantId} null). It gets its own request id and a new trace, so its log lines can
+   * be found together; there is no user, device or branch.
+   */
+  public static RequestContext forBackgroundWork(UUID tenantId) {
+    return new RequestContext(
+        Ids.newId().toString(),
+        TraceParent.newTraceId(),
+        TraceParent.newSpanId(),
+        null,
+        null,
+        tenantId,
+        null,
+        null);
+  }
+
+  /**
+   * Runs work outside a request with this context: {@link #current()} returns it and the log fields
+   * show it. Transactions started inside see its tenant. The previous context and log fields come
+   * back afterwards.
+   */
+  public void run(Runnable work) {
+    LogFields.Scope fields = LogFields.of(this);
+    try {
+      ScopedValue.where(CURRENT, this).run(work);
+    } finally {
+      fields.close();
+    }
   }
 
   /** Work that a servlet filter does with the context in place, usually {@code chain.doFilter}. */

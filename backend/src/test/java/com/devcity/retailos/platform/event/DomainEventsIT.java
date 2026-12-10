@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-import com.devcity.retailos.RetailOsApplication;
+import com.devcity.retailos.TestApplications;
 import com.devcity.retailos.platform.id.Ids;
 import com.devcity.retailos.platform.money.Money;
 import com.devcity.retailos.platform.web.LogFields;
@@ -20,8 +20,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
-import org.springframework.boot.WebApplicationType;
-import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -38,8 +36,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * CORE-12 (ADR-007): domain events go through the outbox in PostgreSQL 18. An event is stored with
  * the publisher's transaction and only then handed to its listener; a listener that fails gets the
- * event again when the application starts; an idempotent listener applies an event once however
- * often it arrives. Each test starts the whole application, so a restart is a real one.
+ * event again when the application starts, or from the retry job while it runs (CORE-13); an
+ * idempotent listener applies an event once however often it arrives. Each test starts the whole
+ * application, so a restart is a real one.
  */
 @Testcontainers
 class DomainEventsIT {
@@ -132,6 +131,24 @@ class DomainEventsIT {
   }
 
   @Test
+  void theRetryJobHandsAFailedEventBackWithoutARestart() {
+    SaleRecorded event = SaleRecorded.of("12.5");
+    TotalsListener.failing.set(true);
+
+    try (ConfigurableApplicationContext app = start()) {
+      app.getBean(Publisher.class).publish(event);
+      await().until(() -> "FAILED".equals(status(event)));
+
+      TotalsListener.failing.set(false);
+      app.getBean(OutboxRetryJob.class).retryFailed();
+
+      await().until(() -> dailyTotal().equals(new BigDecimal("12.5000")));
+      await().until(() -> outstanding() == 0);
+      assertThat(TotalsListener.deliveries).hasValue(2);
+    }
+  }
+
+  @Test
   void anIdempotentListenerAppliesAnEventOnceHoweverOftenItArrives() {
     SaleRecorded event = SaleRecorded.of("40");
 
@@ -171,13 +188,12 @@ class DomainEventsIT {
   }
 
   static ConfigurableApplicationContext start() {
-    return new SpringApplicationBuilder(RetailOsApplication.class, Probe.class)
-        .web(WebApplicationType.NONE)
-        .properties(
-            "spring.datasource.url=" + postgres.getJdbcUrl(),
-            "spring.datasource.username=" + postgres.getUsername(),
-            "spring.datasource.password=" + postgres.getPassword())
-        .run();
+    // The retry job doesn't wait for a failed event to age, and only runs when a test calls it.
+    return TestApplications.start(
+        postgres,
+        Probe.class,
+        "retailos.jobs.outbox-retry.min-age=0s",
+        "retailos.jobs.outbox-retry.every=1h");
   }
 
   static BigDecimal dailyTotal() {

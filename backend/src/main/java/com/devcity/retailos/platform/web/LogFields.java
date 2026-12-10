@@ -27,6 +27,9 @@ public final class LogFields {
 
   public static final String SALE_ID = "saleId";
 
+  /** The scheduled job a line comes from, e.g. {@code outbox-retry} (CORE-13). */
+  public static final String JOB = "job";
+
   /** The error code of a failure, e.g. {@code SALE-003}. */
   public static final String CODE = "code";
 
@@ -47,6 +50,7 @@ public final class LogFields {
           DEVICE_ID,
           APP_VERSION,
           SALE_ID,
+          JOB,
           CODE);
 
   private LogFields() {}

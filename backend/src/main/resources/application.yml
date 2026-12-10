@@ -41,6 +41,19 @@ spring:
       # Rows left behind (a listener failed, or the application stopped first) go to their
       # listeners again on start. Listeners are idempotent, so a second delivery is harmless.
       republish-outstanding-events-on-restart: true
+      # While it runs, failed events are retried every 5 minutes by platform.event.OutboxRetryJob
+      # (CORE-13). An event still being published or handled after 15 minutes was lost by an
+      # instance that stopped: it is marked failed, so that job retries it too.
+      staleness:
+        published: 15m
+        processing: 15m
+        resubmitted: 15m
+  sql:
+    init:
+      # Platform tables Flyway doesn't create yet (DB-01 moves them to a migration): the ShedLock
+      # lock table for scheduled jobs (CORE-13). The script only creates what is missing.
+      mode: always
+      schema-locations: classpath:db/platform/shedlock.sql
   mvc:
     format:
       # Dates and times in query parameters are ISO-8601, as in JSON: ?from=2026-11-01 (CORE-06).
@@ -78,3 +91,11 @@ server:
 retailos:
   # Shops are in Sri Lanka: business dates follow this time zone (INV-15).
   time-zone: Asia/Colombo
+  jobs:
+    # Scheduled jobs with ShedLock (CORE-13, platform.job). false turns the scheduler off on this
+    # instance, e.g. a second API instance when another instance runs the jobs.
+    enabled: true
+    outbox-retry:
+      # How often failed events are tried again, and how long after their last try (CORE-12).
+      every: 5m
+      min-age: 5m
