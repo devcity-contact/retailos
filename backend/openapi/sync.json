@@ -1,0 +1,91 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "description": "How registers push their sales and pull master data.",
+    "title": "RetailOS sync API",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "paths": {},
+  "components": {
+    "schemas": {
+      "FieldError": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "TOO_SMALL"
+          },
+          "field": {
+            "type": "string",
+            "description": "Path of the field.",
+            "example": "lines[0].quantity"
+          },
+          "message": {
+            "type": "string",
+            "description": "In the caller's language."
+          }
+        },
+        "required": [
+          "code",
+          "field",
+          "message"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "description": "An error response: RFC 9457 Problem Details with a stable code.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The stable error code to act on; the title and detail may change.",
+            "example": "VAL-001"
+          },
+          "detail": {
+            "type": "string",
+            "description": "In the caller's language."
+          },
+          "errors": {
+            "type": "array",
+            "description": "For VAL-001: what is wrong with each field.",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            }
+          },
+          "instance": {
+            "type": "string",
+            "description": "The path, without the query string."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "The X-Request-Id of the request, for support."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "example": 400
+          },
+          "title": {
+            "type": "string",
+            "description": "In the caller's language."
+          },
+          "type": {
+            "type": "string",
+            "format": "uri",
+            "example": "urn:retailos:error:VAL-001"
+          }
+        },
+        "required": [
+          "code",
+          "status",
+          "title",
+          "type"
+        ]
+      }
+    }
+  }
+}

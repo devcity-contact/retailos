@@ -9,13 +9,16 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "openapi-fetch": "0.17.0",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "openapi-typescript": "7.13.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
   "scripts": {
+    "generate": "openapi-typescript ../../backend/openapi/api.json -o src/generated/api.ts && openapi-typescript ../../backend/openapi/sync.json -o src/generated/sync.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   }
