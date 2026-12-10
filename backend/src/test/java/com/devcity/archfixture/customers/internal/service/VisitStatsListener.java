@@ -3,9 +3,10 @@ package com.devcity.archfixture.customers.internal.service;
 import com.devcity.archfixture.sales.events.SaleVoided;
 import org.springframework.context.event.EventListener;
 import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-/** Bad listeners of a domain event. */
+/** Bad listeners of a domain event, and a bad scheduled job. */
 @Service
 public class VisitStatsListener {
 
@@ -18,4 +19,8 @@ public class VisitStatsListener {
   /** Bad (module-listeners-have-an-id): its stored events are keyed by the method's signature. */
   @ApplicationModuleListener
   public void countVoided(SaleVoided event) {}
+
+  /** Bad (scheduled-jobs-are-locked): every instance would run it at the same time. */
+  @Scheduled(cron = "0 0 2 * * *")
+  public void recountNightly() {}
 }

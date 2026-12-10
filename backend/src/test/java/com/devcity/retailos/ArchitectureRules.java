@@ -26,10 +26,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.modulith.events.ApplicationModuleListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Controller;
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
@@ -76,6 +78,7 @@ final class ArchitectureRules {
     rules.put("events-are-domain-events", eventsAreDomainEvents());
     rules.put("listeners-are-module-listeners", listenersAreModuleListeners());
     rules.put("module-listeners-have-an-id", moduleListenersHaveAnId());
+    rules.put("scheduled-jobs-are-locked", scheduledJobsAreLocked());
     rules.put("no-field-injection", noFieldInjection());
     rules.put("no-setter-injection", noSetterInjection());
     return rules;
@@ -472,6 +475,20 @@ final class ArchitectureRules {
         .because(
             "the outbox stores which listener still owes an event by its id; without one it is the"
                 + " method's signature, and a renamed method would strand its events (CORE-12)")
+        .allowEmptyShould(true);
+  }
+
+  // ---- CORE-13: scheduled jobs ----------------------------------------------------------------
+
+  static ArchRule scheduledJobsAreLocked() {
+    return methods()
+        .that()
+        .areAnnotatedWith(Scheduled.class)
+        .should()
+        .beAnnotatedWith(SchedulerLock.class)
+        .because(
+            "every instance runs the scheduler; the ShedLock lock makes a job run on one of them at"
+                + " a time (CORE-13)")
         .allowEmptyShould(true);
   }
 

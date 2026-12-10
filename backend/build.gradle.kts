@@ -40,6 +40,9 @@ dependencies {
     // model and ArchUnit on the production classpath.
     implementation(libs.spring.modulith.events.core)
     runtimeOnly(libs.spring.modulith.events.jdbc)
+    // Scheduled jobs run on one instance at a time, locked in PostgreSQL (CORE-13).
+    implementation(libs.shedlock.spring)
+    implementation(libs.shedlock.jdbc)
     // OpenAPI document per API group, and Swagger UI in local and staging (CORE-10).
     implementation(libs.springdoc.openapi.webmvc.ui)
     runtimeOnly(libs.postgresql)
