@@ -38,6 +38,9 @@ class ArchitectureGuardTest {
           Map.entry("repositories-in-repository", "SaleStore"),
           Map.entry("module-api-is-interface", "SalesApi"),
           Map.entry("events-are-records", "SaleCompleted"),
+          Map.entry("events-are-domain-events", "SaleReturned"),
+          Map.entry("listeners-are-module-listeners", "VisitStatsListener.onVoided"),
+          Map.entry("module-listeners-have-an-id", "VisitStatsListener.countVoided"),
           Map.entry("no-field-injection", "ReceiptService.repository"),
           Map.entry("no-setter-injection", "ReceiptService.setPrinter"));
 

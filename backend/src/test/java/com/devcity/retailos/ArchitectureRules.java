@@ -8,6 +8,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 
+import com.devcity.retailos.platform.event.DomainEvent;
 import com.devcity.retailos.platform.web.ExpectedVersion;
 import com.devcity.retailos.platform.web.NotVersioned;
 import com.tngtech.archunit.base.DescribedPredicate;
@@ -25,11 +26,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Controller;
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -69,6 +73,9 @@ final class ArchitectureRules {
     rules.put("entities-in-model", entitiesInModel());
     rules.put("module-api-is-interface", moduleApiIsInterface(root));
     rules.put("events-are-records", eventsAreRecords());
+    rules.put("events-are-domain-events", eventsAreDomainEvents());
+    rules.put("listeners-are-module-listeners", listenersAreModuleListeners());
+    rules.put("module-listeners-have-an-id", moduleListenersHaveAnId());
     rules.put("no-field-injection", noFieldInjection());
     rules.put("no-setter-injection", noSetterInjection());
     return rules;
@@ -407,6 +414,64 @@ final class ArchitectureRules {
               }
             })
         .because("events are immutable records (developer guide, Java conventions)")
+        .allowEmptyShould(true);
+  }
+
+  // ---- CORE-12: domain events through the outbox ---------------------------------------------
+
+  static ArchRule eventsAreDomainEvents() {
+    return classes()
+        .that()
+        .resideInAPackage("..events..")
+        .and()
+        .doNotHaveSimpleName("package-info")
+        .and()
+        .areNotNestedClasses()
+        .should()
+        .implement(DomainEvent.class)
+        .because(
+            "every event carries an eventId, the key a listener uses to handle it only once"
+                + " (CORE-12)")
+        .allowEmptyShould(true);
+  }
+
+  static ArchRule listenersAreModuleListeners() {
+    DescribedPredicate<JavaMethod> takesDomainEvent =
+        DescribedPredicate.describe(
+            "take a DomainEvent",
+            method ->
+                method.getRawParameterTypes().stream()
+                    .anyMatch(type -> type.isAssignableTo(DomainEvent.class)));
+    return noMethods()
+        .that(takesDomainEvent)
+        .should()
+        .beAnnotatedWith(EventListener.class)
+        .orShould()
+        .beAnnotatedWith(TransactionalEventListener.class)
+        .because(
+            "a domain event is handled by an @ApplicationModuleListener: after the commit, in its"
+                + " own transaction, retried from the outbox until it succeeds (CORE-12, ADR-007)")
+        .allowEmptyShould(true);
+  }
+
+  static ArchRule moduleListenersHaveAnId() {
+    return methods()
+        .that()
+        .areAnnotatedWith(ApplicationModuleListener.class)
+        .should(
+            new ArchCondition<JavaMethod>("set a stable id") {
+              @Override
+              public void check(JavaMethod method, ConditionEvents events) {
+                if (method.getAnnotationOfType(ApplicationModuleListener.class).id().isBlank()) {
+                  events.add(
+                      SimpleConditionEvent.violated(
+                          method, method.getFullName() + " has no @ApplicationModuleListener id"));
+                }
+              }
+            })
+        .because(
+            "the outbox stores which listener still owes an event by its id; without one it is the"
+                + " method's signature, and a renamed method would strand its events (CORE-12)")
         .allowEmptyShould(true);
   }
 

@@ -35,6 +35,11 @@ dependencies {
     implementation(libs.spring.boot.starter.jdbc)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.modulith.api)
+    // Domain events kept in the event_publication table until every listener has handled them
+    // (CORE-12, ADR-007). Only the event modules, not the starter: it would also put the module
+    // model and ArchUnit on the production classpath.
+    implementation(libs.spring.modulith.events.core)
+    runtimeOnly(libs.spring.modulith.events.jdbc)
     // OpenAPI document per API group, and Swagger UI in local and staging (CORE-10).
     implementation(libs.springdoc.openapi.webmvc.ui)
     runtimeOnly(libs.postgresql)
