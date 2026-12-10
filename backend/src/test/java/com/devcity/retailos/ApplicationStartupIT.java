@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,7 +50,8 @@ import tools.jackson.databind.json.JsonMapper;
  * a controller, an unknown path or a servlet filter are Problem Details with the request id.
  * CORE-05: a bad command's error names the field that is wrong. CORE-08: log lines carry the
  * request id, even for a failure the container forwards to the error page. CORE-09: log lines are
- * JSON, with phone numbers masked. CORE-10: the OpenAPI document of each API group.
+ * JSON, with phone numbers masked. CORE-10: the OpenAPI document of each API group. CORE-12: the
+ * outbox table is created on start.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -75,13 +77,14 @@ class ApplicationStartupIT {
   @Test
   void startsAgainstAnEmptyPostgres18Database() {
     String version = jdbc.sql("show server_version").query(String.class).single();
-    Integer tables =
-        jdbc.sql("select count(*) from information_schema.tables where table_schema = 'public'")
-            .query(Integer.class)
-            .single();
+    List<String> tables =
+        jdbc.sql("select table_name from information_schema.tables where table_schema = 'public'")
+            .query(String.class)
+            .list();
 
     assertThat(version).startsWith("18");
-    assertThat(tables).isZero();
+    // The only table before the Flyway migrations (DB-01) is the outbox (CORE-12).
+    assertThat(tables).containsExactly("event_publication");
   }
 
   @Test

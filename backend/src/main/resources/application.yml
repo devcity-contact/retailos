@@ -27,6 +27,20 @@ spring:
       # so SQL that turns a timestamptz into text or a date behaves the same everywhere. Business
       # dates are never worked out in SQL: they come from BusinessCalendar (CORE-03).
       connection-init-sql: SET TIME ZONE 'UTC'
+  modulith:
+    events:
+      # Domain events go through an outbox (CORE-12, ADR-007, platform.event): one row per listener
+      # in event_publication, written in the publisher's transaction.
+      jdbc:
+        schema-initialization:
+          # Creates event_publication on start until Flyway does it (DB-01 moves it to a migration).
+          enabled: true
+      # A handled event's row is deleted in the listener's transaction; only the ones still owed
+      # stay, so the table stays small and every row in it is a listener that hasn't succeeded.
+      completion-mode: delete
+      # Rows left behind (a listener failed, or the application stopped first) go to their
+      # listeners again on start. Listeners are idempotent, so a second delivery is harmless.
+      republish-outstanding-events-on-restart: true
   mvc:
     format:
       # Dates and times in query parameters are ISO-8601, as in JSON: ?from=2026-11-01 (CORE-06).
