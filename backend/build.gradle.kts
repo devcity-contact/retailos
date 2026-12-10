@@ -31,6 +31,8 @@ dependencies {
     implementation(libs.spring.boot.starter.jdbc)
     implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.modulith.api)
+    // OpenAPI document per API group, and Swagger UI in local and staging (CORE-10).
+    implementation(libs.springdoc.openapi.webmvc.ui)
     runtimeOnly(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)

@@ -7,6 +7,14 @@ spring:
     username: ${DB_USER}
     password: ${DB_PASSWORD}
 
+springdoc:
+  # Production serves neither the OpenAPI documents nor Swagger UI (CORE-10): clients are generated
+  # at build time, so nobody needs them here.
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
 retailos:
   environment: prod
   web:
