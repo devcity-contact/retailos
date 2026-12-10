@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Smoke test for the backend image (SET-12): starts it the way staging and production do
 # (read-only root filesystem, writable /tmp only, no Linux capabilities, staging profile)
-# against a throwaway PostgreSQL, and checks that it starts, serves HTTP and isn't running as root.
+# against a throwaway PostgreSQL, and checks that it starts, serves HTTP, isn't running as root,
+# turns healthy (CORE-14) and has no Actuator endpoint on the public port.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -55,4 +56,18 @@ port="$(docker port "$name-app" 8080/tcp | head -1 | sed 's/.*://')"
 code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/" || true)"
 [[ "$code" != 000 ]] || fail "nothing answers on port 8080."
 echo "HTTP on port 8080 answers ($code for /)"
+
+# The image's HEALTHCHECK asks readiness on the management port (CORE-14).
+health=""
+for _ in $(seq 1 60); do
+  health="$(docker inspect -f '{{.State.Health.Status}}' "$name-app")"
+  [[ "$health" == healthy ]] && break
+  sleep 1
+done
+[[ "$health" == healthy ]] || fail "the container's health check isn't healthy ($health)."
+echo "Health check: $health"
+
+code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/actuator/health" || true)"
+[[ "$code" == 404 ]] || fail "Actuator answers on the public port ($code for /actuator/health)."
+echo "No Actuator on the public port ($code for /actuator/health)"
 echo "Image smoke test passed: $BACKEND_IMAGE"

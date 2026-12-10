@@ -45,5 +45,9 @@ USER 10001:10001
 # Heap follows the container's memory limit; the JVM exits on OutOfMemoryError so the platform restarts it.
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+UseZGC -XX:+ExitOnOutOfMemoryError"
 EXPOSE 8080
-# No HEALTHCHECK yet: the readiness endpoint arrives with the health checks (CORE-14).
+# Health checks answer on the management port 8081 (CORE-14). It is deliberately not EXPOSEd and
+# never published: only this check and the platform's own probes, from inside, reach it.
+# Readiness is DOWN while starting, stopping or without the database; busybox wget is in the base.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=90s --retries=3 \
+    CMD wget -q -O /dev/null http://127.0.0.1:8081/actuator/health/readiness || exit 1
 ENTRYPOINT ["java", "-jar", "application.jar"]
