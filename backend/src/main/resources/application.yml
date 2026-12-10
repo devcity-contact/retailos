@@ -88,6 +88,35 @@ springdoc:
 server:
   shutdown: graceful
 
+management:
+  server:
+    # Health checks answer on their own port (CORE-14, operations.html#health). It is never
+    # published: only the container platform's health check and the internal network reach it.
+    # The public port 8080 has no Actuator endpoint at all.
+    port: 8081
+  endpoints:
+    access:
+      # Every Actuator endpoint is off unless it is turned on below.
+      default: none
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      access: read-only
+      # Only UP or DOWN: never which part failed or why, so nothing about the set-up leaks.
+      show-details: never
+      show-components: never
+      group:
+        # /actuator/health/liveness: is the process alive? Nothing outside it, so a database
+        # outage never gets the application restarted, which wouldn't fix it.
+        liveness:
+          include: livenessState
+        # /actuator/health/readiness: can it serve requests? Off while starting and stopping, and
+        # while the database doesn't answer. The object storage check joins it with CATL-07.
+        readiness:
+          include: readinessState,db
+
 retailos:
   # Shops are in Sri Lanka: business dates follow this time zone (INV-15).
   time-zone: Asia/Colombo
