@@ -2,7 +2,7 @@
 #
 #   Caddy (ports 80 and 443, automatic HTTPS)
 #     api.<STAGING_DOMAIN>    -> backend:8080, only while its readiness check is UP (CORE-14)
-#     admin.<STAGING_DOMAIN>  -> the admin web app's static files in ./admin (DEPL-02 fills it)
+#     admin.<STAGING_DOMAIN>  -> the admin web app's static files, ./admin/current (deploy.sh --admin)
 #   backend   the CI-built image, by digest; no published port
 #   postgres  PostgreSQL 18; no published port
 #

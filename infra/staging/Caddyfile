@@ -22,7 +22,8 @@ admin.{$STAGING_DOMAIN} {
 	header -Server
 
 	# The admin web app is a static single-page app (WEB-02): unknown paths get index.html.
-	root * /srv/admin
+	# deploy.sh unpacks each release into /opt/retailos/admin/releases/ and points `current` at it.
+	root * /srv/admin/current
 	try_files {path} /index.html
 	file_server
 }
