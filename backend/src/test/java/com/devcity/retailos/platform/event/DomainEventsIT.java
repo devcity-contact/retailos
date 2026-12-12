@@ -63,20 +63,28 @@ class DomainEventsIT {
         JdbcClient.create(
             new DriverManagerDataSource(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
+    // The test's own tables live in their own schema: Flyway owns public and refuses to migrate it
+    // when it holds tables Flyway didn't create.
+    jdbc.sql("create schema probe").update();
     jdbc.sql(
-            "create table handled_sale (event_id uuid primary key, sale_id uuid not null,"
+            "create table probe.handled_sale (event_id uuid primary key, sale_id uuid not null,"
                 + " total numeric(19,4) not null)")
         .update();
-    jdbc.sql("create table daily_total (id int primary key, total numeric(19,4) not null)")
+    jdbc.sql("create table probe.daily_total (id int primary key, total numeric(19,4) not null)")
         .update();
   }
 
   @BeforeEach
   void reset() {
-    jdbc.sql("drop table if exists event_publication").update();
-    jdbc.sql("delete from handled_sale").update();
-    jdbc.sql("delete from daily_total").update();
-    jdbc.sql("insert into daily_total values (1, 0)").update();
+    // The table exists once the first test's application has run the migrations (DB-01).
+    if (jdbc.sql("select to_regclass('event_publication') is not null")
+        .query(Boolean.class)
+        .single()) {
+      jdbc.sql("delete from event_publication").update();
+    }
+    jdbc.sql("delete from probe.handled_sale").update();
+    jdbc.sql("delete from probe.daily_total").update();
+    jdbc.sql("insert into probe.daily_total values (1, 0)").update();
     TotalsListener.failing.set(false);
     TotalsListener.deliveries.set(0);
     TotalsListener.requestIds.clear();
@@ -161,7 +169,7 @@ class DomainEventsIT {
     }
 
     assertThat(dailyTotal()).isEqualByComparingTo("40");
-    assertThat(jdbc.sql("select count(*) from handled_sale").query(Integer.class).single())
+    assertThat(jdbc.sql("select count(*) from probe.handled_sale").query(Integer.class).single())
         .isEqualTo(1);
   }
 
@@ -197,7 +205,9 @@ class DomainEventsIT {
   }
 
   static BigDecimal dailyTotal() {
-    return jdbc.sql("select total from daily_total where id = 1").query(BigDecimal.class).single();
+    return jdbc.sql("select total from probe.daily_total where id = 1")
+        .query(BigDecimal.class)
+        .single();
   }
 
   static int outstanding() {
@@ -274,14 +284,14 @@ class DomainEventsIT {
       requestIds.add(String.valueOf(MDC.get(LogFields.REQUEST_ID)));
       int added =
           jdbc.sql(
-                  "insert into handled_sale (event_id, sale_id, total) values (:event, :sale,"
+                  "insert into probe.handled_sale (event_id, sale_id, total) values (:event, :sale,"
                       + " :total) on conflict (event_id) do nothing")
               .param("event", event.eventId())
               .param("sale", event.saleId())
               .param("total", event.total().amount())
               .update();
       if (added == 1) {
-        jdbc.sql("update daily_total set total = total + :total where id = 1")
+        jdbc.sql("update probe.daily_total set total = total + :total where id = 1")
             .param("total", event.total().amount())
             .update();
       }

@@ -7,6 +7,10 @@ spring:
     username: ${DB_USER:retailos}
     # Not a secret: the password of the throwaway local database in docker compose.
     password: ${DB_PASSWORD:retailos}
+  flyway:
+    # Only here may Flyway's clean wipe the database: your own throwaway one, while the migrations
+    # are a draft before the pilot (data-model.html#db-build-order).
+    clean-disabled: false
 
 logging:
   level:

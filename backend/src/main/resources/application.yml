@@ -31,10 +31,10 @@ spring:
     events:
       # Domain events go through an outbox (CORE-12, ADR-007, platform.event): one row per listener
       # in event_publication, written in the publisher's transaction.
+      # event_publication is created by the migration V0_1__platform.sql (DB-01), never by Modulith.
       jdbc:
         schema-initialization:
-          # Creates event_publication on start until Flyway does it (DB-01 moves it to a migration).
-          enabled: true
+          enabled: false
       # A handled event's row is deleted in the listener's transaction; only the ones still owed
       # stay, so the table stays small and every row in it is a listener that hasn't succeeded.
       completion-mode: delete
@@ -48,12 +48,18 @@ spring:
         published: 15m
         processing: 15m
         resubmitted: 15m
-  sql:
-    init:
-      # Platform tables Flyway doesn't create yet (DB-01 moves them to a migration): the ShedLock
-      # lock table for scheduled jobs (CORE-13). The script only creates what is missing.
-      mode: always
-      schema-locations: classpath:db/platform/shedlock.sql
+  flyway:
+    # Database migrations (DB-01, ../Doc/deployment.html#migrations): versioned SQL scripts in
+    # src/main/resources/db/migration, applied before the application starts. Industry extensions
+    # keep theirs in db/migration/ext/<key> (extensions.html), which this location includes.
+    locations: classpath:db/migration
+    # A changed, missing or misnamed script stops the start-up: a merged script is never edited.
+    validate-on-migrate: true
+    validate-migration-naming: true
+    # Only the local profile may wipe a database.
+    clean-disabled: true
+    # A migration waits at most 5 seconds for a lock instead of queueing behind live traffic.
+    init-sqls: SET lock_timeout = '5s'
   mvc:
     format:
       # Dates and times in query parameters are ISO-8601, as in JSON: ?from=2026-11-01 (CORE-06).

@@ -55,6 +55,20 @@ class ConfigProfilesTest {
         });
   }
 
+  /** DB-01: Flyway's clean wipes a database; only a developer's own local one may be wiped. */
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({"local, false", "test, true", "staging, true", "prod, true"})
+  void onlyTheLocalProfileMayCleanTheDatabase(String profile, boolean cleanDisabled) {
+    withProfile(profile)
+        .withSystemProperties(HOST_VARIABLES)
+        .run(context ->
+            assertThat(
+                    context
+                        .getEnvironment()
+                        .getProperty("spring.flyway.clean-disabled", Boolean.class))
+                .isEqualTo(cleanDisabled));
+  }
+
   @ParameterizedTest(name = "{0}")
   @CsvSource({"staging, STAGING", "prod, PROD"})
   void stagingAndProdStartWhenTheHostSetsTheVariables(String profile, EnvironmentName expected) {
