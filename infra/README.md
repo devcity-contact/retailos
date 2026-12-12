@@ -1,6 +1,6 @@
 # infra
 
-docker compose for the local stack, Caddy, CI scripts (`infra/ci/`) and deploy scripts.
+docker compose for the local stack, the staging stack with Caddy (`infra/staging/`), CI scripts (`infra/ci/`) and deploy scripts.
 
 ## Local stack (SET-08)
 
@@ -27,3 +27,25 @@ docker compose -f infra/docker-compose.yml ps        # postgres and s3 should sa
   secret store (see `../Doc/deployment.html#configuration`).
 - `pg_stat_statements` is preloaded, as in every environment; the migrations create the extensions.
 - The database roles (owner, app, reporting) arrive with DB-02.
+
+## Staging (DEPL-01)
+
+One VM with Docker Compose: Caddy (automatic HTTPS), the backend image and PostgreSQL 18, in
+`infra/staging/`. Full walk-through: `../Doc/deployment.html#staging`.
+
+| File           | What it is                                                                                                                                                                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yml`  | The stack. Only Caddy publishes ports (80, 443); the backend and Caddy run read-only, without Linux capabilities                                                             |
+| `Caddyfile`    | `api.<STAGING_DOMAIN>` to the backend, only while its readiness check is UP; `admin.<STAGING_DOMAIN>` serves the admin app from `/opt/retailos/admin`                        |
+| `bootstrap.sh` | Run once as root on a fresh Ubuntu 24.04 VM: Docker, firewall, automatic security updates, the deploy user `retailos`, and `/opt/retailos/.env` with a new database password |
+| `deploy.sh`    | Run from your computer: copies the stack to the VM, starts an image by digest, waits until it is healthy (or goes back to the previous image), checks HTTPS                  |
+| `.env.example` | What `/opt/retailos/.env` holds. The real one stays on the VM                                                                                                                |
+
+```sh
+# once: point api.<domain> and admin.<domain> at the VM in DNS, then
+scp infra/staging/bootstrap.sh root@<vm>: && ssh root@<vm> bash bootstrap.sh <domain>
+# every deploy: the digest is in the CI job summary of the image push on main
+infra/staging/deploy.sh retailos@<vm> ghcr.io/devcity-contact/retailos-backend@sha256:<digest>
+```
+
+CI runs the same stack on every backend change (`infra/ci/staging-test.sh`), with `STAGING_DOMAIN=localhost`.

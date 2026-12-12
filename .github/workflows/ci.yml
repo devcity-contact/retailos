@@ -91,7 +91,8 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Container image (SET-12): built from the tested jar, scanned, smoke-tested, and pushed from main only.
+  # Container image (SET-12): built from the tested jar, scanned, smoke-tested, run as the staging
+  # stack (DEPL-01), and pushed from main only.
   image:
     name: Backend image
     needs: [changes, backend]
@@ -113,6 +114,8 @@ jobs:
       - run: bash infra/ci/image-build.sh
       - run: bash infra/ci/image-scan.sh
       - run: bash infra/ci/image-smoke-test.sh
+      # The staging stack (DEPL-01) with this image: Caddy, HTTPS, health-gated proxy, hardening.
+      - run: bash infra/ci/staging-test.sh
       - name: Push to GitHub Container Registry
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
