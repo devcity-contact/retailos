@@ -1,7 +1,9 @@
 package com.devcity.retailos;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.context.TypeExcludeFilter;
@@ -23,11 +25,18 @@ public final class TestApplications {
 
   public static ConfigurableApplicationContext start(
       PostgreSQLContainer postgres, Class<?> probe, String... properties) {
+    // The container's owner login unless the test gives its own: a setting given twice on the
+    // command line would arrive as both values joined by a comma.
+    Map<String, String> settings = new LinkedHashMap<>();
+    settings.put("spring.datasource.url", postgres.getJdbcUrl());
+    settings.put("spring.datasource.username", postgres.getUsername());
+    settings.put("spring.datasource.password", postgres.getPassword());
+    for (String property : properties) {
+      int equals = property.indexOf('=');
+      settings.put(property.substring(0, equals), property.substring(equals + 1));
+    }
     List<String> all = new ArrayList<>();
-    all.add("spring.datasource.url=" + postgres.getJdbcUrl());
-    all.add("spring.datasource.username=" + postgres.getUsername());
-    all.add("spring.datasource.password=" + postgres.getPassword());
-    all.addAll(List.of(properties));
+    settings.forEach((key, value) -> all.add(key + "=" + value));
     return new SpringApplicationBuilder(RetailOsApplication.class, probe)
         .web(WebApplicationType.NONE)
         .initializers(context ->

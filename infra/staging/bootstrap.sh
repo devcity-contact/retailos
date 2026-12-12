@@ -7,8 +7,8 @@
 #
 # It installs Docker Engine with the Compose plugin from Docker's apt repository, turns on automatic
 # security updates and the firewall (SSH, HTTP, HTTPS only), creates the deploy user `retailos` with
-# the SSH keys of the user who ran it, and writes /opt/retailos/.env with a generated database
-# password. Running it again is safe: it never overwrites .env.
+# the SSH keys of the user who ran it, and writes /opt/retailos/.env with generated database
+# passwords for the owner and the application. Running it again is safe: it never overwrites .env.
 set -euo pipefail
 
 domain="${1:?usage: bootstrap.sh <staging-domain>, e.g. staging.example.lk}"
@@ -58,7 +58,7 @@ fi
 
 echo "== Settings in /opt/retailos/.env"
 if [[ -f /opt/retailos/.env ]]; then
-  echo "/opt/retailos/.env exists; left as it is (it holds the database's password)."
+  echo "/opt/retailos/.env exists; left as it is (it holds the database's passwords)."
 else
   # Half the VM's memory for the backend, at least 1 GB, at most 2 GB.
   memory_mb=$(awk '/MemTotal/ { print int($2 / 1024) }' /proc/meminfo)
@@ -69,13 +69,14 @@ else
     cat >/opt/retailos/.env <<EOF
 # Staging settings (DEPL-01), written by bootstrap.sh. Keep this file on the VM only.
 STAGING_DOMAIN=${domain}
+DB_MIGRATION_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=')
 DB_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=')
 BACKEND_MEMORY=${backend_memory}
 EOF
   )
   chown retailos:retailos /opt/retailos/.env
   chmod 600 /opt/retailos/.env
-  echo "Written, with a new random database password (not shown)."
+  echo "Written, with new random database passwords for the owner and the application (not shown)."
 fi
 
 cat <<EOF

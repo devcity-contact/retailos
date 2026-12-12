@@ -3,7 +3,8 @@
 # staging VM runs it, with the backend image from image-build.sh and STAGING_DOMAIN=localhost (Caddy
 # then uses its own local certificates). It checks, through Caddy over HTTPS, that the API answers,
 # that HTTP redirects to HTTPS, that the admin site serves its single-page app, that Actuator isn't
-# reachable, and that only Caddy publishes ports.
+# reachable, that only Caddy publishes ports, and that the migration step (DEPL-03) ran first and the
+# backend connects as retailos_app.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -19,6 +20,7 @@ mkdir -p "$work/admin/current"
 echo '<!doctype html><title>RetailOS admin</title><p>staging-test admin</p>' >"$work/admin/current/index.html"
 cat >"$work/.env" <<EOF
 STAGING_DOMAIN=localhost
+DB_MIGRATION_PASSWORD=$(openssl rand -hex 16)
 DB_PASSWORD=$(openssl rand -hex 16)
 BACKEND_IMAGE=$BACKEND_IMAGE
 BACKEND_MEMORY=1g
@@ -82,6 +84,14 @@ while read -r service ports; do
 done < <(docker ps --filter "label=com.docker.compose.project=$project" \
   --format '{{.Label "com.docker.compose.service"}} {{.Ports}}')
 echo "Only Caddy publishes ports"
+
+# The migration step (DEPL-03) ended successfully, and the backend is connected as retailos_app.
+migrate_id="$(compose ps -a -q migrate)"
+[[ "$(docker inspect -f '{{.State.ExitCode}}' "$migrate_id")" == 0 ]] || fail "the migration step didn't exit with 0."
+app_connections="$(compose exec -T postgres psql -U retailos_migrator -d retailos -tAc \
+  "select count(*) from pg_stat_activity where usename = 'retailos_app'")"
+[[ "$app_connections" -gt 0 ]] || fail "the backend isn't connected as retailos_app."
+echo "Migration step exited with 0; the backend is connected as retailos_app"
 
 for service in backend caddy; do
   id="$(compose ps -q "$service")"

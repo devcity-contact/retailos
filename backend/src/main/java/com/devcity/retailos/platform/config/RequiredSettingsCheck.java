@@ -26,7 +26,10 @@ public class RequiredSettingsCheck
           "spring.datasource.url",
           "spring.datasource.username",
           "spring.datasource.password",
-          "retailos.web.allowed-origins");
+          "retailos.web.allowed-origins",
+          // The migration step (profile migrate, DEPL-03).
+          "retailos.database.app-user",
+          "retailos.database.app-password");
 
   private static final Pattern PLACEHOLDER =
       Pattern.compile("Could not resolve placeholder '([^':]+)'");

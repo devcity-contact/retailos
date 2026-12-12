@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Smoke test for the backend image (SET-12): starts it the way staging and production do
 # (read-only root filesystem, writable /tmp only, no Linux capabilities, staging profile)
-# against a throwaway PostgreSQL, and checks that it starts, serves HTTP, isn't running as root,
-# turns healthy (CORE-14) and has no Actuator endpoint on the public port.
+# against a throwaway PostgreSQL, after the migration step (DEPL-03) with the same image. It
+# checks that the step ends by itself, and that the application starts as retailos_app, serves
+# HTTP, isn't running as root, turns healthy (CORE-14) and has no Actuator on the public port.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
 name="retailos-smoke-$$"
 cleanup() {
-  docker rm -f "$name-app" "$name-db" >/dev/null 2>&1 || true
+  docker rm -f "$name-migrate" "$name-app" "$name-db" >/dev/null 2>&1 || true
   docker network rm "$name" >/dev/null 2>&1 || true
 }
 fail() {
@@ -29,16 +30,37 @@ for _ in $(seq 1 30); do
 done
 docker exec "$name-db" pg_isready -U retailos -d retailos >/dev/null || fail "PostgreSQL didn't start."
 
+# The migration step first (DEPL-03): the same image as the owner applies the migrations, gives
+# retailos_app its login, and must end by itself, successfully.
+app_password="smoke-app-$$"
+migrate_log="$(mktemp)"
+# MSYS_NO_PATHCONV: Git Bash must not rewrite /tmp (lib.sh does the same for its docker wrapper).
+if ! MSYS_NO_PATHCONV=1 timeout 120 docker run --rm --name "$name-migrate" --network "$name" \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+  -e SPRING_PROFILES_ACTIVE=staging,migrate \
+  -e DB_URL="jdbc:postgresql://$name-db:5432/retailos" \
+  -e DB_MIGRATION_USER=retailos -e DB_MIGRATION_PASSWORD=smoke-test \
+  -e DB_USER=retailos_app -e DB_PASSWORD="$app_password" \
+  -e ADMIN_ORIGIN=https://admin.smoke-test.invalid \
+  "$BACKEND_IMAGE" >"$migrate_log" 2>&1; then
+  tail -40 "$migrate_log"
+  fail "the migration step didn't end successfully within 120 seconds."
+fi
+grep -q "The migration step is done" "$migrate_log" || { tail -40 "$migrate_log"; fail "the migration step ended without finishing."; }
+rm -f "$migrate_log"
+echo "Migration step applied the migrations and ended"
+
+# Then the application, as retailos_app, which can't change the schema (DB-02).
 docker run -d --name "$name-app" --network "$name" -p 127.0.0.1::8080 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
   -e SPRING_PROFILES_ACTIVE=staging \
-  -e DB_URL="jdbc:postgresql://$name-db:5432/retailos" -e DB_USER=retailos -e DB_PASSWORD=smoke-test \
+  -e DB_URL="jdbc:postgresql://$name-db:5432/retailos" -e DB_USER=retailos_app -e DB_PASSWORD="$app_password" \
   -e ADMIN_ORIGIN=https://admin.smoke-test.invalid \
   "$BACKEND_IMAGE" >/dev/null
 
 started=false
 for _ in $(seq 1 90); do
-  if docker logs "$name-app" 2>&1 | grep -q "Started .* in "; then
+  if grep -q "Started .* in " <<<"$(docker logs "$name-app" 2>&1)"; then
     started=true
     break
   fi

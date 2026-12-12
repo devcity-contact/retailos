@@ -1,0 +1,26 @@
+# The migration step (DEPL-03, ../Doc/deployment.html#migrations), run before every deploy with the
+# same image: SPRING_PROFILES_ACTIVE=staging,migrate (or prod,migrate). It connects as the owner,
+# applies the migrations, gives retailos_app its login with the application's password, and exits.
+# Every value comes from an environment variable with no default (RequiredSettingsCheck).
+
+spring:
+  main:
+    # No web server: the step does its work at start-up and the process ends.
+    web-application-type: none
+  datasource:
+    # The owner, who alone may change the schema (DB-02). The application itself never has these.
+    username: ${DB_MIGRATION_USER}
+    password: ${DB_MIGRATION_PASSWORD}
+  modulith:
+    events:
+      # Events are the running application's business, not this step's.
+      republish-outstanding-events-on-restart: false
+
+retailos:
+  database:
+    migrations: apply-and-exit
+    # The login this step gives retailos_app: the same DB_USER and DB_PASSWORD the application uses.
+    app-user: ${DB_USER}
+    app-password: ${DB_PASSWORD}
+  jobs:
+    enabled: false
