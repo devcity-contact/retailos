@@ -36,6 +36,9 @@ dependencies {
     implementation(libs.spring.boot.starter.validation)
     // Liveness and readiness on the management port only, never on the public one (CORE-14).
     implementation(libs.spring.boot.starter.actuator)
+    // Database migrations from src/main/resources/db/migration, run before the application starts (DB-01).
+    implementation(libs.spring.boot.starter.flyway)
+    runtimeOnly(libs.flyway.database.postgresql)
     implementation(libs.spring.modulith.api)
     // Domain events kept in the event_publication table until every listener has handled them
     // (CORE-12, ADR-007). Only the event modules, not the starter: it would also put the module

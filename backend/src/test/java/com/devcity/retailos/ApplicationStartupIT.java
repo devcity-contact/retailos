@@ -51,7 +51,7 @@ import tools.jackson.databind.json.JsonMapper;
  * CORE-05: a bad command's error names the field that is wrong. CORE-08: log lines carry the
  * request id, even for a failure the container forwards to the error page. CORE-09: log lines are
  * JSON, with phone numbers masked. CORE-10: the OpenAPI document of each API group. CORE-12 and
- * CORE-13: the outbox and job lock tables are created on start.
+ * CORE-13: the outbox and job lock tables exist (from the first migration, DB-01).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Testcontainers
@@ -83,9 +83,11 @@ class ApplicationStartupIT {
             .list();
 
     assertThat(version).startsWith("18");
-    // The only tables before the Flyway migrations (DB-01): the outbox (CORE-12) and the locks of
-    // scheduled jobs (CORE-13).
-    assertThat(tables).containsExactlyInAnyOrder("event_publication", "shedlock");
+    // The first migration's platform tables (DB-01): the outbox (CORE-12) and the locks of
+    // scheduled
+    // jobs (CORE-13), plus Flyway's own history. MigrationsIT checks them in detail.
+    assertThat(tables)
+        .containsExactlyInAnyOrder("event_publication", "shedlock", "flyway_schema_history");
   }
 
   @Test
