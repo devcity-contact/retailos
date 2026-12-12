@@ -15,8 +15,8 @@ work="$(mktemp -d)"
 # The project directory is a scratch folder with the Caddyfile and a stand-in admin app, so
 # nothing is written into the repository.
 cp "$REPO_ROOT/infra/staging/Caddyfile" "$work/Caddyfile"
-mkdir "$work/admin"
-echo '<!doctype html><title>RetailOS admin</title><p>staging-test admin</p>' >"$work/admin/index.html"
+mkdir -p "$work/admin/current"
+echo '<!doctype html><title>RetailOS admin</title><p>staging-test admin</p>' >"$work/admin/current/index.html"
 cat >"$work/.env" <<EOF
 STAGING_DOMAIN=localhost
 DB_PASSWORD=$(openssl rand -hex 16)

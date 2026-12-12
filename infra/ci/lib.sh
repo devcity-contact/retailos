@@ -14,6 +14,12 @@ TRIVY_IMAGE="ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be
 # renovate: datasource=docker depName=postgres
 POSTGRES_IMAGE="postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71"
 
+# The stand-in staging VM for deploy-test.sh (DEPL-02): Docker-in-Docker, and a registry inside it.
+# renovate: datasource=docker depName=docker
+DIND_IMAGE="docker:29.10.2-dind@sha256:4dda1d83098d4c558ba4699e172b396c85b8c1f93e2f7bd8ad58ab266d902b34"
+# renovate: datasource=docker depName=registry
+REGISTRY_IMAGE="registry:3.1.4@sha256:66d78699d82f4e3d727920a71d4eea2fca96629a9179a92e3e5374c93283fdf5"
+
 # The backend image built by image-build.sh and checked by the other image-*.sh scripts.
 BACKEND_IMAGE="${BACKEND_IMAGE:-retailos-backend:local}"
 

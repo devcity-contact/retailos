@@ -33,19 +33,41 @@ docker compose -f infra/docker-compose.yml ps        # postgres and s3 should sa
 One VM with Docker Compose: Caddy (automatic HTTPS), the backend image and PostgreSQL 18, in
 `infra/staging/`. Full walk-through: `../Doc/deployment.html#staging`.
 
-| File           | What it is                                                                                                                                                                   |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `compose.yml`  | The stack. Only Caddy publishes ports (80, 443); the backend and Caddy run read-only, without Linux capabilities                                                             |
-| `Caddyfile`    | `api.<STAGING_DOMAIN>` to the backend, only while its readiness check is UP; `admin.<STAGING_DOMAIN>` serves the admin app from `/opt/retailos/admin`                        |
-| `bootstrap.sh` | Run once as root on a fresh Ubuntu 24.04 VM: Docker, firewall, automatic security updates, the deploy user `retailos`, and `/opt/retailos/.env` with a new database password |
-| `deploy.sh`    | Run from your computer: copies the stack to the VM, starts an image by digest, waits until it is healthy (or goes back to the previous image), checks HTTPS                  |
-| `.env.example` | What `/opt/retailos/.env` holds. The real one stays on the VM                                                                                                                |
+| File           | What it is                                                                                                                                                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yml`  | The stack. Only Caddy publishes ports (80, 443); the backend and Caddy run read-only, without Linux capabilities                                                                                                                    |
+| `Caddyfile`    | `api.<STAGING_DOMAIN>` to the backend, only while its readiness check is UP; `admin.<STAGING_DOMAIN>` serves the admin app from `/opt/retailos/admin`                                                                               |
+| `bootstrap.sh` | Run once as root on a fresh Ubuntu 24.04 VM: Docker, firewall, automatic security updates, the deploy user `retailos`, and `/opt/retailos/.env` with a new database password                                                        |
+| `deploy.sh`    | Copies the stack to the VM, starts a backend image by digest (`--image`) and/or a new admin build (`--admin`), waits until it is healthy (or goes back to the previous image), checks HTTPS. CI runs it after every merge (DEPL-02) |
+| `.env.example` | What `/opt/retailos/.env` holds. The real one stays on the VM                                                                                                                                                                       |
 
 ```sh
 # once: point api.<domain> and admin.<domain> at the VM in DNS, then
 scp infra/staging/bootstrap.sh root@<vm>: && ssh root@<vm> bash bootstrap.sh <domain>
 # every deploy: the digest is in the CI job summary of the image push on main
-infra/staging/deploy.sh retailos@<vm> ghcr.io/devcity-contact/retailos-backend@sha256:<digest>
+infra/staging/deploy.sh retailos@<vm> --image ghcr.io/devcity-contact/retailos-backend@sha256:<digest> --admin apps/admin/dist
 ```
 
-CI runs the same stack on every backend change (`infra/ci/staging-test.sh`), with `STAGING_DOMAIN=localhost`.
+CI runs the same stack on every backend change (`infra/ci/staging-test.sh`), with `STAGING_DOMAIN=localhost`,
+and `deploy.sh` itself against a stand-in VM when these files change (`infra/ci/deploy-test.sh`).
+
+### Deploy on merge (DEPL-02)
+
+The **Deploy to staging** job in `.github/workflows/ci.yml` runs after every push to `main` whose CI passed,
+and deploys what that push built: the new backend image (by digest) and the new admin build. It stays off
+until the VM exists. To turn it on, once:
+
+```sh
+# 1. a key only for CI deploys; its public half goes to the VM's deploy user
+ssh-keygen -t ed25519 -N "" -C retailos-staging-ci -f staging_ci
+ssh retailos@<vm> 'cat >> ~/.ssh/authorized_keys' < staging_ci.pub
+# 2. the VM's host key, so CI talks only to that machine
+ssh-keyscan -t ed25519 <vm> > staging_known_hosts
+# 3. the secrets in the staging environment, then the variable that turns the job on
+gh secret set STAGING_SSH_KEY --env staging < staging_ci
+gh secret set STAGING_SSH_KNOWN_HOSTS --env staging < staging_known_hosts
+gh variable set STAGING_SSH_TARGET --body retailos@<vm>
+rm staging_ci staging_ci.pub staging_known_hosts
+```
+
+To turn it off again: `gh variable delete STAGING_SSH_TARGET`.
