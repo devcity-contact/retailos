@@ -382,15 +382,16 @@ create table catalog_snapshot (
 create index catalog_snapshot_latest on catalog_snapshot (tenant_id, branch_id, cursor desc);
 
 -- ---- Row-level security on every table (INV-01) -----------------------------------------------
--- Each transaction sets app.tenant_id (TNT-02). Without it current_setting(..., true) is null and
--- every policy sees nothing: a forgotten tenant fails closed. FORCE applies the policies to the
--- table's owner too; retailos_app can't bypass them (DB-02).
+-- Each transaction sets app.tenant_id (TNT-02). Without it current_setting(..., true) is null, or
+-- '' on a pooled connection where an earlier transaction set it; nullif turns both into null, and
+-- every policy sees nothing: a forgotten tenant fails closed, without an error. FORCE applies the
+-- policies to the table's owner too; retailos_app can't bypass them (DB-02).
 
 alter table tenant enable row level security;
 alter table tenant force row level security;
 create policy tenant_isolation on tenant
-    using (id = current_setting('app.tenant_id', true)::uuid)
-    with check (id = current_setting('app.tenant_id', true)::uuid);
+    using (id = nullif(current_setting('app.tenant_id', true), '')::uuid)
+    with check (id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 
 do $$
 declare
@@ -406,8 +407,8 @@ begin
         execute format('alter table %I force row level security', t);
         execute format(
             'create policy tenant_isolation on %I'
-            ' using (tenant_id = current_setting(''app.tenant_id'', true)::uuid)'
-            ' with check (tenant_id = current_setting(''app.tenant_id'', true)::uuid)', t);
+            ' using (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)'
+            ' with check (tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', t);
     end loop;
 end
 $$;

@@ -114,6 +114,27 @@ class StoreAndStaffSchemaIT {
     assertThat(tenants).isZero();
   }
 
+  /**
+   * On a pooled connection where an earlier transaction set the tenant, the setting reads back as
+   * an empty string, not null. It must mean "no tenant" (nothing visible), not an error.
+   */
+  @Test
+  void aTenantResetToEmptySeesNothingWithoutAnError() {
+    Integer branches =
+        asApp(
+            null,
+            db -> {
+              db.sql("select set_config('app.tenant_id', :t, false)")
+                  .param("t", shopA.toString())
+                  .query(String.class)
+                  .single();
+              db.sql("select set_config('app.tenant_id', '', false)").query(String.class).single();
+              return db.sql("select count(*) from branch").query(Integer.class).single();
+            });
+
+    assertThat(branches).isZero();
+  }
+
   @Test
   void aShopCannotWriteAnotherShopsRows() {
     assertThatThrownBy(() ->
