@@ -26,7 +26,8 @@ docker compose -f infra/docker-compose.yml ps        # postgres and s3 should sa
 - These logins only exist on your computer. Staging and production get their own from the host's
   secret store (see `../Doc/deployment.html#configuration`).
 - `pg_stat_statements` is preloaded, as in every environment; the migrations create the extensions.
-- The database roles (owner, app, reporting) arrive with DB-02.
+- The migrations create the database roles `retailos_app` and `retailos_reporting` (DB-02), without a
+  login. Locally the backend still connects as `retailos`, the owner, which also runs the migrations.
 
 ## Staging (DEPL-01)
 
