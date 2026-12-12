@@ -44,6 +44,7 @@ final class SchemaConventions {
     rules.put("audit-columns", SchemaConventions::auditColumns);
     rules.put("snake-case-names", SchemaConventions::snakeCaseNames);
     rules.put("text-enums", SchemaConventions::textEnums);
+    rules.put("row-level-security", SchemaConventions::rowLevelSecurity);
     return rules;
   }
 
@@ -55,7 +56,10 @@ final class SchemaConventions {
     return all;
   }
 
-  /** A single-column primary key is {@code id uuid}, defaulting to {@code uuidv7()}. */
+  /**
+   * A single-column primary key is {@code id uuid}, defaulting to {@code uuidv7()}; or, for an
+   * ordered log such as audit_log or sync_change_log, {@code seq bigint} generated as identity.
+   */
   static List<String> uuidV7Ids(JdbcClient jdbc, String schema) {
     List<String> violations = new ArrayList<>();
     for (Map<String, Object> key :
@@ -65,7 +69,8 @@ final class SchemaConventions {
                        array_length(k.conkey, 1) as key_columns,
                        a.attname as column_name,
                        format_type(a.atttypid, a.atttypmod) as data_type,
-                       pg_get_expr(d.adbin, d.adrelid) as column_default
+                       pg_get_expr(d.adbin, d.adrelid) as column_default,
+                       a.attidentity as identity
                   from pg_class t
                   join pg_namespace n on n.oid = t.relnamespace
                   left join pg_constraint k on k.conrelid = t.oid and k.contype = 'p'
@@ -85,6 +90,11 @@ final class SchemaConventions {
         violations.add(table + ": has no primary key");
       } else if (((Number) key.get("key_columns")).intValue() == 1) {
         String column = table + "." + key.get("column_name");
+        if ("seq".equals(key.get("column_name"))
+            && "bigint".equals(key.get("data_type"))
+            && "a".equals(String.valueOf(key.get("identity")))) {
+          continue;
+        }
         if (!"id".equals(key.get("column_name"))) {
           violations.add(
               column + ": the primary key is named " + key.get("column_name") + ", not id");
@@ -217,6 +227,40 @@ final class SchemaConventions {
         .list()
         .stream()
         .map(type -> type + ": an enum type; use text with a CHECK constraint")
+        .toList();
+  }
+
+  /**
+   * Every table with tenant_id, and tenant itself, has row-level security enabled and forced, with
+   * at least one policy (INV-01): a query that forgets the tenant sees nothing.
+   */
+  static List<String> rowLevelSecurity(JdbcClient jdbc, String schema) {
+    return jdbc
+        .sql(
+            """
+            select t.relname, t.relrowsecurity, t.relforcerowsecurity,
+                   (select count(*) from pg_policy p where p.polrelid = t.oid) as policies
+              from pg_class t join pg_namespace n on n.oid = t.relnamespace
+             where n.nspname = :schema and t.relkind in ('r', 'p') and not t.relispartition
+               and (t.relname = 'tenant' or exists (
+                    select from pg_attribute a where a.attrelid = t.oid
+                       and a.attname = 'tenant_id' and not a.attisdropped))
+             order by t.relname
+            """)
+        .param("schema", schema)
+        .query((rs, row) -> {
+          String table = rs.getString(1);
+          if (!rs.getBoolean(2)) {
+            return table + ": row-level security isn't enabled";
+          }
+          if (!rs.getBoolean(3)) {
+            return table + ": row-level security isn't forced";
+          }
+          return rs.getLong(4) == 0 ? table + ": has no row-level security policy" : null;
+        })
+        .list()
+        .stream()
+        .filter(java.util.Objects::nonNull)
         .toList();
   }
 

@@ -83,11 +83,11 @@ class ApplicationStartupIT {
             .list();
 
     assertThat(version).startsWith("18");
-    // The first migration's platform tables (DB-01): the outbox (CORE-12) and the locks of
-    // scheduled
-    // jobs (CORE-13), plus Flyway's own history. MigrationsIT checks them in detail.
+    // An empty database is migrated on start (DB-01): the platform tables (the outbox, CORE-12; the
+    // job locks, CORE-13; Flyway's history) and the store-and-staff tables (DB-04). MigrationsIT
+    // and StoreAndStaffSchemaIT check them in detail.
     assertThat(tables)
-        .containsExactlyInAnyOrder("event_publication", "shedlock", "flyway_schema_history");
+        .contains("event_publication", "shedlock", "flyway_schema_history", "tenant", "audit_log");
   }
 
   @Test

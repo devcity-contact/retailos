@@ -38,11 +38,12 @@ class SchemaConventionsIT {
           "money-and-quantity-scale", "short_money.unit_price: money is numeric(19,4)",
           "audit-columns", "no_version.version: a table with updated_at needs version",
           "snake-case-names", "camel_case.heldBy: not snake_case",
-          "text-enums", "sale_status: an enum type");
+          "text-enums", "sale_status: an enum type",
+          "row-level-security", "no_rls: row-level security isn't enabled");
 
   @Autowired JdbcClient jdbc;
 
-  /** The good table, then one bad table per rule. */
+  /** Two good tables (a row and an ordered log), then one bad table per rule. */
   @BeforeAll
   static void createFixture(@Autowired JdbcClient jdbc) {
     String audit = "created_at timestamptz not null default now(), created_by uuid";
@@ -56,6 +57,12 @@ class SchemaConventionsIT {
               + " archived_at timestamptz, "
               + audit
               + ", updated_at timestamptz, updated_by uuid, version bigint not null default 0)",
+          // An ordered log may be keyed by seq bigint, generated as identity.
+          "good_log (seq bigint generated always as identity primary key,"
+              + " tenant_id uuid not null, "
+              + audit
+              + ")",
+          "no_rls (id uuid primary key default uuidv7(), tenant_id uuid not null, " + audit + ")",
           "serial_key (id integer primary key, " + audit + ")",
           "local_time (id uuid primary key default uuidv7(), opened_at timestamp, " + audit + ")",
           "float_price (id uuid primary key default uuidv7(), discount double precision, "
@@ -73,6 +80,16 @@ class SchemaConventionsIT {
       jdbc.sql("create table " + FIXTURE + "." + table).update();
     }
     jdbc.sql("create type " + FIXTURE + ".sale_status as enum ('OPEN', 'DONE')").update();
+    for (String table : new String[] {"good", "good_log"}) {
+      String name = FIXTURE + "." + table;
+      jdbc.sql("alter table " + name + " enable row level security").update();
+      jdbc.sql("alter table " + name + " force row level security").update();
+      jdbc.sql(
+              "create policy tenant_isolation on "
+                  + name
+                  + " using (tenant_id = current_setting('app.tenant_id', true)::uuid)")
+          .update();
+    }
   }
 
   @Test
@@ -98,7 +115,7 @@ class SchemaConventionsIT {
 
   @Test
   void theGoodTableBreaksNoConvention() {
-    assertThat(SchemaConventions.check(jdbc, FIXTURE)).noneMatch(v -> v.contains(" good."));
-    assertThat(SchemaConventions.check(jdbc, FIXTURE)).noneMatch(v -> v.contains(": good"));
+    assertThat(SchemaConventions.check(jdbc, FIXTURE))
+        .noneMatch(v -> v.contains(" good.") || v.contains(": good") || v.contains("good_log"));
   }
 }
