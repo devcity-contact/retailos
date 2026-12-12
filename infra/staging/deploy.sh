@@ -85,7 +85,8 @@ fi
 compose() { docker compose --env-file .env --env-file .env.image "$@"; }
 
 if ! compose up -d --wait --wait-timeout 180 --remove-orphans; then
-  echo "Staging didn't turn healthy. The backend's last log lines:" >&2
+  echo "Staging didn't turn healthy. The migration step's and the backend's last log lines:" >&2
+  compose logs --tail 40 migrate >&2 || true
   compose logs --tail 80 backend >&2 || true
   if [[ -n "$previous" && "$previous" != "$image" ]]; then
     echo "Going back to $previous" >&2

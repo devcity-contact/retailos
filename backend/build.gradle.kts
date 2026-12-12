@@ -50,7 +50,9 @@ dependencies {
     implementation(libs.shedlock.jdbc)
     // OpenAPI document per API group, and Swagger UI in local and staging (CORE-10).
     implementation(libs.springdoc.openapi.webmvc.ui)
-    runtimeOnly(libs.postgresql)
+    // Compile-time too: the migration step sets the application role's password with PGConnection
+    // (DEPL-03), which hashes it here, so the password itself never reaches the server's logs.
+    implementation(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.modulith.core)

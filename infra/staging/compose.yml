@@ -3,8 +3,10 @@
 #   Caddy (ports 80 and 443, automatic HTTPS)
 #     api.<STAGING_DOMAIN>    -> backend:8080, only while its readiness check is UP (CORE-14)
 #     admin.<STAGING_DOMAIN>  -> the admin web app's static files, ./admin/current (deploy.sh --admin)
-#   backend   the CI-built image, by digest; no published port
-#   postgres  PostgreSQL 18; no published port
+#   migrate   the same image, once per deploy: applies the migrations as the owner, gives
+#             retailos_app its login, and exits (DEPL-03); the backend waits for it to succeed
+#   backend   the CI-built image, by digest, as retailos_app; no published port
+#   postgres  PostgreSQL 18; owner retailos_migrator; no published port
 #
 # On the VM this file and the Caddyfile sit in /opt/retailos, next to .env (secrets, written by hand)
 # and .env.image (the backend image, written by deploy.sh). infra/staging/deploy.sh copies them and
@@ -50,6 +52,31 @@ services:
       - /tmp
     logging: *logging
 
+  # The migration step (DEPL-03): runs to the end on every `up`, before the backend starts.
+  migrate:
+    image: ${BACKEND_IMAGE:?set BACKEND_IMAGE, e.g. ghcr.io/devcity-contact/retailos-backend@sha256:...}
+    restart: "no"
+    <<: *hardening
+    cap_drop: [ALL]
+    environment:
+      SPRING_PROFILES_ACTIVE: staging,migrate
+      DB_URL: jdbc:postgresql://postgres:5432/retailos
+      DB_MIGRATION_USER: retailos_migrator
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD:?set DB_MIGRATION_PASSWORD in .env}
+      # The login it gives retailos_app: the same as the backend's below.
+      DB_USER: retailos_app
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      ADMIN_ORIGIN: https://admin.${STAGING_DOMAIN}
+    tmpfs:
+      - /tmp
+    # It ends instead of serving, so the image's health check doesn't apply.
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
   backend:
     image: ${BACKEND_IMAGE:?set BACKEND_IMAGE, e.g. ghcr.io/devcity-contact/retailos-backend@sha256:...}
     restart: unless-stopped
@@ -60,14 +87,15 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: staging
       DB_URL: jdbc:postgresql://postgres:5432/retailos
-      DB_USER: retailos
+      # retailos_app can't change the schema (DB-02); the backend only checks the migrations.
+      DB_USER: retailos_app
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       ADMIN_ORIGIN: https://admin.${STAGING_DOMAIN}
     tmpfs:
       - /tmp
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     # The image's HEALTHCHECK asks readiness on port 8081 (CORE-14); `up --wait` waits for it.
     logging: *logging
 
@@ -76,15 +104,16 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: retailos
-      POSTGRES_USER: retailos
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      # The owner: the migration step logs in as it; the backend never does.
+      POSTGRES_USER: retailos_migrator
+      POSTGRES_PASSWORD: ${DB_MIGRATION_PASSWORD:?set DB_MIGRATION_PASSWORD in .env}
     # As in every environment: pg_stat_statements preloaded, the server in UTC (INV-15).
     command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "timezone=UTC"]
     volumes:
       # PostgreSQL 18 images keep their data in a versioned folder under /var/lib/postgresql.
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U retailos -d retailos"]
+      test: ["CMD-SHELL", "pg_isready -U retailos_migrator -d retailos"]
       interval: 5s
       timeout: 3s
       retries: 20

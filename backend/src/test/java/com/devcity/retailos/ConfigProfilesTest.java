@@ -86,6 +86,30 @@ class ConfigProfilesTest {
         });
   }
 
+  /** DEPL-03: the migration step needs the owner's login as well as the application's. */
+  @ParameterizedTest(name = "{0},migrate")
+  @CsvSource({"staging", "prod"})
+  void theMigrationStepNamesTheOwnersLoginWhenMissing(String profile) {
+    withProfile(profile + ",migrate")
+        .withSystemProperties(HOST_VARIABLES)
+        .run(context ->
+            assertThat(context)
+                .hasFailed()
+                .getFailure()
+                .hasMessageContaining(
+                    "Missing environment variables: DB_MIGRATION_USER, DB_MIGRATION_PASSWORD"));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({"staging", "prod"})
+  void stagingAndProdOnlyValidateTheMigrations(String profile) {
+    withProfile(profile)
+        .withSystemProperties(HOST_VARIABLES)
+        .run(context ->
+            assertThat(context.getEnvironment().getProperty("retailos.database.migrations"))
+                .isEqualTo("validate"));
+  }
+
   @ParameterizedTest(name = "{0}")
   @CsvSource({"staging", "prod"})
   void stagingAndProdRefuseToStartWithoutTheVariablesAndNameThem(String profile) {

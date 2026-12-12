@@ -27,20 +27,21 @@ docker compose -f infra/docker-compose.yml ps        # postgres and s3 should sa
   secret store (see `../Doc/deployment.html#configuration`).
 - `pg_stat_statements` is preloaded, as in every environment; the migrations create the extensions.
 - The migrations create the database roles `retailos_app` and `retailos_reporting` (DB-02), without a
-  login. Locally the backend still connects as `retailos`, the owner, which also runs the migrations.
+  login. Locally the backend connects as `retailos`, the owner, and runs the migrations on start; staging
+  and production run them as their own step first and the backend connects as `retailos_app` (DEPL-03).
 
 ## Staging (DEPL-01)
 
 One VM with Docker Compose: Caddy (automatic HTTPS), the backend image and PostgreSQL 18, in
 `infra/staging/`. Full walk-through: `../Doc/deployment.html#staging`.
 
-| File           | What it is                                                                                                                                                                                                                          |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `compose.yml`  | The stack. Only Caddy publishes ports (80, 443); the backend and Caddy run read-only, without Linux capabilities                                                                                                                    |
-| `Caddyfile`    | `api.<STAGING_DOMAIN>` to the backend, only while its readiness check is UP; `admin.<STAGING_DOMAIN>` serves the admin app from `/opt/retailos/admin`                                                                               |
-| `bootstrap.sh` | Run once as root on a fresh Ubuntu 24.04 VM: Docker, firewall, automatic security updates, the deploy user `retailos`, and `/opt/retailos/.env` with a new database password                                                        |
-| `deploy.sh`    | Copies the stack to the VM, starts a backend image by digest (`--image`) and/or a new admin build (`--admin`), waits until it is healthy (or goes back to the previous image), checks HTTPS. CI runs it after every merge (DEPL-02) |
-| `.env.example` | What `/opt/retailos/.env` holds. The real one stays on the VM                                                                                                                                                                       |
+| File           | What it is                                                                                                                                                                                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yml`  | The stack. A one-shot `migrate` service applies the migrations as the owner `retailos_migrator` and gives `retailos_app` its login before the backend starts (DEPL-03). Only Caddy publishes ports (80, 443); the backend and Caddy run read-only, without Linux capabilities |
+| `Caddyfile`    | `api.<STAGING_DOMAIN>` to the backend, only while its readiness check is UP; `admin.<STAGING_DOMAIN>` serves the admin app from `/opt/retailos/admin`                                                                                                                         |
+| `bootstrap.sh` | Run once as root on a fresh Ubuntu 24.04 VM: Docker, firewall, automatic security updates, the deploy user `retailos`, and `/opt/retailos/.env` with new passwords for the owner and the application                                                                          |
+| `deploy.sh`    | Copies the stack to the VM, starts a backend image by digest (`--image`) and/or a new admin build (`--admin`), waits until it is healthy (or goes back to the previous image), checks HTTPS. CI runs it after every merge (DEPL-02)                                           |
+| `.env.example` | What `/opt/retailos/.env` holds. The real one stays on the VM                                                                                                                                                                                                                 |
 
 ```sh
 # once: point api.<domain> and admin.<domain> at the VM in DNS, then

@@ -4,6 +4,7 @@
 spring:
   datasource:
     url: ${DB_URL}
+    # The application connects as retailos_app (DB-02), which can't change the schema.
     username: ${DB_USER}
     password: ${DB_PASSWORD}
 
@@ -13,6 +14,10 @@ springdoc:
     enabled: true
 
 retailos:
+  database:
+    # Only checks that the migration step (profile migrate, DEPL-03) applied every migration of this
+    # release; the application never changes the schema here.
+    migrations: validate
   environment: staging
   web:
     allowed-origins: ${ADMIN_ORIGIN}

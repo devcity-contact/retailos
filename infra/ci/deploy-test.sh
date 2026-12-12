@@ -43,6 +43,7 @@ ssh-keygen -q -t ed25519 -N "" -f "$work/key"
 on_vm sh -c 'mkdir -p -m 700 /root/.ssh && cat >/root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys' <"$work/key.pub"
 on_vm sh -c 'mkdir -p /opt/retailos/admin && umask 077 && cat >/opt/retailos/.env' <<EOF
 STAGING_DOMAIN=localhost
+DB_MIGRATION_PASSWORD=$(openssl rand -hex 16)
 DB_PASSWORD=$(openssl rand -hex 16)
 BACKEND_MEMORY=1g
 EOF
