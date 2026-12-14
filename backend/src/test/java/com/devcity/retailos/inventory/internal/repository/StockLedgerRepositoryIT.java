@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -101,7 +102,7 @@ class StockLedgerRepositoryIT {
                   ledger.append(movement(shopB, "RECEIPT", "10", null));
                   return null;
                 }))
-        .isInstanceOf(IllegalArgumentException.class)
+        .isInstanceOf(EmptyResultDataAccessException.class)
         .hasMessageContaining("in this shop");
   }
 

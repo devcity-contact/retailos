@@ -7,6 +7,7 @@ import java.sql.Types;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -30,7 +31,8 @@ public class StockLedgerRepository {
   /**
    * Appends one movement, copying the batch's location and SKU onto it.
    *
-   * @throws IllegalArgumentException if the batch isn't one of the current shop's
+   * @throws EmptyResultDataAccessException if the batch isn't one of the current shop's: a Spring
+   *     data-access exception, which the repository's exception translation leaves as it is
    */
   public void append(NewStockMovement movement) {
     int added =
@@ -56,7 +58,8 @@ public class StockLedgerRepository {
             .param("recordedBy", movement.recordedBy())
             .update();
     if (added != 1) {
-      throw new IllegalArgumentException("No batch " + movement.batchId() + " in this shop");
+      throw new EmptyResultDataAccessException(
+          "No batch " + movement.batchId() + " in this shop", 1);
     }
   }
 
