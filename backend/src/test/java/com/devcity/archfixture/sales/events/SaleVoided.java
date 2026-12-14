@@ -5,4 +5,5 @@ import java.time.Instant;
 import java.util.UUID;
 
 /** Good: a domain event, used by the bad listeners in VisitStatsListener. */
-public record SaleVoided(UUID eventId, Instant occurredAt, UUID saleId) implements DomainEvent {}
+public record SaleVoided(UUID eventId, Instant occurredAt, UUID tenantId, UUID saleId)
+    implements DomainEvent {}

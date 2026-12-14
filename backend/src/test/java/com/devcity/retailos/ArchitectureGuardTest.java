@@ -42,6 +42,7 @@ class ArchitectureGuardTest {
           Map.entry("listeners-are-module-listeners", "VisitStatsListener.onVoided"),
           Map.entry("module-listeners-have-an-id", "VisitStatsListener.countVoided"),
           Map.entry("scheduled-jobs-are-locked", "VisitStatsListener.recountNightly"),
+          Map.entry("cache-keys-carry-the-shop", "PriceCache.priceOf"),
           Map.entry("no-field-injection", "ReceiptService.repository"),
           Map.entry("no-setter-injection", "ReceiptService.setPrinter"));
 

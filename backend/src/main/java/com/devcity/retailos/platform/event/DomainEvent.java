@@ -11,6 +11,9 @@ import java.util.UUID;
  * listener succeeds, so a listener can see the same event more than once. {@link #eventId()} is
  * what makes that safe: the listener writes its effect keyed by the id, and skips an id it has
  * already handled (see {@link com.devcity.retailos.platform.event package docs}).
+ *
+ * <p>An event carries its shop ({@link #tenantId()}, TNT-03): a listener runs on another thread,
+ * often long after the request, and gets its shop from the event, never from the thread.
  */
 public interface DomainEvent {
 
@@ -22,4 +25,12 @@ public interface DomainEvent {
 
   /** When the change happened, from {@code BusinessCalendar.now()} (UTC, INV-15). */
   Instant occurredAt();
+
+  /**
+   * The shop the change happened in, from the publisher's {@code RequestContext} (TNT-03). Every
+   * listener of the event runs as this shop: its transaction sets it for row-level security before
+   * any data is touched. {@code null} only for an event about no single shop; its listeners then
+   * see no shop's rows.
+   */
+  UUID tenantId();
 }

@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.MDC;
 
 /**
  * Who and what a request is about (CORE-08, ../Doc/security.html#request-context): read-only, built
@@ -78,6 +79,40 @@ public record RequestContext(
         tenantId,
         null,
         null);
+  }
+
+  /**
+   * The context an event listener runs in (TNT-03): the event's shop, and no user, device or
+   * branch. When the listener runs right after the publisher's commit, the request id and trace id
+   * of the publisher are already in the thread's log fields (CORE-12), and the listener keeps them,
+   * so one request id finds the request and everything it set off; a listener handed an event
+   * later, after a restart or by the retry job, gets new ones.
+   */
+  public static RequestContext forListener(UUID tenantId) {
+    String requestId = MDC.get(LogFields.REQUEST_ID);
+    String traceId = MDC.get(LogFields.TRACE_ID);
+    return new RequestContext(
+        requestId != null ? requestId : Ids.newId().toString(),
+        traceId != null ? traceId : TraceParent.newTraceId(),
+        TraceParent.newSpanId(),
+        null,
+        null,
+        tenantId,
+        null,
+        null);
+  }
+
+  /**
+   * Runs work outside a request with this context and returns its result, as {@link #run} does; for
+   * work that may throw any exception, such as an intercepted method call.
+   */
+  public <T, X extends Throwable> T call(ScopedValue.CallableOp<T, X> work) throws X {
+    LogFields.Scope fields = LogFields.of(this);
+    try {
+      return ScopedValue.where(CURRENT, this).call(work);
+    } finally {
+      fields.close();
+    }
   }
 
   /**
