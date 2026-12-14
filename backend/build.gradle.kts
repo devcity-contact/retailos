@@ -35,6 +35,10 @@ dependencies {
     implementation(libs.spring.boot.starter.jdbc)
     // Spring Data JPA / Hibernate for master data; JdbcClient for facts and reports (DB-12, tech-stack.html).
     implementation(libs.spring.boot.starter.data.jpa)
+    // Argon2id password and PIN hashing (AUTN-01, tech-stack.html): Spring Security's encoder on Bouncy
+    // Castle. Only the crypto library: the full starter would lock every endpoint before AUTN-05.
+    implementation(libs.spring.security.crypto)
+    implementation(libs.bouncycastle.prov)
     implementation(libs.spring.boot.starter.validation)
     // Liveness and readiness on the management port only, never on the public one (CORE-14).
     implementation(libs.spring.boot.starter.actuator)
