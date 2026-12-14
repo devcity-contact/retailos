@@ -48,7 +48,9 @@ begin
         raise exception '% is not partitioned by month', parent;
     end if;
     part_name := format('%s_y%sm%s', parent, to_char(first_day, 'YYYY'), to_char(first_day, 'MM'));
-    if to_regclass(part_name) is not null then
+    -- Always in public: with pg_catalog first on the search path, an unqualified name would be
+    -- created in pg_catalog, which PostgreSQL refuses.
+    if to_regclass('public.' || quote_ident(part_name)) is not null then
         return 'exists';
     end if;
 
@@ -65,16 +67,16 @@ begin
         upper := format('%L', next_day);
     end if;
 
-    execute format('select exists (select from %I where %I >= %s and %I < %s)',
+    execute format('select exists (select from public.%I where %I >= %s and %I < %s)',
                    parent::text || '_default', key_column, lower, key_column, upper)
         into blocking;
     if blocking then
         return 'blocked';
     end if;
 
-    execute format('create table %I partition of %s for values from (%s) to (%s)',
+    execute format('create table public.%I partition of %s for values from (%s) to (%s)',
                    part_name, parent, lower, upper);
-    execute format('revoke all on %I from retailos_app, retailos_reporting', part_name);
+    execute format('revoke all on public.%I from retailos_app, retailos_reporting', part_name);
     return 'created';
 end
 $$;
@@ -98,7 +100,7 @@ begin
     loop
         for m in
             select generate_series(date_trunc('month', current_date),
-                                   date_trunc('month', current_date) + make_interval(months => months),
+                                   date_trunc('month', current_date) + make_interval(0, months),
                                    interval '1 month')::date
         loop
             parent := t;
