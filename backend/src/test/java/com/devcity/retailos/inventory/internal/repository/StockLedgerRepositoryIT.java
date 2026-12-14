@@ -3,6 +3,7 @@ package com.devcity.retailos.inventory.internal.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.devcity.retailos.IntegrationTest;
 import com.devcity.retailos.inventory.internal.model.NewStockMovement;
 import com.devcity.retailos.platform.money.Money;
 import com.devcity.retailos.platform.money.Quantity;
@@ -16,33 +17,17 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * DB-12's JdbcClient example, as the application's database role: movements are appended with the
  * shop taken from the transaction and the batch's location and SKU copied on; the stock on hand is
  * their sum; and a movement for another shop's batch is refused (INV-01, INV-04, TNT-02).
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@Testcontainers
-class StockLedgerRepositoryIT {
-
-  @Container @ServiceConnection
-  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
+class StockLedgerRepositoryIT extends IntegrationTest {
 
   @Autowired StockLedgerRepository ledger;
-
-  @Autowired JdbcClient jdbc;
-
-  @Autowired PlatformTransactionManager transactionManager;
 
   /** A shop with one batch and a person to record movements. */
   record Shop(UUID tenant, UUID batch, UUID user) {}

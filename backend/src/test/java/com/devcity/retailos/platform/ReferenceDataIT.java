@@ -3,24 +3,16 @@ package com.devcity.retailos.platform;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.devcity.retailos.IntegrationTest;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * DB-11: a shop's starting reference data, from V6__reference_data.sql. As the application, with
@@ -28,16 +20,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * the permissions of security.html#rbac, payment types, common units and Sri Lanka VAT; it is safe
  * to run again; and it refuses to seed any shop but the one the transaction is set to (INV-01).
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@Testcontainers
-class ReferenceDataIT {
-
-  @Container @ServiceConnection
-  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
-
-  @Autowired JdbcClient jdbc;
-
-  @Autowired PlatformTransactionManager transactionManager;
+class ReferenceDataIT extends IntegrationTest {
 
   UUID shop;
 
@@ -185,19 +168,5 @@ class ReferenceDataIT {
                 + " + (select count(*) from tax_rate)")
         .query(Integer.class)
         .single();
-  }
-
-  /** Runs the work as retailos_app with the tenant set, in a transaction that is rolled back. */
-  <T> T asApp(UUID tenant, Function<JdbcClient, T> work) {
-    return new TransactionTemplate(transactionManager)
-        .execute(status -> {
-          status.setRollbackOnly();
-          jdbc.sql("set local role retailos_app").update();
-          jdbc.sql("select set_config('app.tenant_id', :t, true)")
-              .param("t", tenant.toString())
-              .query(String.class)
-              .single();
-          return work.apply(jdbc);
-        });
   }
 }

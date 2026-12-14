@@ -3,24 +3,15 @@ package com.devcity.retailos.platform;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.devcity.retailos.IntegrationTest;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * DB-04: the store-and-staff tables of V1__store_and_staff.sql. All 20 exist; as the application's
@@ -32,12 +23,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * <p>The rows are written as the owner, which bypasses row-level security, as the migrations do;
  * the checks run as retailos_app with {@code SET LOCAL ROLE}, in transactions that are rolled back.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@Testcontainers
-class StoreAndStaffSchemaIT {
-
-  @Container @ServiceConnection
-  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
+class StoreAndStaffSchemaIT extends IntegrationTest {
 
   static final List<String> TABLES =
       List.of(
@@ -61,10 +47,6 @@ class StoreAndStaffSchemaIT {
           "sync_cursor",
           "sync_inbox",
           "catalog_snapshot");
-
-  @Autowired JdbcClient jdbc;
-
-  @Autowired PlatformTransactionManager transactionManager;
 
   UUID shopA;
   UUID shopB;
@@ -266,24 +248,5 @@ class StoreAndStaffSchemaIT {
         .param("at", OffsetDateTime.now(ZoneOffset.UTC))
         .param("day", LocalDate.of(2026, 12, 12))
         .update();
-  }
-
-  /**
-   * Runs the work as retailos_app with the tenant set as each transaction will (TNT-02), or none,
-   * in a transaction that is rolled back.
-   */
-  <T> T asApp(UUID tenant, Function<JdbcClient, T> work) {
-    return new TransactionTemplate(transactionManager)
-        .execute(status -> {
-          status.setRollbackOnly();
-          jdbc.sql("set local role retailos_app").update();
-          if (tenant != null) {
-            jdbc.sql("select set_config('app.tenant_id', :t, true)")
-                .param("t", tenant.toString())
-                .query(String.class)
-                .single();
-          }
-          return work.apply(jdbc);
-        });
   }
 }
