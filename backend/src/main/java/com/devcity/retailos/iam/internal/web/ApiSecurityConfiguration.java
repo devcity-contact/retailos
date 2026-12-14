@@ -25,6 +25,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 
@@ -40,9 +41,9 @@ import org.springframework.security.web.SecurityFilterChain;
  * outside {@code /api} and {@code /sync} (the OpenAPI documents, Swagger UI where it is on, the
  * error page) are not this chain's; health checks are on the management port.
  *
- * <p>Later filters join this chain: rate limits (AUTN-06), the request context from the token
- * (TNT-01), device and app checks (DEVC), the token version (AUTN-12), the refresh cookie's CSRF
- * check (AUTN-10).
+ * <p>After the token check, {@link ContextFilter} runs the rest of the request as the token's shop,
+ * user and branch (TNT-01). Later filters join this chain: rate limits (AUTN-06), device and app
+ * checks (DEVC), the token version (AUTN-12), the refresh cookie's CSRF check (AUTN-10).
  */
 @Configuration(proxyBeanMethods = false)
 // Only where requests arrive: the database tests start the application without a web server.
@@ -92,6 +93,8 @@ class ApiSecurityConfiguration {
             o.jwt(j -> j.jwtAuthenticationConverter(ApiSecurityConfiguration::signedIn))
                 .authenticationEntryPoint(signInRequired))
         .exceptionHandling(e -> e.authenticationEntryPoint(signInRequired))
+        // 9: the rest of the request runs as the token's shop, user and branch (TNT-01).
+        .addFilterAfter(new ContextFilter(), BearerTokenAuthenticationFilter.class)
         .authorizeHttpRequests(a ->
             a.requestMatchers(HttpMethod.GET, JWKS)
                 .permitAll()

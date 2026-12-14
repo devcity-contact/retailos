@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devcity.retailos.IntegrationTest;
 import com.devcity.retailos.iam.internal.service.AccessTokens;
+import com.devcity.retailos.platform.web.RequestContext;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,7 +17,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
@@ -26,7 +30,9 @@ import tools.jackson.databind.json.JsonMapper;
  * AUTN-05, through the whole application over HTTP: an {@code /api} request without a token, or
  * with a bad one, gets {@code 401 AUTH-001} as Problem Details with {@code WWW-Authenticate:
  * Bearer}; with a valid token it reaches the controller as the {@link SignedInUser}; the JWKS needs
- * no token; and paths outside {@code /api} and {@code /sync} are not this chain's.
+ * no token; paths outside {@code /api} and {@code /sync} are not this chain's; and the token's shop
+ * reaches the request context and the database's row-level security, whatever the URL says
+ * (TNT-01).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ApiSecurityIT extends IntegrationTest {
@@ -37,9 +43,31 @@ class ApiSecurityIT extends IntegrationTest {
 
     @RestController
     static class Me {
+
+      private final JdbcClient jdbc;
+      private final PlatformTransactionManager transactions;
+
+      Me(JdbcClient jdbc, PlatformTransactionManager transactions) {
+        this.jdbc = jdbc;
+        this.transactions = transactions;
+      }
+
       @GetMapping("/api/v1/test-me")
       Map<String, Object> me(@AuthenticationPrincipal SignedInUser user) {
         return Map.of("user", user.userId(), "tenant", user.tenantId(), "ver", user.tokenVersion());
+      }
+
+      /** What the request context and the database see as the shop (TNT-01, TNT-02). */
+      @GetMapping("/api/v1/test-shop")
+      Map<String, Object> shop() {
+        RequestContext context = RequestContext.current().orElseThrow();
+        String database =
+            new TransactionTemplate(transactions)
+                .execute(status ->
+                    jdbc.sql("select current_setting('app.tenant_id', true)")
+                        .query(String.class)
+                        .single());
+        return Map.of("context", String.valueOf(context.tenantId()), "database", database);
       }
     }
   }
@@ -87,6 +115,23 @@ class ApiSecurityIT extends IntegrationTest {
     assertThat(me.get("user").asString()).isEqualTo(user.toString());
     assertThat(me.get("tenant").asString()).isEqualTo(shop.toString());
     assertThat(me.get("ver").asInt()).isEqualTo(2);
+  }
+
+  @Test
+  void theShopComesFromTheTokenAllTheWayToTheDatabase() throws Exception {
+    UUID shop = UUID.randomUUID();
+    String token =
+        tokens
+            .issue(new AccessTokens.Subject(UUID.randomUUID(), shop, null, null, List.of(), 0))
+            .value();
+
+    // A shop named in the URL changes nothing: only the signed token counts (TNT-01).
+    HttpResponse<String> response = get("/api/v1/test-shop?tenantId=" + UUID.randomUUID(), token);
+
+    assertThat(response.statusCode()).isEqualTo(200);
+    JsonNode seen = JSON.readTree(response.body());
+    assertThat(seen.get("context").asString()).isEqualTo(shop.toString());
+    assertThat(seen.get("database").asString()).isEqualTo(shop.toString());
   }
 
   @Test
