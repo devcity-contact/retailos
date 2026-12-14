@@ -2,30 +2,21 @@ package com.devcity.retailos.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.devcity.retailos.IntegrationTest;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * DB-03: every table the migrations create follows the SQL conventions ({@link SchemaConventions},
  * ../Doc/data-model.html#conventions), and each convention is proved to fail on a deliberately bad
  * table in a fixture schema, so a check that never fails can't pass for one that works.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@Testcontainers
-class SchemaConventionsIT {
-
-  @Container @ServiceConnection
-  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
+class SchemaConventionsIT extends IntegrationTest {
 
   static final String FIXTURE = "conventions_fixture";
 
@@ -40,8 +31,6 @@ class SchemaConventionsIT {
           "snake-case-names", "camel_case.heldBy: not snake_case",
           "text-enums", "sale_status: an enum type",
           "row-level-security", "no_rls: row-level security isn't enabled");
-
-  @Autowired JdbcClient jdbc;
 
   /** Two good tables (a row and an ordered log), then one bad table per rule. */
   @BeforeAll

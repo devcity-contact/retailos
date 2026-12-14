@@ -3,6 +3,7 @@ package com.devcity.retailos.platform;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.devcity.retailos.IntegrationTest;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -12,16 +13,9 @@ import java.util.UUID;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * DB-07: the sales tables of V4__sales.sql. All 15 exist; a sale lands in its month's partition,
@@ -34,12 +28,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * <p>Rows are written as the owner; the application's view runs as retailos_app with the tenant
  * set, in a transaction that is rolled back.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@Testcontainers
-class SalesSchemaIT {
-
-  @Container @ServiceConnection
-  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
+class SalesSchemaIT extends IntegrationTest {
 
   static final List<String> TABLES =
       List.of(
@@ -58,10 +47,6 @@ class SalesSchemaIT {
           "credit_ledger",
           "tax_document",
           "fiscal_submission");
-
-  @Autowired JdbcClient jdbc;
-
-  @Autowired PlatformTransactionManager transactionManager;
 
   /** One shop, ready to sell: a register with an open shift, a price list, an SKU and cash. */
   record Shop(

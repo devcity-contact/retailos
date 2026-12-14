@@ -3,22 +3,16 @@ package com.devcity.retailos.platform;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.devcity.retailos.IntegrationTest;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * DB-02: the database roles after the migrations. The application's role reads and writes rows but
@@ -28,9 +22,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  *
  * <p>Each check runs as the role with {@code SET LOCAL ROLE} in a transaction that is rolled back.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@Testcontainers
-class DatabaseRolesIT {
+class DatabaseRolesIT extends IntegrationTest {
 
   static final String APP = "retailos_app";
   static final String REPORTING = "retailos_reporting";
@@ -49,13 +41,6 @@ class DatabaseRolesIT {
           "sale_return_line",
           "refund_payment",
           "credit_ledger");
-
-  @Container @ServiceConnection
-  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
-
-  @Autowired JdbcClient jdbc;
-
-  @Autowired PlatformTransactionManager transactionManager;
 
   @ParameterizedTest(name = "{0}")
   @ValueSource(strings = {APP, REPORTING})

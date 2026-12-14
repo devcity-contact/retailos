@@ -3,6 +3,7 @@ package com.devcity.retailos.platform.database;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.devcity.retailos.IntegrationTest;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -11,14 +12,8 @@ import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * DB-10: the large fact tables are partitioned by month, each with a default partition, and the
@@ -26,19 +21,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * anything else with it, and gets no rights on a partition it creates (INV-01). A month whose rows
  * already sit in the default partition is left alone and reported, not broken.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@Testcontainers
-class PartitionsIT {
-
-  @Container @ServiceConnection
-  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
+class PartitionsIT extends IntegrationTest {
 
   static final List<String> MONTHLY =
       List.of("sale", "sale_line", "payment", "stock_movement", "audit_log");
-
-  @Autowired JdbcClient jdbc;
-
-  @Autowired PlatformTransactionManager transactionManager;
 
   @Autowired PartitionMaintenanceJob job;
 

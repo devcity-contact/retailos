@@ -2,36 +2,20 @@ package com.devcity.retailos.platform.database;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.devcity.retailos.IntegrationTest;
 import com.devcity.retailos.platform.web.RequestContext;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * TNT-02: every transaction starts with the shop of the {@link RequestContext} set for row-level
  * security, only for that transaction, and with no shop when there is none, so it sees nothing
  * (INV-01). The application's one transaction manager is {@link TenantTransactionManager}.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@Testcontainers
-class TenantTransactionsIT {
-
-  @Container @ServiceConnection
-  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
-
-  @Autowired JdbcClient jdbc;
-
-  @Autowired PlatformTransactionManager transactionManager;
+class TenantTransactionsIT extends IntegrationTest {
 
   @Test
   void theApplicationUsesTheTenantTransactionManager() {

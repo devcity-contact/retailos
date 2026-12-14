@@ -3,6 +3,7 @@ package com.devcity.retailos.catalog.internal.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.devcity.retailos.IntegrationTest;
 import com.devcity.retailos.catalog.internal.model.Brand;
 import com.devcity.retailos.platform.web.RequestContext;
 import java.time.Instant;
@@ -13,14 +14,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * DB-12's JPA example, as the application's database role: Hibernate checked {@link Brand} against
@@ -28,18 +22,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * and the version from the context; an update raises the version; and a shop sees only its own
  * brands, with no tenant filter in the repository (INV-01, TNT-02).
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
-@Testcontainers
-class BrandRepositoryIT {
-
-  @Container @ServiceConnection
-  static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
+class BrandRepositoryIT extends IntegrationTest {
 
   @Autowired BrandRepository brands;
-
-  @Autowired JdbcClient jdbc;
-
-  @Autowired PlatformTransactionManager transactionManager;
 
   UUID shopA;
   UUID shopB;
