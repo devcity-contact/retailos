@@ -67,15 +67,40 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
+      # Gradle's downloads (Gradle User Home) in the GitHub Actions cache, one entry per job: setup-gradle's
+      # basic cache keys on every *.gradle* file in the repository, so Backend and Android shared one key
+      # and whichever saved first won; the other job then downloaded everything from Maven Central on
+      # every run and got 429 Too Many Requests. The key here hashes this job's build files only; when
+      # they change, restore-keys brings back the job's previous entry, so only new dependencies download.
+      # Pushes to main (and manual runs) save it after a passing build; pull requests only read it.
+      - name: Restore the Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-backend-${{ runner.os }}-${{ hashFiles('backend/*.gradle.kts', 'backend/*.lockfile', 'backend/gradle/*.toml', 'backend/gradle/*.properties', 'backend/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-backend-${{ runner.os }}-
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          # The open-source (MIT) cache on top of the GitHub Actions cache. Only main writes it.
-          cache-provider: basic
+          # The two cache steps around the build save and restore Gradle User Home.
+          cache-provider: external
       - run: bash infra/ci/backend.sh
       # Breaking API changes (CORE-11, INV-13): the OpenAPI documents against the base commit's.
       - env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: bash infra/ci/openapi-breaking.sh "$BASE"
+      - if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
+        run: bash infra/ci/gradle-cache-ready.sh backend
+      - name: Save the Gradle cache
+        if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -192,10 +217,30 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # Gradle User Home, one cache entry per job: see the Backend job.
+      - name: Restore the Gradle cache
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ runner.os }}-${{ hashFiles('apps/register-android/package.json', 'apps/register-android/android/**/*.gradle', 'apps/register-android/android/gradle.properties', 'apps/register-android/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-android-${{ runner.os }}-
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
-          cache-provider: basic
+          cache-provider: external
       - run: bash infra/ci/android.sh
+      - if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
+        run: bash infra/ci/gradle-cache-ready.sh apps/register-android/android
+      - name: Save the Gradle cache
+        if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       - name: Upload the debug APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
