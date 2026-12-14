@@ -33,6 +33,8 @@ dependencies {
 
     implementation(libs.spring.boot.starter.webmvc)
     implementation(libs.spring.boot.starter.jdbc)
+    // Spring Data JPA / Hibernate for master data; JdbcClient for facts and reports (DB-12, tech-stack.html).
+    implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.validation)
     // Liveness and readiness on the management port only, never on the public one (CORE-14).
     implementation(libs.spring.boot.starter.actuator)
