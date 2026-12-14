@@ -71,7 +71,7 @@ else
 STAGING_DOMAIN=${domain}
 DB_MIGRATION_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=')
 DB_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=')
-JWT_SIGNING_KEY=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -outform DER | openssl base64 -A)
+JWT_SIGNING_KEY=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A)
 BACKEND_MEMORY=${backend_memory}
 EOF
   )

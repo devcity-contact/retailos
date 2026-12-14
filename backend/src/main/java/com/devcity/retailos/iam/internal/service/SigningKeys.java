@@ -8,15 +8,22 @@ import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
+import java.security.AlgorithmParameters;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
+import java.security.spec.ECGenParameterSpec;
+import java.security.spec.ECParameterSpec;
+import java.security.spec.ECPrivateKeySpec;
 import java.security.spec.ECPublicKeySpec;
+import java.security.spec.InvalidKeySpecException;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import org.bouncycastle.asn1.ASN1Object;
+import org.bouncycastle.asn1.sec.SECObjectIdentifiers;
 import org.bouncycastle.asn1.x9.X9ECParameters;
 import org.bouncycastle.crypto.ec.CustomNamedCurves;
 import org.bouncycastle.math.ec.ECPoint;
@@ -42,10 +49,12 @@ import org.springframework.stereotype.Service;
  * </ul>
  *
  * <p>Each is a P-256 private key as one line of base64 of its PKCS#8 encoding, which {@code openssl
- * genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -outform DER | openssl base64 -A} makes.
- * Rotating every 90 days: make a new one, move the current to {@code JWT_SIGNING_KEY_PREVIOUS}, set
- * the new one as {@code JWT_SIGNING_KEY}, restart. On your computer and in the tests, with no key
- * set, a temporary one is made at start-up: tokens then end when the application stops.
+ * genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkcs8 -topk8 -nocrypt -outform
+ * DER | openssl base64 -A} makes. The SEC1 encoding ({@code openssl genpkey … -outform DER} alone
+ * writes that for an EC key) is read too, so either command works. Rotating every 90 days: make a
+ * new one, move the current to {@code JWT_SIGNING_KEY_PREVIOUS}, set the new one as {@code
+ * JWT_SIGNING_KEY}, restart. On your computer and in the tests, with no key set, a temporary one is
+ * made at start-up: tokens then end when the application stops.
  *
  * <p>ES256 rather than EdDSA, which the docs allow too: Nimbus signs ES256 with the JDK alone, and
  * would need another library (Tink) for EdDSA. Key material is never logged or put in a message.
@@ -56,8 +65,8 @@ public class SigningKeys {
   static final String CURRENT_VARIABLE = "JWT_SIGNING_KEY";
   static final String PREVIOUS_VARIABLE = "JWT_SIGNING_KEY_PREVIOUS";
   static final String MAKE_ONE =
-      "openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -outform DER"
-          + " | openssl base64 -A";
+      "openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256"
+          + " | openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A";
 
   private static final Logger log = LoggerFactory.getLogger(SigningKeys.class);
 
@@ -124,14 +133,15 @@ public class SigningKeys {
   }
 
   /**
-   * Reads a P-256 private key from one line of base64 PKCS#8 and works out its public half: the
-   * secret store holds a single value, and the public key follows from the private one (Q = d·G).
+   * Reads a P-256 private key from one line of base64, PKCS#8 or SEC1, and works out its public
+   * half: the secret store holds a single value, and the public key follows from the private one (Q
+   * = d·G).
    */
   static ECKey fromPkcs8(String base64, String variable) {
     try {
       byte[] der = Base64.getMimeDecoder().decode(base64.strip());
       KeyFactory ec = KeyFactory.getInstance("EC");
-      ECPrivateKey privateKey = (ECPrivateKey) ec.generatePrivate(new PKCS8EncodedKeySpec(der));
+      ECPrivateKey privateKey = privateKey(ec, der, variable);
       if (!Curve.P_256.equals(Curve.forECParameterSpec(privateKey.getParams()))) {
         throw new IllegalStateException(
             variable + " is not a P-256 key. Make one with: " + MAKE_ONE);
@@ -159,6 +169,28 @@ public class SigningKeys {
               + MAKE_ONE);
     } catch (JOSEException e) {
       throw new IllegalStateException("Can't work out the key id of " + variable);
+    }
+  }
+
+  /** PKCS#8 first; if it isn't, SEC1 (RFC 5915), naming P-256 or no curve at all. */
+  private static ECPrivateKey privateKey(KeyFactory ec, byte[] der, String variable)
+      throws GeneralSecurityException {
+    try {
+      return (ECPrivateKey) ec.generatePrivate(new PKCS8EncodedKeySpec(der));
+    } catch (InvalidKeySpecException notPkcs8) {
+      org.bouncycastle.asn1.sec.ECPrivateKey sec1 =
+          org.bouncycastle.asn1.sec.ECPrivateKey.getInstance(der);
+      ASN1Object curve = sec1.getParametersObject();
+      if (curve != null && !SECObjectIdentifiers.secp256r1.equals(curve)) {
+        throw new IllegalStateException(
+            variable + " is not a P-256 key. Make one with: " + MAKE_ONE);
+      }
+      AlgorithmParameters parameters = AlgorithmParameters.getInstance("EC");
+      parameters.init(new ECGenParameterSpec("secp256r1"));
+      return (ECPrivateKey)
+          ec.generatePrivate(
+              new ECPrivateKeySpec(
+                  sec1.getKey(), parameters.getParameterSpec(ECParameterSpec.class)));
     }
   }
 }

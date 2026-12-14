@@ -13,6 +13,7 @@ import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.crypto.ECDSAVerifier;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWK;
+import java.math.BigInteger;
 import java.net.URI;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -20,6 +21,8 @@ import java.security.spec.ECGenParameterSpec;
 import java.time.ZoneId;
 import java.util.Base64;
 import java.util.List;
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
+import org.bouncycastle.asn1.sec.SECObjectIdentifiers;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -60,6 +63,52 @@ class SigningKeysTest {
     assertThat(key.isPrivate()).isTrue();
     assertThat(key.getAlgorithm()).isEqualTo(JWSAlgorithm.ES256);
     assertThat(key.getKeyID()).isEqualTo(key.computeThumbprint().toString());
+  }
+
+  /**
+   * SEC1, as {@code openssl genpkey -outform DER} writes an EC key: the documented command converts
+   * to PKCS#8, but a key made without that step works too, naming P-256 or no curve.
+   */
+  @Test
+  void alsoReadsTheSec1FormWithOrWithoutTheCurve() throws Exception {
+    KeyPair pair = p256();
+    BigInteger d = ((java.security.interfaces.ECPrivateKey) pair.getPrivate()).getS();
+    String withCurve =
+        Base64.getEncoder()
+            .encodeToString(
+                new org.bouncycastle.asn1.sec.ECPrivateKey(256, d, SECObjectIdentifiers.secp256r1)
+                    .getEncoded());
+    String withoutCurve =
+        Base64.getEncoder()
+            .encodeToString(
+                PrivateKeyInfo.getInstance(pair.getPrivate().getEncoded())
+                    .parsePrivateKey()
+                    .toASN1Primitive()
+                    .getEncoded());
+    java.security.spec.ECPoint expected =
+        ((java.security.interfaces.ECPublicKey) pair.getPublic()).getW();
+
+    for (String sec1 : List.of(withCurve, withoutCurve)) {
+      ECKey key = new SigningKeys(sec1, "", in(EnvironmentName.PROD)).signingKey();
+      assertThat(key.toECPublicKey().getW()).isEqualTo(expected);
+    }
+  }
+
+  @Test
+  void aSec1KeyOnAnotherCurveIsRefused() throws Exception {
+    KeyPairGenerator p384 = KeyPairGenerator.getInstance("EC");
+    p384.initialize(new ECGenParameterSpec("secp384r1"));
+    BigInteger d =
+        ((java.security.interfaces.ECPrivateKey) p384.generateKeyPair().getPrivate()).getS();
+    String sec1 =
+        Base64.getEncoder()
+            .encodeToString(
+                new org.bouncycastle.asn1.sec.ECPrivateKey(384, d, SECObjectIdentifiers.secp384r1)
+                    .getEncoded());
+
+    assertThatThrownBy(() -> new SigningKeys(sec1, "", in(EnvironmentName.PROD)))
+        .hasMessageContaining("JWT_SIGNING_KEY is not a P-256 key")
+        .hasNoCause();
   }
 
   @Test

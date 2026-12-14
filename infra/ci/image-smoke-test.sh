@@ -34,7 +34,7 @@ docker exec "$name-db" pg_isready -U retailos -d retailos >/dev/null || fail "Po
 # retailos_app its login, and must end by itself, successfully.
 app_password="smoke-app-$$"
 # A throwaway token signing key: staging requires one (AUTN-03).
-signing_key="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -outform DER | openssl base64 -A)"
+signing_key="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A)"
 migrate_log="$(mktemp)"
 # MSYS_NO_PATHCONV: Git Bash must not rewrite /tmp (lib.sh does the same for its docker wrapper).
 if ! MSYS_NO_PATHCONV=1 timeout 120 docker run --rm --name "$name-migrate" --network "$name" \
