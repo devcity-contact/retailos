@@ -164,6 +164,39 @@ public final class TestShop {
         Map.of("t", tenant, "name", fullName));
   }
 
+  /** Another branch of the shop, e.g. {@code KDY01}. */
+  public UUID branch(String code) {
+    return insert(
+        "insert into branch (tenant_id, code, name) values (:t, :code, :code)",
+        Map.of("t", tenant, "code", code));
+  }
+
+  /** A role of the shop with exactly these permissions. */
+  public UUID role(String name, String... permissions) {
+    UUID role =
+        insert(
+            "insert into role (tenant_id, name) values (:t, :name)",
+            Map.of("t", tenant, "name", name));
+    for (String permission : permissions) {
+      jdbc.sql("insert into role_permission (tenant_id, role_id, permission) values (:t, :r, :p)")
+          .params(Map.of("t", tenant, "r", role, "p", permission))
+          .update();
+    }
+    return role;
+  }
+
+  /** Gives the person the role in one branch, or in every branch when {@code branch} is null. */
+  public void grant(UUID user, UUID role, UUID branch) {
+    jdbc.sql(
+            "insert into user_role (tenant_id, user_id, role_id, branch_id)"
+                + " values (:t, :u, :r, :b)")
+        .param("t", tenant)
+        .param("u", user)
+        .param("r", role)
+        .param("b", branch)
+        .update();
+  }
+
   /** A business the shop buys from. */
   public UUID supplier(String name) {
     return insert(
