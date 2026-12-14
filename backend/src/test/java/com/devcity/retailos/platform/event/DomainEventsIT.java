@@ -8,6 +8,7 @@ import com.devcity.retailos.TestApplications;
 import com.devcity.retailos.platform.id.Ids;
 import com.devcity.retailos.platform.money.Money;
 import com.devcity.retailos.platform.web.LogFields;
+import com.devcity.retailos.platform.web.RequestContext;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -48,14 +49,20 @@ class DomainEventsIT {
   static JdbcClient jdbc;
 
   /** A test event with money in it, so the stored JSON is checked too. */
-  record SaleRecorded(UUID eventId, Instant occurredAt, UUID saleId, Money total)
+  record SaleRecorded(UUID eventId, Instant occurredAt, UUID tenantId, UUID saleId, Money total)
       implements DomainEvent {
 
     static SaleRecorded of(String total) {
       return new SaleRecorded(
-          Ids.newId(), Instant.parse("2026-12-10T04:12:09.120Z"), Ids.newId(), Money.of(total));
+          Ids.newId(),
+          Instant.parse("2026-12-10T04:12:09.120Z"),
+          SHOP,
+          Ids.newId(),
+          Money.of(total));
     }
   }
+
+  static final UUID SHOP = Ids.newId();
 
   @BeforeAll
   static void connect() {
@@ -88,6 +95,7 @@ class DomainEventsIT {
     TotalsListener.failing.set(false);
     TotalsListener.deliveries.set(0);
     TotalsListener.requestIds.clear();
+    TotalsListener.shops.clear();
   }
 
   @Test
@@ -189,6 +197,17 @@ class DomainEventsIT {
   }
 
   @Test
+  void theListenerRunsAsTheEventsShopInItsTransaction() {
+    try (ConfigurableApplicationContext app = start()) {
+      // Published with no shop in the thread: the listener gets it from the event (TNT-03).
+      app.getBean(Publisher.class).publish(SaleRecorded.of("5"));
+
+      await().until(() -> TotalsListener.deliveries.get() == 1);
+      assertThat(TotalsListener.shops).containsExactly(SHOP + " / " + SHOP);
+    }
+  }
+
+  @Test
   void storesEventsWithTheRetailOsSerializer() {
     try (ConfigurableApplicationContext app = start()) {
       assertThat(app.getBean(EventSerializer.class)).isInstanceOf(JsonEventSerializer.class);
@@ -272,6 +291,11 @@ class DomainEventsIT {
     static final AtomicInteger deliveries = new AtomicInteger();
     static final List<String> requestIds = new CopyOnWriteArrayList<>();
 
+    /**
+     * The shop in the request context, and the one the listener's transaction set, per delivery.
+     */
+    static final List<String> shops = new CopyOnWriteArrayList<>();
+
     private final JdbcClient jdbc;
 
     TotalsListener(JdbcClient jdbc) {
@@ -282,6 +306,12 @@ class DomainEventsIT {
     public void on(SaleRecorded event) {
       deliveries.incrementAndGet();
       requestIds.add(String.valueOf(MDC.get(LogFields.REQUEST_ID)));
+      shops.add(
+          RequestContext.current().map(RequestContext::tenantId).orElse(null)
+              + " / "
+              + jdbc.sql("select current_setting('app.tenant_id', true)")
+                  .query(String.class)
+                  .single());
       int added =
           jdbc.sql(
                   "insert into probe.handled_sale (event_id, sale_id, total) values (:event, :sale,"

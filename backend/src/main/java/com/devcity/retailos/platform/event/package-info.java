@@ -24,6 +24,10 @@
  * }</pre>
  *
  * <ul>
+ *   <li>The listener runs as the event's shop ({@code DomainEvent.tenantId()}, TNT-03): {@link
+ *       com.devcity.retailos.platform.event.ListenerContext} puts it in the {@code RequestContext}
+ *       before the listener's transaction starts, with the publisher's request and trace ids in the
+ *       log lines when it runs right after the commit. Nothing in the listener sets the shop.
  *   <li>Use {@code @ApplicationModuleListener}, never a plain {@code @EventListener} or
  *       {@code @TransactionalEventListener}: only it runs after the commit, in its own transaction,
  *       with the delivery recorded. ArchUnit checks this ({@code listeners-are-module-listeners}).

@@ -8,6 +8,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 
+import com.devcity.retailos.platform.cache.TenantCacheKeys;
 import com.devcity.retailos.platform.event.DomainEvent;
 import com.devcity.retailos.platform.web.ExpectedVersion;
 import com.devcity.retailos.platform.web.NotVersioned;
@@ -27,6 +28,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.springframework.cache.annotation.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -79,6 +84,7 @@ final class ArchitectureRules {
     rules.put("listeners-are-module-listeners", listenersAreModuleListeners());
     rules.put("module-listeners-have-an-id", moduleListenersHaveAnId());
     rules.put("scheduled-jobs-are-locked", scheduledJobsAreLocked());
+    rules.put("cache-keys-carry-the-shop", cacheKeysCarryTheShop());
     rules.put("no-field-injection", noFieldInjection());
     rules.put("no-setter-injection", noSetterInjection());
     return rules;
@@ -454,6 +460,61 @@ final class ArchitectureRules {
         .because(
             "a domain event is handled by an @ApplicationModuleListener: after the commit, in its"
                 + " own transaction, retried from the outbox until it succeeds (CORE-12, ADR-007)")
+        .allowEmptyShould(true);
+  }
+
+  // ---- TNT-03: the shop in caches
+  // ----------------------------------------------------------------
+
+  static ArchRule cacheKeysCarryTheShop() {
+    return methods()
+        .that()
+        .areAnnotatedWith(Cacheable.class)
+        .or()
+        .areAnnotatedWith(CachePut.class)
+        .or()
+        .areAnnotatedWith(CacheEvict.class)
+        .should(
+            new ArchCondition<JavaMethod>("key their entries with TenantCacheKeys") {
+              @Override
+              public void check(JavaMethod method, ConditionEvents events) {
+                String classGenerator =
+                    method
+                        .getOwner()
+                        .tryGetAnnotationOfType(CacheConfig.class)
+                        .map(CacheConfig::keyGenerator)
+                        .orElse("");
+                String key;
+                String generator;
+                if (method.isAnnotatedWith(Cacheable.class)) {
+                  Cacheable cacheable = method.getAnnotationOfType(Cacheable.class);
+                  key = cacheable.key();
+                  generator = cacheable.keyGenerator();
+                } else if (method.isAnnotatedWith(CachePut.class)) {
+                  CachePut put = method.getAnnotationOfType(CachePut.class);
+                  key = put.key();
+                  generator = put.keyGenerator();
+                } else {
+                  CacheEvict evict = method.getAnnotationOfType(CacheEvict.class);
+                  if (evict.allEntries()) {
+                    return;
+                  }
+                  key = evict.key();
+                  generator = evict.keyGenerator();
+                }
+                String used = generator.isEmpty() ? classGenerator : generator;
+                if (!key.isEmpty() || !TenantCacheKeys.NAME.equals(used)) {
+                  events.add(
+                      SimpleConditionEvent.violated(
+                          method,
+                          method.getFullName()
+                              + " keys its cache entries without TenantCacheKeys"));
+                }
+              }
+            })
+        .because(
+            "a cache key carries the shop, or one shop's cached rows would be served to another"
+                + " (TNT-03, security.html#tenant-isolation)")
         .allowEmptyShould(true);
   }
 

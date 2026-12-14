@@ -15,13 +15,15 @@ import org.junit.jupiter.api.Test;
  */
 class JsonEventSerializerTest {
 
-  record ItemSold(UUID eventId, Instant occurredAt, UUID saleId, Money total, Quantity quantity)
+  record ItemSold(
+      UUID eventId, Instant occurredAt, UUID tenantId, UUID saleId, Money total, Quantity quantity)
       implements DomainEvent {}
 
   static final ItemSold EVENT =
       new ItemSold(
           UUID.fromString("0193f6c2-0000-7000-8000-000000000001"),
           Instant.parse("2026-12-10T04:12:09.120Z"),
+          UUID.fromString("0193f6c2-0000-7000-8000-0000000000aa"),
           UUID.fromString("0193f6c2-0000-7000-8000-000000000002"),
           Money.of("1250.5"),
           Quantity.of("0.25"));
@@ -36,7 +38,8 @@ class JsonEventSerializerTest {
         .contains("\"total\":\"1250.5000\"")
         .contains("\"quantity\":\"0.250\"")
         .contains("\"occurredAt\":\"2026-12-10T04:12:09.120Z\"")
-        .contains("\"eventId\":\"0193f6c2-0000-7000-8000-000000000001\"");
+        .contains("\"eventId\":\"0193f6c2-0000-7000-8000-000000000001\"")
+        .contains("\"tenantId\":\"0193f6c2-0000-7000-8000-0000000000aa\"");
   }
 
   @Test
