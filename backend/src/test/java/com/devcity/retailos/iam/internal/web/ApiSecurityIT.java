@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Bearer}; with a valid token it reaches the controller as the {@link SignedInUser}; the JWKS needs
  * no token; paths outside {@code /api} and {@code /sync} are not this chain's; and the token's shop
  * reaches the request context and the database's row-level security, whatever the URL says
- * (TNT-01).
+ * (TNT-01); a suspended shop gets {@code 403 TEN-001} and an unknown one {@code 401} (TNT-04).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ApiSecurityIT extends IntegrationTest {
@@ -104,7 +104,7 @@ class ApiSecurityIT extends IntegrationTest {
   @Test
   void aValidTokenReachesTheControllerAsTheSignedInUser() throws Exception {
     UUID user = UUID.randomUUID();
-    UUID shop = UUID.randomUUID();
+    UUID shop = newShop("Signed-in shop");
     String token =
         tokens.issue(new AccessTokens.Subject(user, shop, null, null, List.of(), 2)).value();
 
@@ -119,7 +119,7 @@ class ApiSecurityIT extends IntegrationTest {
 
   @Test
   void theShopComesFromTheTokenAllTheWayToTheDatabase() throws Exception {
-    UUID shop = UUID.randomUUID();
+    UUID shop = newShop("Token shop");
     String token =
         tokens
             .issue(new AccessTokens.Subject(UUID.randomUUID(), shop, null, null, List.of(), 0))
@@ -132,6 +132,43 @@ class ApiSecurityIT extends IntegrationTest {
     JsonNode seen = JSON.readTree(response.body());
     assertThat(seen.get("context").asString()).isEqualTo(shop.toString());
     assertThat(seen.get("database").asString()).isEqualTo(shop.toString());
+  }
+
+  @Test
+  void aSuspendedShopIsRefusedWithTen001() throws Exception {
+    UUID shop = newShop("Suspended shop");
+    jdbc.sql("update tenant set status = 'SUSPENDED' where id = :id").param("id", shop).update();
+
+    HttpResponse<String> response = get("/api/v1/test-me", tokenFor(shop));
+
+    assertThat(response.statusCode()).isEqualTo(403);
+    JsonNode problem = JSON.readTree(response.body());
+    assertThat(problem.get("code").asString()).isEqualTo("TEN-001");
+    assertThat(problem.get("status").asInt()).isEqualTo(403);
+  }
+
+  @Test
+  void aLockedShopStillGetsThrough() throws Exception {
+    UUID shop = newShop("Locked shop");
+    jdbc.sql("update tenant set status = 'LOCKED' where id = :id").param("id", shop).update();
+
+    assertThat(get("/api/v1/test-me", tokenFor(shop)).statusCode()).isEqualTo(200);
+  }
+
+  @Test
+  void aTokenForAShopThatDoesNotExistIsRefused() throws Exception {
+    HttpResponse<String> response = get("/api/v1/test-me", tokenFor(UUID.randomUUID()));
+
+    assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(response.headers().firstValue("WWW-Authenticate"))
+        .hasValue("Bearer error=\"invalid_token\"");
+    assertThat(JSON.readTree(response.body()).get("code").asString()).isEqualTo("AUTH-001");
+  }
+
+  String tokenFor(UUID shop) {
+    return tokens
+        .issue(new AccessTokens.Subject(UUID.randomUUID(), shop, null, null, List.of(), 0))
+        .value();
   }
 
   @Test

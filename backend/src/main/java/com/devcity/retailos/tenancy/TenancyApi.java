@@ -1,0 +1,26 @@
+package com.devcity.retailos.tenancy;
+
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * What other modules may ask about the current shop (INV-08): the shop is the one in the {@code
+ * RequestContext}, and row-level security lets a transaction see no other (INV-01). Each method
+ * runs in its own read-only transaction, or joins the caller's.
+ */
+public interface TenancyApi {
+
+  /** The current shop's status (TNT-04); empty without a shop, or for a shop that doesn't exist. */
+  Optional<TenantStatus> status();
+
+  /**
+   * Whether the current shop has switched on an optional module (dd:tenant_module), such as {@code
+   * PHARMACY} or {@code GROCERY}. Extensions check it before showing their screens or applying
+   * their rules (TNT-04). {@code false} without a shop, and for a module the shop never switched
+   * on.
+   */
+  boolean moduleEnabled(String moduleKey);
+
+  /** The keys of the optional modules the current shop has switched on, e.g. {@code [PHARMACY]}. */
+  Set<String> enabledModules();
+}

@@ -1,0 +1,43 @@
+package com.devcity.retailos.tenancy.internal.repository;
+
+import java.util.List;
+import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * The current shop's row in {@code tenant} and its {@code tenant_module} rows: the shop the
+ * transaction is set to (TNT-02). Each query names it as well as relying on row-level security, so
+ * it stays right for a login that bypasses RLS (the database owner, in tests and maintenance);
+ * without a shop both find nothing.
+ */
+@Repository
+public class TenantRepository {
+
+  /** The shop the transaction is set to; null, matching nothing, without one. */
+  private static final String CURRENT_SHOP =
+      "nullif(current_setting('app.tenant_id', true), '')::uuid";
+
+  private final JdbcClient jdbc;
+
+  public TenantRepository(JdbcClient jdbc) {
+    this.jdbc = jdbc;
+  }
+
+  /** The current shop's status, as stored; empty without a shop. */
+  public Optional<String> status() {
+    return jdbc.sql("select status from tenant where id = " + CURRENT_SHOP)
+        .query(String.class)
+        .optional();
+  }
+
+  /** The keys of the current shop's switched-on modules, in order. */
+  public List<String> enabledModules() {
+    return jdbc.sql(
+            "select module_key from tenant_module where tenant_id = "
+                + CURRENT_SHOP
+                + " and enabled order by module_key")
+        .query(String.class)
+        .list();
+  }
+}

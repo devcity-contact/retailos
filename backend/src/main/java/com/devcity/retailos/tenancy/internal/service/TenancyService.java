@@ -1,0 +1,37 @@
+package com.devcity.retailos.tenancy.internal.service;
+
+import com.devcity.retailos.tenancy.TenancyApi;
+import com.devcity.retailos.tenancy.TenantStatus;
+import com.devcity.retailos.tenancy.internal.repository.TenantRepository;
+import java.util.LinkedHashSet;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** The current shop's status and modules (TNT-04), read under row-level security. */
+@Service
+@Transactional(readOnly = true)
+public class TenancyService implements TenancyApi {
+
+  private final TenantRepository tenants;
+
+  public TenancyService(TenantRepository tenants) {
+    this.tenants = tenants;
+  }
+
+  @Override
+  public Optional<TenantStatus> status() {
+    return tenants.status().map(TenantStatus::valueOf);
+  }
+
+  @Override
+  public boolean moduleEnabled(String moduleKey) {
+    return tenants.enabledModules().contains(moduleKey);
+  }
+
+  @Override
+  public Set<String> enabledModules() {
+    return Set.copyOf(new LinkedHashSet<>(tenants.enabledModules()));
+  }
+}
