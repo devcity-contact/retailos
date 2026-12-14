@@ -7,18 +7,15 @@ import com.devcity.retailos.IntegrationTest;
 import com.devcity.retailos.inventory.internal.model.NewStockMovement;
 import com.devcity.retailos.platform.money.Money;
 import com.devcity.retailos.platform.money.Quantity;
-import com.devcity.retailos.platform.web.RequestContext;
+import com.devcity.retailos.testdata.TestShop;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * DB-12's JdbcClient example, as the application's database role: movements are appended with the
@@ -29,28 +26,31 @@ class StockLedgerRepositoryIT extends IntegrationTest {
 
   @Autowired StockLedgerRepository ledger;
 
-  /** A shop with one batch and a person to record movements. */
-  record Shop(UUID tenant, UUID batch, UUID user) {}
-
-  Shop shopA;
-  Shop shopB;
+  TestShop pharmacy;
+  UUID pharmacyBatch;
+  UUID storeKeeper;
+  UUID grocersBatch;
 
   @BeforeEach
   void twoShops() {
-    shopA = shop("City Pharmacy & Mart");
-    shopB = shop("Hill Grocers");
+    pharmacy = aShop("City Pharmacy & Mart");
+    pharmacyBatch =
+        pharmacy.batch(pharmacy.product("Paracetamol 500mg").create()).lot("B-1001").create();
+    storeKeeper = pharmacy.user("Kumari Silva");
+    TestShop grocer = aShop("Hill Grocers", "KDY01");
+    grocersBatch = grocer.batch(grocer.product("Samba rice 5kg").create()).create();
   }
 
   @Test
   void movementsAddUpToTheStockOnHand() {
     Quantity onHand =
-        inShop(
-            shopA,
-            () -> {
-              ledger.append(movement(shopA, "RECEIPT", "100", null));
-              ledger.append(movement(shopA, "SALE", "-2.5", null));
-              ledger.append(movement(shopA, "ADJUST_OUT", "-1", "DAMAGED"));
-              return ledger.onHand(shopA.batch());
+        asApp(
+            pharmacy.tenant(),
+            db -> {
+              ledger.append(movement(pharmacyBatch, "RECEIPT", "100", null));
+              ledger.append(movement(pharmacyBatch, "SALE", "-2.5", null));
+              ledger.append(movement(pharmacyBatch, "ADJUST_OUT", "-1", "DAMAGED"));
+              return ledger.onHand(pharmacyBatch);
             });
 
     assertThat(onHand).isEqualTo(Quantity.of("96.5"));
@@ -59,11 +59,11 @@ class StockLedgerRepositoryIT extends IntegrationTest {
   @Test
   void aMovementTakesItsShopFromTheTransactionAndItsPlaceFromTheBatch() {
     List<Map<String, Object>> rows =
-        inShop(
-            shopA,
-            () -> {
-              ledger.append(movement(shopA, "RECEIPT", "24", null));
-              return jdbc.sql(
+        asApp(
+            pharmacy.tenant(),
+            db -> {
+              ledger.append(movement(pharmacyBatch, "RECEIPT", "24", null));
+              return db.sql(
                       "select m.tenant_id, m.location_id = b.location_id as same_location,"
                           + " m.sku_id = b.sku_id as same_sku"
                           + " from stock_movement m join batch b on b.id = m.batch_id")
@@ -73,7 +73,7 @@ class StockLedgerRepositoryIT extends IntegrationTest {
 
     assertThat(rows).hasSize(1);
     assertThat(rows.getFirst())
-        .containsEntry("tenant_id", shopA.tenant())
+        .containsEntry("tenant_id", pharmacy.tenant())
         .containsEntry("same_location", true)
         .containsEntry("same_sku", true);
   }
@@ -81,21 +81,20 @@ class StockLedgerRepositoryIT extends IntegrationTest {
   @Test
   void aMovementForAnotherShopsBatchIsRefused() {
     assertThatThrownBy(() ->
-            inShop(
-                shopA,
-                () -> {
-                  ledger.append(movement(shopB, "RECEIPT", "10", null));
+            asApp(
+                pharmacy.tenant(),
+                db -> {
+                  ledger.append(movement(grocersBatch, "RECEIPT", "10", null));
                   return null;
                 }))
         .isInstanceOf(EmptyResultDataAccessException.class)
         .hasMessageContaining("in this shop");
   }
 
-  // ---- Helpers ---------------------------------------------------------------------------------
-
-  NewStockMovement movement(Shop shop, String type, String qty, String reason) {
+  /** A movement of the batch, recorded by the pharmacy's store keeper. */
+  NewStockMovement movement(UUID batch, String type, String qty, String reason) {
     return new NewStockMovement(
-        shop.batch(),
+        batch,
         type,
         Quantity.of(qty),
         Money.of("42.5"),
@@ -103,61 +102,6 @@ class StockLedgerRepositoryIT extends IntegrationTest {
         UUID.randomUUID(),
         reason,
         Instant.parse("2026-12-14T09:00:00Z"),
-        shop.user());
-  }
-
-  Shop shop(String name) {
-    UUID tenant = insert("insert into tenant (name) values (:name)", Map.of("name", name));
-    Map<String, Object> t = Map.of("t", tenant);
-    UUID branch =
-        insert("insert into branch (tenant_id, code, name) values (:t, 'CMB01', 'Colombo')", t);
-    UUID location =
-        insert(
-            "insert into stock_location (tenant_id, branch_id, name) values (:t, :b, 'Shop floor')",
-            Map.of("t", tenant, "b", branch));
-    UUID category = insert("insert into category (tenant_id, name) values (:t, 'Medicine')", t);
-    UUID tax =
-        insert(
-            "insert into tax_rate (tenant_id, name, rate, valid_from)"
-                + " values (:t, 'VAT standard', 18, date '2024-01-01')",
-            t);
-    UUID unit = insert("insert into unit (tenant_id, name, symbol) values (:t, 'Strip', 'str')", t);
-    UUID product =
-        insert(
-            "insert into product (tenant_id, category_id, name, tax_rate_id)"
-                + " values (:t, :c, 'Paracetamol 500mg', :tax)",
-            Map.of("t", tenant, "c", category, "tax", tax));
-    UUID sku =
-        insert(
-            "insert into sku (tenant_id, product_id, sku_code, base_unit_id)"
-                + " values (:t, :p, 'PCM-500', :u)",
-            Map.of("t", tenant, "p", product, "u", unit));
-    UUID batch =
-        insert(
-            "insert into batch (tenant_id, sku_id, location_id, batch_no, unit_cost)"
-                + " values (:t, :sku, :loc, 'B-1001', 42.5)",
-            Map.of("t", tenant, "sku", sku, "loc", location));
-    UUID user =
-        insert("insert into app_user (tenant_id, full_name) values (:t, 'Kumari Silva')", t);
-    return new Shop(tenant, batch, user);
-  }
-
-  UUID insert(String sql, Map<String, Object> params) {
-    return jdbc.sql(sql + " returning id").params(params).query(UUID.class).single();
-  }
-
-  /** Runs the work for the shop, as retailos_app, in a transaction that is rolled back. */
-  <T> T inShop(Shop shop, Supplier<T> work) {
-    AtomicReference<T> result = new AtomicReference<>();
-    RequestContext.forBackgroundWork(shop.tenant())
-        .run(() ->
-            result.set(
-                new TransactionTemplate(transactionManager)
-                    .execute(status -> {
-                      status.setRollbackOnly();
-                      jdbc.sql("set local role retailos_app").update();
-                      return work.get();
-                    })));
-    return result.get();
+        storeKeeper);
   }
 }

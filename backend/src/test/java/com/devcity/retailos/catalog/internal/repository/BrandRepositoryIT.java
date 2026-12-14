@@ -5,12 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.devcity.retailos.IntegrationTest;
 import com.devcity.retailos.catalog.internal.model.Brand;
-import com.devcity.retailos.platform.web.RequestContext;
+import com.devcity.retailos.testdata.TestShop;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,24 +30,15 @@ class BrandRepositoryIT extends IntegrationTest {
 
   @BeforeEach
   void twoShops() {
-    shopA =
-        jdbc.sql("insert into tenant (name) values ('City Pharmacy & Mart') returning id")
-            .query(UUID.class)
-            .single();
-    shopB =
-        jdbc.sql("insert into tenant (name) values ('Hill Grocers') returning id")
-            .query(UUID.class)
-            .single();
-    user =
-        jdbc.sql("insert into app_user (tenant_id, full_name) values (:t, 'Kumari') returning id")
-            .param("t", shopA)
-            .query(UUID.class)
-            .single();
+    TestShop pharmacy = aShop("City Pharmacy & Mart");
+    shopA = pharmacy.tenant();
+    shopB = aShop("Hill Grocers", "KDY01").tenant();
+    user = pharmacy.user("Kumari Silva");
   }
 
   @Test
   void savingFillsInTheShopTheAuditColumnsAndTheVersion() {
-    Brand saved = inShop(shopA, () -> brands.saveAndFlush(new Brand("  Panadol ")));
+    Brand saved = asUser(shopA, user, () -> brands.saveAndFlush(new Brand("  Panadol ")));
 
     assertThat(saved.getName()).isEqualTo("Panadol");
     assertThat(saved.getTenantId()).isEqualTo(shopA);
@@ -62,8 +51,9 @@ class BrandRepositoryIT extends IntegrationTest {
   @Test
   void anUpdateRaisesTheVersionAndRecordsWhoAndWhen() {
     Brand updated =
-        inShop(
+        asUser(
             shopA,
+            user,
             () -> {
               Brand brand = brands.saveAndFlush(new Brand("Panadol"));
               brand.rename("Panadol Extra");
@@ -78,8 +68,9 @@ class BrandRepositoryIT extends IntegrationTest {
   @Test
   void aShopSeesOnlyItsOwnBrands() {
     List<String> seen =
-        inShop(
+        asUser(
             shopA,
+            user,
             () -> {
               brands.saveAndFlush(new Brand("Panadol"));
               Brand old = new Brand("Siddhalepa");
@@ -89,7 +80,7 @@ class BrandRepositoryIT extends IntegrationTest {
                   .map(Brand::getName)
                   .toList();
             });
-    Long seenByB = inShop(shopB, () -> brands.count());
+    Long seenByB = asUser(shopB, user, () -> brands.count());
 
     assertThat(seen).containsExactly("Panadol");
     assertThat(seenByB).isZero();
@@ -103,24 +94,5 @@ class BrandRepositoryIT extends IntegrationTest {
         .hasRootCauseInstanceOf(IllegalStateException.class)
         .rootCause()
         .hasMessageContaining("without a shop");
-  }
-
-  /**
-   * Runs the work for a signed-in user of the shop, as retailos_app, in a transaction that is
-   * rolled back.
-   */
-  <T> T inShop(UUID tenant, Supplier<T> work) {
-    AtomicReference<T> result = new AtomicReference<>();
-    RequestContext.forBackgroundWork(tenant)
-        .signedIn(tenant, user, null)
-        .run(() ->
-            result.set(
-                new TransactionTemplate(transactionManager)
-                    .execute(status -> {
-                      status.setRollbackOnly();
-                      jdbc.sql("set local role retailos_app").update();
-                      return work.get();
-                    })));
-    return result.get();
   }
 }

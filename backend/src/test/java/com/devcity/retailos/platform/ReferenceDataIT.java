@@ -26,10 +26,7 @@ class ReferenceDataIT extends IntegrationTest {
 
   @BeforeEach
   void aNewShop() {
-    shop =
-        jdbc.sql("insert into tenant (name) values ('City Pharmacy & Mart') returning id")
-            .query(UUID.class)
-            .single();
+    shop = newShop("City Pharmacy & Mart");
   }
 
   @Test
@@ -123,10 +120,7 @@ class ReferenceDataIT extends IntegrationTest {
 
   @Test
   void aShopCanOnlySeedItself() {
-    UUID otherShop =
-        jdbc.sql("insert into tenant (name) values ('Hill Grocers') returning id")
-            .query(UUID.class)
-            .single();
+    UUID otherShop = newShop("Hill Grocers");
 
     assertThatThrownBy(() ->
             asApp(

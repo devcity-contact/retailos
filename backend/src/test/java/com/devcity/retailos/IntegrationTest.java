@@ -1,6 +1,7 @@
 package com.devcity.retailos;
 
 import com.devcity.retailos.platform.web.RequestContext;
+import com.devcity.retailos.testdata.TestShop;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -46,7 +47,20 @@ public abstract class IntegrationTest {
 
   @Autowired protected PlatformTransactionManager transactionManager;
 
-  /** A new shop, written by the owner login; every test makes its own. */
+  /**
+   * A new shop with a branch ({@code CMB01}), a register and a stock location, written by the owner
+   * login; every test makes its own (TEST-02). Ask it for products, batches, shifts and sales.
+   */
+  protected TestShop aShop(String name) {
+    return TestShop.create(jdbc, name, "CMB01");
+  }
+
+  /** Like {@link #aShop(String)}, with its own branch code, e.g. {@code KDY01}. */
+  protected TestShop aShop(String name, String branchCode) {
+    return TestShop.create(jdbc, name, branchCode);
+  }
+
+  /** A new shop with nothing in it but itself, written by the owner login. */
   protected UUID newShop(String name) {
     return jdbc.sql("insert into tenant (name) values (:name) returning id")
         .param("name", name)
