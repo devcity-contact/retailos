@@ -27,6 +27,16 @@ spring:
       # so SQL that turns a timestamptz into text or a date behaves the same everywhere. Business
       # dates are never worked out in SQL: they come from BusinessCalendar (CORE-03).
       connection-init-sql: SET TIME ZONE 'UTC'
+  jpa:
+    # Flyway owns the schema; Hibernate only checks that the entities match it at start-up (DB-12).
+    hibernate:
+      ddl-auto: validate
+    # No database work while a view renders: a request's transaction ends in the service.
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
   modulith:
     events:
       # Domain events go through an outbox (CORE-12, ADR-007, platform.event): one row per listener
