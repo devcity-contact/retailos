@@ -37,7 +37,18 @@ class DatabaseRolesIT {
 
   /** Facts: rows that are never changed or removed once written (data-model.html#conventions). */
   static final List<String> APPEND_ONLY =
-      List.of("audit_log", "sale", "sale_line", "payment", "stock_movement", "credit_ledger");
+      List.of(
+          "audit_log",
+          "stock_movement",
+          "sale",
+          "sale_line",
+          "sale_line_allocation",
+          "payment",
+          "receipt_registry",
+          "sale_return",
+          "sale_return_line",
+          "refund_payment",
+          "credit_ledger");
 
   @Container @ServiceConnection
   static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18-alpine");
@@ -164,12 +175,14 @@ class DatabaseRolesIT {
 
   @Test
   void appendOnlyTablesRefuseUpdateAndDeleteToTheApplication() {
-    // The tables arrive with DB-04 and DB-07: from then on this checks each one that exists.
+    // DB-09: every fact table exists (V1, V3, V4), so a missing one fails rather than being
+    // skipped.
     List<String> existing =
         jdbc.sql("select table_name from information_schema.tables where table_name in (:names)")
             .param("names", APPEND_ONLY)
             .query(String.class)
             .list();
+    assertThat(existing).containsExactlyInAnyOrderElementsOf(APPEND_ONLY);
 
     for (String table : existing) {
       for (String privilege : List.of("UPDATE", "DELETE", "TRUNCATE")) {

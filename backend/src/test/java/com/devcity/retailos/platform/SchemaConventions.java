@@ -239,7 +239,12 @@ final class SchemaConventions {
         .sql(
             """
             select t.relname, t.relrowsecurity, t.relforcerowsecurity,
-                   (select count(*) from pg_policy p where p.polrelid = t.oid) as policies
+                   (select count(*) from pg_policy p where p.polrelid = t.oid) as policies,
+                   (select count(*) from pg_policy p where p.polrelid = t.oid
+                       and (coalesce(pg_get_expr(p.polqual, p.polrelid), '') not like '%app.tenant_id%'
+                            or (p.polwithcheck is not null
+                                and pg_get_expr(p.polwithcheck, p.polrelid) not like '%app.tenant_id%')))
+                     as stray
               from pg_class t join pg_namespace n on n.oid = t.relnamespace
              where n.nspname = :schema and t.relkind in ('r', 'p') and not t.relispartition
                and (t.relname = 'tenant' or exists (
@@ -256,7 +261,13 @@ final class SchemaConventions {
           if (!rs.getBoolean(3)) {
             return table + ": row-level security isn't forced";
           }
-          return rs.getLong(4) == 0 ? table + ": has no row-level security policy" : null;
+          if (rs.getLong(4) == 0) {
+            return table + ": has no row-level security policy";
+          }
+          // Permissive policies are OR-ed: one that ignores the tenant opens the whole table.
+          return rs.getLong(5) > 0
+              ? table + ": has a policy that doesn't filter on app.tenant_id"
+              : null;
         })
         .list()
         .stream()
