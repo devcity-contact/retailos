@@ -22,5 +22,11 @@ retailos:
     # release; the application never changes the schema here.
     migrations: validate
   environment: prod
+  security:
+    token-signing:
+      # The key that signs access tokens and the one before it (AUTN-03, SigningKeys): each a P-256
+      # private key, one line of base64 PKCS#8. The previous one is optional; see security.html.
+      current-key: ${JWT_SIGNING_KEY}
+      previous-key: ${JWT_SIGNING_KEY_PREVIOUS:}
   web:
     allowed-origins: ${ADMIN_ORIGIN}

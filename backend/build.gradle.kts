@@ -39,6 +39,9 @@ dependencies {
     // Castle. Only the crypto library: the full starter would lock every endpoint before AUTN-05.
     implementation(libs.spring.security.crypto)
     implementation(libs.bouncycastle.prov)
+    // Signing keys and the JWKS (AUTN-03), then access tokens (AUTN-04): Nimbus JOSE + JWT, the library
+    // Spring Security's resource server uses (tech-stack.html). ES256 needs nothing else.
+    implementation(libs.nimbus.jose.jwt)
     implementation(libs.spring.boot.starter.validation)
     // Liveness and readiness on the management port only, never on the public one (CORE-14).
     implementation(libs.spring.boot.starter.actuator)

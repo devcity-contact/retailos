@@ -71,12 +71,13 @@ else
 STAGING_DOMAIN=${domain}
 DB_MIGRATION_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=')
 DB_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=')
+JWT_SIGNING_KEY=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -outform DER | openssl base64 -A)
 BACKEND_MEMORY=${backend_memory}
 EOF
   )
   chown retailos:retailos /opt/retailos/.env
   chmod 600 /opt/retailos/.env
-  echo "Written, with new random database passwords for the owner and the application (not shown)."
+  echo "Written, with new random database passwords and a new token signing key (not shown)."
 fi
 
 cat <<EOF

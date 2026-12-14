@@ -45,6 +45,7 @@ on_vm sh -c 'mkdir -p /opt/retailos/admin && umask 077 && cat >/opt/retailos/.en
 STAGING_DOMAIN=localhost
 DB_MIGRATION_PASSWORD=$(openssl rand -hex 16)
 DB_PASSWORD=$(openssl rand -hex 16)
+JWT_SIGNING_KEY=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -outform DER | openssl base64 -A)
 BACKEND_MEMORY=1g
 EOF
 
