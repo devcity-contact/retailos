@@ -1,0 +1,117 @@
+package com.devcity.retailos.iam.internal.service;
+
+import com.devcity.retailos.platform.id.Ids;
+import com.devcity.retailos.platform.time.BusinessCalendar;
+import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jose.JOSEObjectType;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.ECDSASigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+/**
+ * Issues access tokens (AUTN-04, ../Doc/security.html#tokens): ES256 JWTs signed with the current
+ * key of {@link SigningKeys}, 10 minutes by default ({@code
+ * retailos.security.access-token.lifetime}).
+ *
+ * <p>Claims: {@code sub} the user, {@code tid} the shop, {@code bid} the branch and {@code did} the
+ * device when there is one, {@code roles} the user's role ids (stable, unlike names a shop can
+ * edit), {@code ver} the user's token version (AUTN-12), plus {@code iss}, {@code iat}, {@code exp}
+ * and a {@code jti} for logs and audit. The resource server (AUTN-05) verifies them against the
+ * JWKS. Kept in memory by the apps, never in localStorage.
+ */
+@Service
+public class AccessTokens {
+
+  public static final String ISSUER = "retailos";
+
+  private final SigningKeys keys;
+  private final BusinessCalendar calendar;
+  private final Duration lifetime;
+
+  public AccessTokens(
+      SigningKeys keys,
+      BusinessCalendar calendar,
+      @Value("${retailos.security.access-token.lifetime:PT10M}") Duration lifetime) {
+    this.keys = keys;
+    this.calendar = calendar;
+    this.lifetime = lifetime;
+  }
+
+  /** Signs a new access token for the user. */
+  public IssuedToken issue(Subject subject) {
+    Instant now = calendar.now();
+    Instant expiresAt = now.plus(lifetime);
+    JWTClaimsSet.Builder claims =
+        new JWTClaimsSet.Builder()
+            .issuer(ISSUER)
+            .subject(subject.userId().toString())
+            .jwtID(Ids.newId().toString())
+            .issueTime(Date.from(now))
+            .expirationTime(Date.from(expiresAt))
+            .claim("tid", subject.tenantId().toString())
+            .claim("roles", subject.roleIds().stream().map(UUID::toString).toList())
+            .claim("ver", subject.tokenVersion());
+    if (subject.branchId() != null) {
+      claims.claim("bid", subject.branchId().toString());
+    }
+    if (subject.deviceId() != null) {
+      claims.claim("did", subject.deviceId().toString());
+    }
+    SignedJWT jwt =
+        new SignedJWT(
+            new JWSHeader.Builder(JWSAlgorithm.ES256)
+                .keyID(keys.signingKey().getKeyID())
+                .type(JOSEObjectType.JWT)
+                .build(),
+            claims.build());
+    try {
+      jwt.sign(new ECDSASigner(keys.signingKey()));
+    } catch (JOSEException e) {
+      throw new IllegalStateException("Can't sign an access token", e);
+    }
+    return new IssuedToken(jwt.serialize(), expiresAt);
+  }
+
+  /**
+   * Who a token is for.
+   *
+   * @param userId the user ({@code sub})
+   * @param tenantId the shop ({@code tid})
+   * @param branchId the branch ({@code bid}), or null
+   * @param deviceId the register ({@code did}), or null
+   * @param roleIds the user's roles ({@code roles})
+   * @param tokenVersion {@code app_user.token_version} ({@code ver})
+   */
+  public record Subject(
+      UUID userId,
+      UUID tenantId,
+      UUID branchId,
+      UUID deviceId,
+      List<UUID> roleIds,
+      int tokenVersion) {
+
+    public Subject {
+      Objects.requireNonNull(userId, "userId");
+      Objects.requireNonNull(tenantId, "tenantId");
+      roleIds = List.copyOf(roleIds);
+    }
+  }
+
+  /**
+   * A signed access token.
+   *
+   * @param value the compact JWT, sent as {@code Authorization: Bearer …}
+   * @param expiresAt when it stops being accepted
+   */
+  public record IssuedToken(String value, Instant expiresAt) {}
+}
