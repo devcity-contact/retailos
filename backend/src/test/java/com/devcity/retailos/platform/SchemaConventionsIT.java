@@ -63,6 +63,9 @@ class SchemaConventionsIT {
               + audit
               + ")",
           "no_rls (id uuid primary key default uuidv7(), tenant_id uuid not null, " + audit + ")",
+          "open_policy (id uuid primary key default uuidv7(), tenant_id uuid not null, "
+              + audit
+              + ")",
           "serial_key (id integer primary key, " + audit + ")",
           "local_time (id uuid primary key default uuidv7(), opened_at timestamp, " + audit + ")",
           "float_price (id uuid primary key default uuidv7(), discount double precision, "
@@ -80,6 +83,10 @@ class SchemaConventionsIT {
       jdbc.sql("create table " + FIXTURE + "." + table).update();
     }
     jdbc.sql("create type " + FIXTURE + ".sale_status as enum ('OPEN', 'DONE')").update();
+    String openPolicy = FIXTURE + ".open_policy";
+    jdbc.sql("alter table " + openPolicy + " enable row level security").update();
+    jdbc.sql("alter table " + openPolicy + " force row level security").update();
+    jdbc.sql("create policy everyone on " + openPolicy + " using (true)").update();
     for (String table : new String[] {"good", "good_log"}) {
       String name = FIXTURE + "." + table;
       jdbc.sql("alter table " + name + " enable row level security").update();
@@ -106,6 +113,13 @@ class SchemaConventionsIT {
   void eachConventionFailsOnItsBadExample(String rule) {
     assertThat(SchemaConventions.rules().get(rule).apply(jdbc, FIXTURE))
         .anySatisfy(violation -> assertThat(violation).contains(EXPECTED.get(rule)));
+  }
+
+  /** DB-08: a policy must filter on the tenant; one that doesn't would open the whole table. */
+  @Test
+  void aPolicyThatIgnoresTheTenantIsCaught() {
+    assertThat(SchemaConventions.rowLevelSecurity(jdbc, FIXTURE))
+        .contains("open_policy: has a policy that doesn't filter on app.tenant_id");
   }
 
   @Test
