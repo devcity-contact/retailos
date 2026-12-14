@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -182,6 +183,26 @@ class DatabaseRolesIT extends IntegrationTest {
             .isFalse();
       }
     }
+  }
+
+  static List<String> appendOnly() {
+    return APPEND_ONLY;
+  }
+
+  /**
+   * TEST-05: not only the rights, the statements themselves. As the application, an UPDATE and a
+   * DELETE of any fact is refused before it touches a row (INV-02, INV-04, INV-09).
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("appendOnly")
+  void theApplicationCannotUpdateOrDeleteAFact(String table) {
+    assertThatThrownBy(
+            () -> as(APP, db -> db.sql("update " + table + " set tenant_id = tenant_id").update()))
+        .rootCause()
+        .hasMessageContaining("permission denied for table " + table);
+    assertThatThrownBy(() -> as(APP, db -> db.sql("delete from " + table).update()))
+        .rootCause()
+        .hasMessageContaining("permission denied for table " + table);
   }
 
   /** Runs the work as the role, in a transaction that is rolled back afterwards. */
