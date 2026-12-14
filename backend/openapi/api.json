@@ -10,7 +10,38 @@
       "url": "/"
     }
   ],
-  "paths": {},
+  "paths": {
+    "/api/v1/.well-known/jwks.json": {
+      "get": {
+        "operationId": "jwks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JwkSetView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "jwks-controller"
+        ]
+      }
+    }
+  },
   "components": {
     "schemas": {
       "FieldError": {
@@ -35,6 +66,43 @@
           "field",
           "message"
         ]
+      },
+      "JwkSetView": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JwkView"
+            }
+          }
+        }
+      },
+      "JwkView": {
+        "type": "object",
+        "properties": {
+          "alg": {
+            "type": "string"
+          },
+          "crv": {
+            "type": "string"
+          },
+          "kid": {
+            "type": "string"
+          },
+          "kty": {
+            "type": "string"
+          },
+          "use": {
+            "type": "string"
+          },
+          "x": {
+            "type": "string"
+          },
+          "y": {
+            "type": "string"
+          }
+        }
       },
       "Problem": {
         "type": "object",

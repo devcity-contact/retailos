@@ -33,6 +33,8 @@ docker exec "$name-db" pg_isready -U retailos -d retailos >/dev/null || fail "Po
 # The migration step first (DEPL-03): the same image as the owner applies the migrations, gives
 # retailos_app its login, and must end by itself, successfully.
 app_password="smoke-app-$$"
+# A throwaway token signing key: staging requires one (AUTN-03).
+signing_key="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A)"
 migrate_log="$(mktemp)"
 # MSYS_NO_PATHCONV: Git Bash must not rewrite /tmp (lib.sh does the same for its docker wrapper).
 if ! MSYS_NO_PATHCONV=1 timeout 120 docker run --rm --name "$name-migrate" --network "$name" \
@@ -41,7 +43,7 @@ if ! MSYS_NO_PATHCONV=1 timeout 120 docker run --rm --name "$name-migrate" --net
   -e DB_URL="jdbc:postgresql://$name-db:5432/retailos" \
   -e DB_MIGRATION_USER=retailos -e DB_MIGRATION_PASSWORD=smoke-test \
   -e DB_USER=retailos_app -e DB_PASSWORD="$app_password" \
-  -e ADMIN_ORIGIN=https://admin.smoke-test.invalid \
+  -e ADMIN_ORIGIN=https://admin.smoke-test.invalid -e JWT_SIGNING_KEY="$signing_key" \
   "$BACKEND_IMAGE" >"$migrate_log" 2>&1; then
   tail -40 "$migrate_log"
   fail "the migration step didn't end successfully within 120 seconds."
@@ -55,7 +57,7 @@ docker run -d --name "$name-app" --network "$name" -p 127.0.0.1::8080 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
   -e SPRING_PROFILES_ACTIVE=staging \
   -e DB_URL="jdbc:postgresql://$name-db:5432/retailos" -e DB_USER=retailos_app -e DB_PASSWORD="$app_password" \
-  -e ADMIN_ORIGIN=https://admin.smoke-test.invalid \
+  -e ADMIN_ORIGIN=https://admin.smoke-test.invalid -e JWT_SIGNING_KEY="$signing_key" \
   "$BACKEND_IMAGE" >/dev/null
 
 started=false
@@ -88,6 +90,13 @@ for _ in $(seq 1 60); do
 done
 [[ "$health" == healthy ]] || fail "the container's health check isn't healthy ($health)."
 echo "Health check: $health"
+
+# The JWKS (AUTN-03) publishes exactly the key it was given, and only its public half.
+jwks="$(curl -s "http://127.0.0.1:$port/api/v1/.well-known/jwks.json" || true)"
+grep -Eq '"kty" *: *"EC"' <<<"$jwks" && grep -Eq '"alg" *: *"ES256"' <<<"$jwks" || fail "the JWKS doesn't publish the signing key: $jwks"
+! grep -q '"d"' <<<"$jwks" || fail "the JWKS shows a private key."
+[[ "$(grep -o '"kid"' <<<"$jwks" | wc -l)" == 1 ]] || fail "the JWKS should have one key here: $jwks"
+echo "JWKS publishes the signing key's public half"
 
 code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/actuator/health" || true)"
 [[ "$code" == 404 ]] || fail "Actuator answers on the public port ($code for /actuator/health)."

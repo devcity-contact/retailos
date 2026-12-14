@@ -28,7 +28,8 @@ class ConfigProfilesTest {
     "DB_URL=jdbc:postgresql://db:5432/retailos",
     "DB_USER=retailos_app",
     "DB_PASSWORD=from-the-secret-store",
-    "ADMIN_ORIGIN=https://admin.example.lk"
+    "ADMIN_ORIGIN=https://admin.example.lk",
+    "JWT_SIGNING_KEY=from-the-secret-store"
   };
 
   @EnableConfigurationProperties(RetailOsProperties.class)
@@ -119,7 +120,8 @@ class ConfigProfilesTest {
                 .hasFailed()
                 .getFailure()
                 .hasMessageContaining(
-                    "Missing environment variables: DB_URL, DB_USER, DB_PASSWORD, ADMIN_ORIGIN"));
+                    "Missing environment variables: DB_URL, DB_USER, DB_PASSWORD, ADMIN_ORIGIN,"
+                        + " JWT_SIGNING_KEY."));
   }
 
   @Test

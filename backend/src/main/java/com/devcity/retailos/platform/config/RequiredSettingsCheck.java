@@ -27,6 +27,8 @@ public class RequiredSettingsCheck
           "spring.datasource.username",
           "spring.datasource.password",
           "retailos.web.allowed-origins",
+          // The key that signs access tokens (AUTN-03).
+          "retailos.security.token-signing.current-key",
           // The migration step (profile migrate, DEPL-03).
           "retailos.database.app-user",
           "retailos.database.app-password");
