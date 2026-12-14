@@ -102,6 +102,8 @@ tasks.withType<Test>().configureEach {
     // The JSON cases shared with the TypeScript tests (e.g. rounding.json, CORE-01): a change there
     // must rerun the tests, not reuse a cached result.
     inputs.dir("../shared/test-vectors").withPropertyName("testVectors")
+    // The demo data scripts (TEST-06): DemoDataIT loads them, so a change there reruns the tests.
+    inputs.dir("../infra/seed").withPropertyName("demoData")
     // The committed OpenAPI documents (CORE-11): OpenApiDocumentsIT checks they are the ones the
     // application serves. With -PupdateOpenApi it writes them instead.
     inputs.dir("openapi").withPropertyName("openApiDocuments")
