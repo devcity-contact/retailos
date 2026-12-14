@@ -21,6 +21,92 @@ class MigrationsIT extends IntegrationTest {
 
   @Autowired Flyway flyway;
 
+  /**
+   * The 56 tables of ../Doc/data-dictionary.html, in the order of the database build order (DB-04
+   * to DB-07). A table added to the dictionary is added here in the same change.
+   */
+  static final List<String> DATA_DICTIONARY =
+      List.of(
+          // 1 Store & staff
+          "tenant",
+          "tenant_module",
+          "branch",
+          "register",
+          "app_user",
+          "role",
+          "role_permission",
+          "user_role",
+          "refresh_token",
+          "device",
+          "device_enrollment",
+          "device_heartbeat",
+          "audit_log",
+          "cash_session",
+          "cash_movement",
+          "cash_count",
+          "sync_change_log",
+          "sync_cursor",
+          "sync_inbox",
+          "catalog_snapshot",
+          // 2 Catalog
+          "brand",
+          "category",
+          "tax_rate",
+          "unit",
+          "product",
+          "sku",
+          "unit_conversion",
+          "barcode",
+          "price_list",
+          "price_list_item",
+          "discount_rule",
+          // 3 Inventory
+          "supplier",
+          "stock_location",
+          "batch",
+          "goods_receipt",
+          "goods_receipt_line",
+          "stock_movement",
+          "stock_balance",
+          "stock_exception",
+          "stock_count",
+          "stock_count_line",
+          // 4 Sales
+          "customer",
+          "credit_account",
+          "tender_type",
+          "sale",
+          "receipt_registry",
+          "sale_line",
+          "sale_line_allocation",
+          "payment",
+          "sale_return",
+          "sale_return_line",
+          "refund_payment",
+          "held_bill",
+          "credit_ledger",
+          "tax_document",
+          "fiscal_submission");
+
+  /**
+   * TEST-03: on the empty database this run started with, the migrations made every table of the
+   * data dictionary, each with row-level security enabled and forced (INV-01).
+   */
+  @Test
+  void everyDataDictionaryTableExistsWithRowSecurityForced() {
+    List<String> forced =
+        jdbc.sql(
+                "select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace"
+                    + " where n.nspname = 'public' and c.relname in (:names)"
+                    + " and c.relrowsecurity and c.relforcerowsecurity")
+            .param("names", DATA_DICTIONARY)
+            .query(String.class)
+            .list();
+
+    assertThat(DATA_DICTIONARY).hasSize(56).doesNotHaveDuplicates();
+    assertThat(forced).containsExactlyInAnyOrderElementsOf(DATA_DICTIONARY);
+  }
+
   @Test
   void everyMigrationIsAppliedAndNoneIsPending() {
     MigrationInfo[] all = flyway.info().all();
