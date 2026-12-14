@@ -1,0 +1,33 @@
+package com.devcity.retailos.iam.internal.web;
+
+import java.io.Serializable;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Who a checked access token says is calling (AUTN-05): its claims, read once (AUTN-04). The
+ * request's principal; the context filter (TNT-01) puts the shop, user and branch from it into the
+ * request context for row-level security and logs.
+ *
+ * @param userId {@code sub}
+ * @param tenantId {@code tid}
+ * @param branchId {@code bid}, or null
+ * @param deviceId {@code did}, or null
+ * @param roleIds {@code roles}
+ * @param tokenVersion {@code ver}, checked against the user's current version by AUTN-12
+ * @param tokenId {@code jti}, for logs and audit
+ */
+public record SignedInUser(
+    UUID userId,
+    UUID tenantId,
+    UUID branchId,
+    UUID deviceId,
+    List<UUID> roleIds,
+    int tokenVersion,
+    String tokenId)
+    implements Serializable {
+
+  public SignedInUser {
+    roleIds = List.copyOf(roleIds);
+  }
+}

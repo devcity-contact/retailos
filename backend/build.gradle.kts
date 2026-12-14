@@ -38,6 +38,8 @@ dependencies {
     // Argon2id password and PIN hashing (AUTN-01, tech-stack.html): Spring Security's encoder on Bouncy
     // Castle. Only the crypto library: the full starter would lock every endpoint before AUTN-05.
     implementation(libs.spring.security.crypto)
+    // Every /api and /sync request checks its access token (AUTN-05, security.html#request-pipeline).
+    implementation(libs.spring.boot.starter.oauth2.resource.server)
     implementation(libs.bouncycastle.prov)
     // Signing keys and the JWKS (AUTN-03), then access tokens (AUTN-04): Nimbus JOSE + JWT, the library
     // Spring Security's resource server uses (tech-stack.html). ES256 needs nothing else.
