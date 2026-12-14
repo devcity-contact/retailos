@@ -4,9 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.devcity.retailos.IntegrationTest;
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
+import com.devcity.retailos.testdata.TestShop;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,17 +46,17 @@ class StoreAndStaffSchemaIT extends IntegrationTest {
           "sync_inbox",
           "catalog_snapshot");
 
+  TestShop pharmacy;
+  TestShop grocer;
   UUID shopA;
   UUID shopB;
-  UUID branchA;
-  UUID branchB;
 
   @BeforeEach
   void twoShops() {
-    shopA = insertTenant("City Pharmacy & Mart");
-    shopB = insertTenant("Hill Grocers");
-    branchA = insertBranch(shopA, "CMB01");
-    branchB = insertBranch(shopB, "KDY01");
+    pharmacy = aShop("City Pharmacy & Mart");
+    grocer = aShop("Hill Grocers", "KDY01");
+    shopA = pharmacy.tenant();
+    shopB = grocer.tenant();
   }
 
   @Test
@@ -81,7 +79,7 @@ class StoreAndStaffSchemaIT extends IntegrationTest {
     List<UUID> tenants =
         asApp(shopA, db -> db.sql("select id from tenant").query(UUID.class).list());
 
-    assertThat(branches).containsExactly(branchA);
+    assertThat(branches).containsExactly(pharmacy.branch());
     assertThat(tenants).containsExactly(shopA);
   }
 
@@ -141,7 +139,7 @@ class StoreAndStaffSchemaIT extends IntegrationTest {
                     "insert into register (tenant_id, branch_id, code)"
                         + " values (:tenant, :otherShopsBranch, 'R01')")
                 .param("tenant", shopA)
-                .param("otherShopsBranch", branchB)
+                .param("otherShopsBranch", grocer.branch())
                 .update())
         .isInstanceOf(DataAccessException.class)
         .rootCause()
@@ -150,11 +148,10 @@ class StoreAndStaffSchemaIT extends IntegrationTest {
 
   @Test
   void aRegisterHasOneOpenShift() {
-    UUID register = insertRegister(shopA, branchA, "R01");
-    UUID cashier = insertUser(shopA, "Nimal Perera");
-    openShift(shopA, register, cashier);
+    UUID cashier = pharmacy.user("Nimal Perera");
+    pharmacy.openShift(cashier);
 
-    assertThatThrownBy(() -> openShift(shopA, register, cashier))
+    assertThatThrownBy(() -> pharmacy.openShift(cashier))
         .isInstanceOf(DataAccessException.class)
         .rootCause()
         .hasMessageContaining("cash_session_one_open_per_register");
@@ -162,7 +159,7 @@ class StoreAndStaffSchemaIT extends IntegrationTest {
 
   @Test
   void aPersonHasARoleInABranchOrEveryBranchOnce() {
-    UUID manager = insertUser(shopA, "Kumari Silva");
+    UUID manager = pharmacy.user("Kumari Silva");
     UUID role =
         jdbc.sql("insert into role (tenant_id, name) values (:t, 'Manager') returning id")
             .param("t", shopA)
@@ -200,53 +197,5 @@ class StoreAndStaffSchemaIT extends IntegrationTest {
     assertThatThrownBy(() -> asApp(shopA, db -> db.sql("delete from audit_log").update()))
         .rootCause()
         .hasMessageContaining("permission denied for table audit_log");
-  }
-
-  // ---- Helpers: rows written as the owner ------------------------------------------------------
-
-  UUID insertTenant(String name) {
-    return jdbc.sql("insert into tenant (name) values (:name) returning id")
-        .param("name", name)
-        .query(UUID.class)
-        .single();
-  }
-
-  UUID insertBranch(UUID tenant, String code) {
-    return jdbc.sql(
-            "insert into branch (tenant_id, code, name) values (:t, :code, :code) returning id")
-        .param("t", tenant)
-        .param("code", code)
-        .query(UUID.class)
-        .single();
-  }
-
-  UUID insertRegister(UUID tenant, UUID branch, String code) {
-    return jdbc.sql(
-            "insert into register (tenant_id, branch_id, code) values (:t, :b, :code) returning id")
-        .param("t", tenant)
-        .param("b", branch)
-        .param("code", code)
-        .query(UUID.class)
-        .single();
-  }
-
-  UUID insertUser(UUID tenant, String name) {
-    return jdbc.sql("insert into app_user (tenant_id, full_name) values (:t, :name) returning id")
-        .param("t", tenant)
-        .param("name", name)
-        .query(UUID.class)
-        .single();
-  }
-
-  void openShift(UUID tenant, UUID register, UUID cashier) {
-    jdbc.sql(
-            "insert into cash_session (tenant_id, register_id, opened_by, opened_at,"
-                + " business_date, opening_float) values (:t, :r, :c, :at, :day, 5000)")
-        .param("t", tenant)
-        .param("r", register)
-        .param("c", cashier)
-        .param("at", OffsetDateTime.now(ZoneOffset.UTC))
-        .param("day", LocalDate.of(2026, 12, 12))
-        .update();
   }
 }

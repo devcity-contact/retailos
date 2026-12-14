@@ -4,20 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.devcity.retailos.IntegrationTest;
+import com.devcity.retailos.testdata.TestProduct;
+import com.devcity.retailos.testdata.TestShop;
 import java.math.BigDecimal;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * DB-06: the inventory tables of V3__inventory.sql. All 10 exist; the movement ledger is
@@ -44,16 +42,19 @@ class InventorySchemaIT extends IntegrationTest {
           "stock_count",
           "stock_count_line");
 
-  /** One shop with a branch, a location, an SKU, a supplier and a person to record the work. */
-  record Shop(UUID tenant, UUID branch, UUID location, UUID sku, UUID supplier, UUID user) {}
-
-  Shop shopA;
-  Shop shopB;
+  TestShop pharmacy;
+  TestShop grocer;
+  TestProduct paracetamol;
+  TestProduct rice;
+  UUID storeKeeper;
 
   @BeforeEach
   void twoShops() {
-    shopA = shop("City Pharmacy & Mart");
-    shopB = shop("Hill Grocers");
+    pharmacy = aShop("City Pharmacy & Mart");
+    grocer = aShop("Hill Grocers", "KDY01");
+    paracetamol = pharmacy.product("Paracetamol 500mg").batchTracked().create();
+    rice = grocer.product("Samba rice 5kg").create();
+    storeKeeper = pharmacy.user("Kumari Silva");
   }
 
   @Test
@@ -70,21 +71,22 @@ class InventorySchemaIT extends IntegrationTest {
 
   @Test
   void aMovementHasTheSignItsTypeSays() {
-    UUID batch = batch(shopA, "B-1001", LocalDate.of(2027, 6, 30));
+    UUID batch =
+        pharmacy.batch(paracetamol).lot("B-1001").expires(LocalDate.of(2027, 6, 30)).create();
 
-    move(shopA, batch, "RECEIPT", "100");
-    move(shopA, batch, "SALE", "-2");
-    move(shopA, batch, "COUNT_CORRECTION", "-1");
+    move(batch, "RECEIPT", "100");
+    move(batch, "SALE", "-2");
+    move(batch, "COUNT_CORRECTION", "-1");
 
-    assertThatThrownBy(() -> move(shopA, batch, "SALE", "2"))
+    assertThatThrownBy(() -> move(batch, "SALE", "2"))
         .isInstanceOf(DataAccessException.class)
         .rootCause()
         .hasMessageContaining("stock_movement_check");
-    assertThatThrownBy(() -> move(shopA, batch, "RECEIPT", "-5"))
+    assertThatThrownBy(() -> move(batch, "RECEIPT", "-5"))
         .isInstanceOf(DataAccessException.class)
         .rootCause()
         .hasMessageContaining("stock_movement_check");
-    assertThatThrownBy(() -> move(shopA, batch, "COUNT_CORRECTION", "0"))
+    assertThatThrownBy(() -> move(batch, "COUNT_CORRECTION", "0"))
         .isInstanceOf(DataAccessException.class)
         .rootCause()
         .hasMessageContaining("stock_movement_qty_check");
@@ -92,30 +94,33 @@ class InventorySchemaIT extends IntegrationTest {
 
   @Test
   void theApplicationAddsMovementsButNeverChangesThem() {
-    UUID batch = batch(shopA, "B-2002", LocalDate.of(2027, 1, 31));
+    UUID batch =
+        pharmacy.batch(paracetamol).lot("B-2002").expires(LocalDate.of(2027, 1, 31)).create();
 
-    Integer added = asApp(shopA, db -> moveWith(db, shopA, batch, "RECEIPT", "24"));
+    Integer added = asApp(pharmacy.tenant(), db -> move(batch, "RECEIPT", "24"));
 
     assertThat(added).isEqualTo(1);
-    assertThatThrownBy(
-            () -> asApp(shopA, db -> db.sql("update stock_movement set qty = 1").update()))
+    assertThatThrownBy(() ->
+            asApp(pharmacy.tenant(), db -> db.sql("update stock_movement set qty = 1").update()))
         .rootCause()
         .hasMessageContaining("permission denied for table stock_movement");
-    assertThatThrownBy(() -> asApp(shopA, db -> db.sql("delete from stock_movement").update()))
+    assertThatThrownBy(
+            () -> asApp(pharmacy.tenant(), db -> db.sql("delete from stock_movement").update()))
         .rootCause()
         .hasMessageContaining("permission denied for table stock_movement");
   }
 
   @Test
   void aLotIsOneBatchPerLocationTrackedOrNot() {
-    batch(shopA, "B-3003", LocalDate.of(2027, 3, 31));
-    batch(shopA, null, null);
+    pharmacy.batch(paracetamol).lot("B-3003").expires(LocalDate.of(2027, 3, 31)).create();
+    pharmacy.batch(paracetamol).create();
 
-    assertThatThrownBy(() -> batch(shopA, "B-3003", LocalDate.of(2027, 3, 31)))
+    assertThatThrownBy(() ->
+            pharmacy.batch(paracetamol).lot("B-3003").expires(LocalDate.of(2027, 3, 31)).create())
         .isInstanceOf(DataAccessException.class)
         .rootCause()
         .hasMessageContaining("duplicate key");
-    assertThatThrownBy(() -> batch(shopA, null, null))
+    assertThatThrownBy(() -> pharmacy.batch(paracetamol).create())
         .isInstanceOf(DataAccessException.class)
         .rootCause()
         .hasMessageContaining("duplicate key");
@@ -123,15 +128,15 @@ class InventorySchemaIT extends IntegrationTest {
 
   @Test
   void aBalanceCanGoBelowZero() {
-    UUID batch = batch(shopA, "B-4004", null);
+    UUID batch = pharmacy.batch(paracetamol).lot("B-4004").create();
 
     jdbc.sql(
             "insert into stock_balance (tenant_id, batch_id, sku_id, location_id, on_hand)"
                 + " values (:t, :b, :sku, :loc, -3)")
-        .param("t", shopA.tenant())
+        .param("t", pharmacy.tenant())
         .param("b", batch)
-        .param("sku", shopA.sku())
-        .param("loc", shopA.location())
+        .param("sku", paracetamol.sku())
+        .param("loc", pharmacy.location())
         .update();
 
     assertThat(
@@ -144,14 +149,16 @@ class InventorySchemaIT extends IntegrationTest {
 
   @Test
   void aPostedDeliveryHasItsInvoiceNumberAndIsPostedOnce() {
-    assertThatThrownBy(() -> receipt(shopA, null, "POSTED"))
+    UUID hemas = pharmacy.supplier("Hemas Pharma");
+
+    assertThatThrownBy(() -> delivery(hemas, null, "POSTED"))
         .isInstanceOf(DataAccessException.class)
         .rootCause()
         .hasMessageContaining("goods_receipt_check");
 
-    receipt(shopA, "INV-5501", "DRAFT");
-    receipt(shopA, "INV-5501", "POSTED");
-    assertThatThrownBy(() -> receipt(shopA, "INV-5501", "POSTED"))
+    delivery(hemas, "INV-5501", "DRAFT");
+    delivery(hemas, "INV-5501", "POSTED");
+    assertThatThrownBy(() -> delivery(hemas, "INV-5501", "POSTED"))
         .isInstanceOf(DataAccessException.class)
         .rootCause()
         .hasMessageContaining("goods_receipt_invoice_posted_once");
@@ -159,11 +166,11 @@ class InventorySchemaIT extends IntegrationTest {
 
   @Test
   void aShopSeesOnlyItsOwnBatches() {
-    UUID mine = batch(shopA, "B-6006", null);
-    batch(shopB, "B-6006", null);
+    UUID mine = pharmacy.batch(paracetamol).lot("B-6006").create();
+    grocer.batch(rice).lot("B-6006").create();
 
     List<UUID> visible =
-        asApp(shopA, db -> db.sql("select id from batch").query(UUID.class).list());
+        asApp(pharmacy.tenant(), db -> db.sql("select id from batch").query(UUID.class).list());
 
     assertThat(visible).containsExactly(mine);
   }
@@ -174,113 +181,48 @@ class InventorySchemaIT extends IntegrationTest {
             jdbc.sql(
                     "insert into batch (tenant_id, sku_id, location_id, unit_cost)"
                         + " values (:t, :sku, :otherShopsLocation, 10)")
-                .param("t", shopA.tenant())
-                .param("sku", shopA.sku())
-                .param("otherShopsLocation", shopB.location())
+                .param("t", pharmacy.tenant())
+                .param("sku", paracetamol.sku())
+                .param("otherShopsLocation", grocer.location())
                 .update())
         .isInstanceOf(DataAccessException.class)
         .rootCause()
         .hasMessageContaining("batch_tenant_id_location_id_fkey");
   }
 
-  // ---- Helpers: rows written as the owner ------------------------------------------------------
+  // ---- Helpers: what each test is about, in the pharmacy ----------------------------------------
 
-  Shop shop(String name) {
-    UUID tenant = insert("insert into tenant (name) values (:name)", Map.of("name", name));
-    Map<String, Object> t = Map.of("t", tenant);
-    UUID branch =
-        insert("insert into branch (tenant_id, code, name) values (:t, 'CMB01', 'Colombo')", t);
-    UUID location =
-        insert(
-            "insert into stock_location (tenant_id, branch_id, name) values (:t, :b, 'Shop floor')",
-            Map.of("t", tenant, "b", branch));
-    UUID category = insert("insert into category (tenant_id, name) values (:t, 'Medicine')", t);
-    UUID tax =
-        insert(
-            "insert into tax_rate (tenant_id, name, rate, valid_from)"
-                + " values (:t, 'VAT standard', 18, date '2024-01-01')",
-            t);
-    UUID unit = insert("insert into unit (tenant_id, name, symbol) values (:t, 'Strip', 'str')", t);
-    UUID product =
-        insert(
-            "insert into product (tenant_id, category_id, name, tax_rate_id, batch_tracked)"
-                + " values (:t, :c, 'Paracetamol 500mg', :tax, true)",
-            Map.of("t", tenant, "c", category, "tax", tax));
-    UUID sku =
-        insert(
-            "insert into sku (tenant_id, product_id, sku_code, base_unit_id)"
-                + " values (:t, :p, 'PCM-500', :u)",
-            Map.of("t", tenant, "p", product, "u", unit));
-    UUID supplier = insert("insert into supplier (tenant_id, name) values (:t, 'Hemas Pharma')", t);
-    UUID user =
-        insert("insert into app_user (tenant_id, full_name) values (:t, 'Kumari Silva')", t);
-    return new Shop(tenant, branch, location, sku, supplier, user);
-  }
-
-  UUID insert(String sql, Map<String, Object> params) {
-    return jdbc.sql(sql + " returning id").params(params).query(UUID.class).single();
-  }
-
-  UUID batch(Shop shop, String batchNo, LocalDate expiry) {
+  /** A movement of a pharmacy batch, recorded by the store keeper, in the current role. */
+  int move(UUID batch, String type, String qty) {
     return jdbc.sql(
-            "insert into batch (tenant_id, sku_id, location_id, batch_no, expiry_date, unit_cost)"
-                + " values (:t, :sku, :loc, :no, :expiry, 42.5) returning id")
-        .param("t", shop.tenant())
-        .param("sku", shop.sku())
-        .param("loc", shop.location())
-        .param("no", batchNo, Types.VARCHAR)
-        .param("expiry", expiry, Types.DATE)
-        .query(UUID.class)
-        .single();
-  }
-
-  void move(Shop shop, UUID batch, String type, String qty) {
-    moveWith(jdbc, shop, batch, type, qty);
-  }
-
-  int moveWith(JdbcClient db, Shop shop, UUID batch, String type, String qty) {
-    return db.sql(
             "insert into stock_movement (tenant_id, batch_id, location_id, sku_id, type, qty,"
                 + " unit_cost, ref_type, ref_id, occurred_at, created_by)"
                 + " values (:t, :b, :loc, :sku, :type, :qty, 42.5, 'TEST', :ref, :at, :by)")
-        .param("t", shop.tenant())
+        .param("t", pharmacy.tenant())
         .param("b", batch)
-        .param("loc", shop.location())
-        .param("sku", shop.sku())
+        .param("loc", pharmacy.location())
+        .param("sku", paracetamol.sku())
         .param("type", type)
         .param("qty", new BigDecimal(qty))
         .param("ref", UUID.randomUUID())
         .param("at", OffsetDateTime.now(ZoneOffset.UTC))
-        .param("by", shop.user())
+        .param("by", storeKeeper)
         .update();
   }
 
-  void receipt(Shop shop, String invoiceNo, String status) {
+  /** A delivery from the supplier to the pharmacy, posted by the store keeper when POSTED. */
+  void delivery(UUID supplier, String invoiceNo, String status) {
     jdbc.sql(
             "insert into goods_receipt (tenant_id, supplier_id, branch_id, supplier_invoice_no,"
                 + " status, posted_at, posted_by) values (:t, :s, :b, :inv, :status,"
                 + " case when :status = 'POSTED' then now() end,"
                 + " case when :status = 'POSTED' then :by end)")
-        .param("t", shop.tenant())
-        .param("s", shop.supplier())
-        .param("b", shop.branch())
+        .param("t", pharmacy.tenant())
+        .param("s", supplier)
+        .param("b", pharmacy.branch())
         .param("inv", invoiceNo, Types.VARCHAR)
         .param("status", status)
-        .param("by", shop.user())
+        .param("by", storeKeeper)
         .update();
-  }
-
-  /** Runs the work as retailos_app with the tenant set, in a transaction that is rolled back. */
-  <T> T asApp(Shop shop, Function<JdbcClient, T> work) {
-    return new TransactionTemplate(transactionManager)
-        .execute(status -> {
-          status.setRollbackOnly();
-          jdbc.sql("set local role retailos_app").update();
-          jdbc.sql("select set_config('app.tenant_id', :t, true)")
-              .param("t", shop.tenant().toString())
-              .query(String.class)
-              .single();
-          return work.apply(jdbc);
-        });
   }
 }

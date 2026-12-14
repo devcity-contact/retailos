@@ -107,10 +107,7 @@ class PartitionsIT extends IntegrationTest {
   @Test
   void aMonthWithRowsInTheDefaultPartitionIsLeftAloneAndReported() {
     LocalDate farAway = LocalDate.of(2041, 5, 1);
-    UUID tenant =
-        jdbc.sql("insert into tenant (name) values ('City Pharmacy & Mart') returning id")
-            .query(UUID.class)
-            .single();
+    UUID tenant = newShop("City Pharmacy & Mart");
     jdbc.sql(
             "insert into audit_log (tenant_id, occurred_at, action, entity, hash, created_at)"
                 + " values (:t, now(), 'clock.skew', 'test', '\\x00', timestamptz '2041-05-10"
