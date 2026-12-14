@@ -28,6 +28,9 @@ public record InvalidField(String field, String code, List<Object> args) {
   public static final String INVALID = "INVALID";
   public static final String UNKNOWN_FIELD = "UNKNOWN_FIELD";
 
+  /** A new password that is on the list of breached passwords (AUTN-02). */
+  public static final String BREACHED_PASSWORD = "BREACHED_PASSWORD";
+
   /** Every code; {@code ErrorCatalogTest} checks each has its message. */
   public static final List<String> CODES =
       List.of(
@@ -42,7 +45,8 @@ public record InvalidField(String field, String code, List<Object> args) {
           TOO_MANY,
           INVALID_EMAIL,
           INVALID,
-          UNKNOWN_FIELD);
+          UNKNOWN_FIELD,
+          BREACHED_PASSWORD);
 
   public InvalidField {
     Objects.requireNonNull(field, "field");
