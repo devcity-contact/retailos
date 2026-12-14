@@ -1,6 +1,7 @@
 package com.devcity.retailos.iam.internal.web;
 
 import com.devcity.retailos.iam.internal.service.AccessTokens;
+import com.devcity.retailos.iam.internal.service.ClientCheckService;
 import com.devcity.retailos.iam.internal.service.SigningKeys;
 import com.devcity.retailos.platform.error.ProblemWriter;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -42,8 +43,9 @@ import org.springframework.security.web.SecurityFilterChain;
  * error page) are not this chain's; health checks are on the management port.
  *
  * <p>After the token check, {@link ContextFilter} runs the rest of the request as the token's shop,
- * user and branch (TNT-01). Later filters join this chain: rate limits (AUTN-06), device and app
- * checks (DEVC), the token version (AUTN-12), the refresh cookie's CSRF check (AUTN-10).
+ * user and branch (TNT-01), and {@link ClientCheckFilter} stops a suspended shop (TNT-04). Later
+ * filters join this chain: rate limits (AUTN-06), device and app checks (DEVC), the token version
+ * (AUTN-12), the refresh cookie's CSRF check (AUTN-10).
  */
 @Configuration(proxyBeanMethods = false)
 // Only where requests arrive: the database tests start the application without a web server.
@@ -71,7 +73,8 @@ class ApiSecurityConfiguration {
   }
 
   @Bean
-  SecurityFilterChain apiChain(HttpSecurity http, ProblemWriter problems) throws Exception {
+  SecurityFilterChain apiChain(HttpSecurity http, ProblemWriter problems, ClientCheckService checks)
+      throws Exception {
     AuthenticationEntryPoint signInRequired =
         (request, response, failure) -> {
           // RFC 6750: say a bearer token is needed, and whether the one sent was bad. The
@@ -95,6 +98,8 @@ class ApiSecurityConfiguration {
         .exceptionHandling(e -> e.authenticationEntryPoint(signInRequired))
         // 9: the rest of the request runs as the token's shop, user and branch (TNT-01).
         .addFilterAfter(new ContextFilter(), BearerTokenAuthenticationFilter.class)
+        // 10: a suspended shop stops here (TNT-04); device and app checks join it (DEVC).
+        .addFilterAfter(new ClientCheckFilter(checks, problems), ContextFilter.class)
         .authorizeHttpRequests(a ->
             a.requestMatchers(HttpMethod.GET, JWKS)
                 .permitAll()
