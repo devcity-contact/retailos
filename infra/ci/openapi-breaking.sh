@@ -18,6 +18,12 @@ if ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
   git fetch --quiet --no-tags --depth=1 origin "$base"
 fi
 
+# In CI, Maven Central comes through Google's mirror: Maven Central rate-limits shared runners (429).
+mirror=()
+if [[ -n "${CI:-}" ]]; then
+  mirror=(--init-script "$PWD/infra/ci/maven-central-mirror.init.gradle")
+fi
+
 old="$(mktemp -d)"
 trap 'rm -rf "$old"' EXIT
 status=0
@@ -28,7 +34,7 @@ for document in backend/openapi/*.json; do
     continue
   fi
   echo "== $group: $document against $base"
-  if ! (cd backend && ./gradlew --quiet openApiDiff \
+  if ! (cd backend && ./gradlew --quiet "${mirror[@]}" openApiDiff \
     --args="--fail-on-incompatible $old/$group.json openapi/$group.json"); then
     echo "::error file=$document::$document breaks clients built from the base version (INV-13)." \
       "Keep the old path or field, or add a new API version."

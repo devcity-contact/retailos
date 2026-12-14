@@ -1,8 +1,9 @@
-// Gradle init script for CI (WEB-08): fetch Maven Central artifacts from Google's mirror of it.
+// Gradle init script for CI (WEB-08, SET-10): fetch Maven Central artifacts from Google's mirror of it.
 // Maven Central answers 429 Too Many Requests to GitHub's shared runners when many builds share an
-// IP address; the mirror serves the same files from another address. Only the URL changes: every
-// repository that points at Maven Central (mavenCentral(), in our build or in a Capacitor plugin's)
-// keeps its place in the search order. android.sh passes it with --init-script in CI.
+// IP address; the mirror serves the same files from another address. Every repository that points at
+// Maven Central (mavenCentral(), in our build or in a Capacitor plugin's) gets the mirror's URL and
+// keeps its place in the search order, with one exception for plugins (see settingsEvaluated below).
+// android.sh, backend.sh and openapi-breaking.sh pass it with --init-script in CI.
 def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
 
 def useMirror = { RepositoryHandler repositories ->
@@ -17,6 +18,22 @@ def useMirror = { RepositoryHandler repositories ->
 beforeSettings { settings ->
     useMirror(settings.pluginManagement.repositories)
     useMirror(settings.dependencyResolutionManagement.repositories)
+}
+
+// The Gradle Plugin Portal serves a plugin's dependencies that live on Maven Central (Spring Boot's
+// plugin needs spring-core, commons-compress, ...) by redirecting to repo.maven.apache.org, so the
+// URL change above doesn't reach them. When a build lists Maven Central for plugins after the
+// portal (backend/settings.gradle.kts), the mirror goes first: what isn't on Maven Central (the
+// foojay resolver's plugin marker) isn't found there, and Gradle moves on to the portal.
+settingsEvaluated { settings ->
+    def repositories = settings.pluginManagement.repositories
+    def mirrored = repositories.withType(MavenArtifactRepository).findAll { it.url.toString() == mirror }
+    if (!mirrored.isEmpty() && repositories.size() > mirrored.size()) {
+        mirrored.each { repo ->
+            repositories.remove(repo)
+            repositories.addFirst(repo)
+        }
+    }
 }
 
 allprojects { project ->
