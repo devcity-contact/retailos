@@ -20,7 +20,7 @@ empty database, and the demo shops are loaded, with Caddy's certificates and the
 It needs SSH access to the VM, like `infra/staging/deploy.sh`, and asks you to type the staging domain:
 
 ```sh
-infra/staging/reset.sh deploy@<staging-vm>
+infra/staging/reset.sh retailos@<vm>
 ```
 
 ## What's in it
