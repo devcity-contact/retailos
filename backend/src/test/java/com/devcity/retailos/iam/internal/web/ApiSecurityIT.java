@@ -103,8 +103,8 @@ class ApiSecurityIT extends IntegrationTest {
 
   @Test
   void aValidTokenReachesTheControllerAsTheSignedInUser() throws Exception {
-    UUID user = UUID.randomUUID();
     UUID shop = newShop("Signed-in shop");
+    UUID user = person(shop, 2);
     String token =
         tokens.issue(new AccessTokens.Subject(user, shop, null, null, List.of(), 2)).value();
 
@@ -122,7 +122,7 @@ class ApiSecurityIT extends IntegrationTest {
     UUID shop = newShop("Token shop");
     String token =
         tokens
-            .issue(new AccessTokens.Subject(UUID.randomUUID(), shop, null, null, List.of(), 0))
+            .issue(new AccessTokens.Subject(person(shop, 0), shop, null, null, List.of(), 0))
             .value();
 
     // A shop named in the URL changes nothing: only the signed token counts (TNT-01).
@@ -157,7 +157,13 @@ class ApiSecurityIT extends IntegrationTest {
 
   @Test
   void aTokenForAShopThatDoesNotExistIsRefused() throws Exception {
-    HttpResponse<String> response = get("/api/v1/test-me", tokenFor(UUID.randomUUID()));
+    String token =
+        tokens
+            .issue(
+                new AccessTokens.Subject(
+                    UUID.randomUUID(), UUID.randomUUID(), null, null, List.of(), 0))
+            .value();
+    HttpResponse<String> response = get("/api/v1/test-me", token);
 
     assertThat(response.statusCode()).isEqualTo(401);
     assertThat(response.headers().firstValue("WWW-Authenticate"))
@@ -165,10 +171,22 @@ class ApiSecurityIT extends IntegrationTest {
     assertThat(JSON.readTree(response.body()).get("code").asString()).isEqualTo("AUTH-001");
   }
 
+  /** A token for a person of the shop, with their token version (AUTN-12). */
   String tokenFor(UUID shop) {
     return tokens
-        .issue(new AccessTokens.Subject(UUID.randomUUID(), shop, null, null, List.of(), 0))
+        .issue(new AccessTokens.Subject(person(shop, 0), shop, null, null, List.of(), 0))
         .value();
+  }
+
+  /** A person of the shop whose token version is {@code version}, written by the owner login. */
+  UUID person(UUID shop, int version) {
+    return jdbc.sql(
+            "insert into app_user (tenant_id, full_name, token_version) values (:t, 'Test person',"
+                + " :v) returning id")
+        .param("t", shop)
+        .param("v", version)
+        .query(UUID.class)
+        .single();
   }
 
   @Test
