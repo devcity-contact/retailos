@@ -26,6 +26,11 @@ public class TenancyService implements TenancyApi {
   }
 
   @Override
+  public Optional<String> name() {
+    return tenants.name();
+  }
+
+  @Override
   public boolean moduleEnabled(String moduleKey) {
     return tenants.enabledModules().contains(moduleKey);
   }

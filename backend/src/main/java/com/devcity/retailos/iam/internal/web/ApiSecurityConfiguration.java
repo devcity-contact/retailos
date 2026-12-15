@@ -68,7 +68,8 @@ class ApiSecurityConfiguration {
     "/api/v1/auth/refresh",
     "/api/v1/devices/enroll",
     "/api/v1/auth/password-reset",
-    "/api/v1/auth/password-reset/confirm"
+    "/api/v1/auth/password-reset/confirm",
+    "/api/v1/auth/invitations/accept"
   };
 
   @Bean

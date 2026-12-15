@@ -32,7 +32,8 @@ class RateLimitFilter extends OncePerRequestFilter {
           "/api/v1/auth/refresh",
           // Password reset (AUTN-14): the same limit, so it can't be used to flood an inbox.
           "/api/v1/auth/password-reset",
-          "/api/v1/auth/password-reset/confirm");
+          "/api/v1/auth/password-reset/confirm",
+          "/api/v1/auth/invitations/accept");
 
   private final RateLimiter limits;
   private final ProblemWriter problems;

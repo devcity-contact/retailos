@@ -24,6 +24,13 @@ public class TenantRepository {
     this.jdbc = jdbc;
   }
 
+  /** The current shop's name; empty without a shop. */
+  public Optional<String> name() {
+    return jdbc.sql("select name from tenant where id = " + CURRENT_SHOP)
+        .query(String.class)
+        .optional();
+  }
+
   /** The current shop's status, as stored; empty without a shop. */
   public Optional<String> status() {
     return jdbc.sql("select status from tenant where id = " + CURRENT_SHOP)
