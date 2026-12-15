@@ -87,6 +87,9 @@ class TenantIsolationIT extends WebIntegrationTest {
   static final Map<String, String> ENDPOINTS =
       Map.ofEntries(
           Map.entry(
+              "GET /api/v1/permissions",
+              "the same for every shop: the permission catalog in code (PermissionsIT)"),
+          Map.entry(
               "GET /api/v1/.well-known/jwks.json",
               "public: the signing keys' public halves, the same for every shop"),
           Map.entry(

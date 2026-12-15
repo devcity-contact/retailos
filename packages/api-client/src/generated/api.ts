@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["permissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -191,6 +207,13 @@ export interface components {
             use?: string;
             x?: string;
             y?: string;
+        };
+        PermissionView: {
+            /** @enum {string} */
+            area?: "SALES" | "CASH" | "STOCK" | "CATALOG" | "CUSTOMERS" | "REPORTS" | "TAX" | "ADMIN";
+            description?: string;
+            /** @enum {string} */
+            key?: "sale.create" | "sale.discount.within_limit" | "sale.discount.override" | "sale.void_open" | "refund.create.within_limit" | "refund.create.above_limit" | "price.override_at_till" | "cash.drawer.no_sale" | "shift.open_close" | "shift.review_variance" | "exception.resolve" | "stock.receive" | "stock.adjust" | "batch.block" | "catalog.edit" | "price.edit" | "customer.edit" | "customer.credit.manage" | "report.view" | "report.view_profit" | "tax.documents.view" | "tax.documents.issue" | "user.manage" | "device.manage" | "tenant.settings" | "tenant.modules" | "audit.view";
         };
         /** @description An error response: RFC 9457 Problem Details with a stable code. */
         Problem: {
@@ -536,6 +559,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefreshedView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    permissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionView"][];
                 };
             };
             /** @description The request failed: Problem Details (RFC 9457). */

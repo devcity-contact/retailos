@@ -1,5 +1,6 @@
 package com.devcity.retailos.iam.internal.repository;
 
+import com.devcity.retailos.iam.Permission;
 import com.devcity.retailos.iam.internal.model.TwoStepState;
 import java.sql.Array;
 import java.sql.SQLException;
@@ -62,9 +63,10 @@ public class TwoStepRepository {
                             where ur.tenant_id = %s
                               and ur.user_id = :user
                               and r.archived_at is null
-                              and rp.permission = 'tenant.settings')
+                              and rp.permission = :permission)
             """
                 .formatted(CURRENT_SHOP))
+        .param("permission", Permission.TENANT_SETTINGS.key())
         .param("user", userId)
         .query(Boolean.class)
         .single();
