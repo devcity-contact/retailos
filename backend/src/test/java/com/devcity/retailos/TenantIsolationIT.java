@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
+import com.devcity.retailos.iam.Permission;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
 import com.devcity.retailos.iam.internal.repository.AccountLinkRepository;
 import com.devcity.retailos.iam.internal.repository.PinRepository;
 import com.devcity.retailos.iam.internal.repository.RefreshTokenRepository;
+import com.devcity.retailos.iam.internal.repository.RoleRepository;
 import com.devcity.retailos.iam.internal.repository.SignInRepository;
 import com.devcity.retailos.iam.internal.repository.TokenVersionRepository;
 import com.devcity.retailos.iam.internal.repository.TwoStepRepository;
@@ -76,6 +78,7 @@ class TenantIsolationIT extends WebIntegrationTest {
           BrandRepository.class,
           PinRepository.class,
           RefreshTokenRepository.class,
+          RoleRepository.class,
           SignInRepository.class,
           StockLedgerRepository.class,
           TenantRepository.class,
@@ -92,6 +95,14 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "GET /api/v1/.well-known/jwks.json",
               "public: the signing keys' public halves, the same for every shop"),
+          Map.entry(
+              "GET /api/v1/roles", "test: anotherShopsTokenNeitherSeesNorChangesThisShopsRoles"),
+          Map.entry(
+              "POST /api/v1/roles",
+              "test: anotherShopsTokenNeitherSeesNorChangesThisShopsRoles (made in its own shop)"),
+          Map.entry(
+              "PUT /api/v1/roles/{id}",
+              "test: anotherShopsTokenNeitherSeesNorChangesThisShopsRoles (404)"),
           Map.entry(
               "GET /api/v1/test-isolation/brands",
               "test: anotherShopsTokenListsNoneOfThisShopsBrands"),
@@ -161,6 +172,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired TokenVersionRepository tokenVersions;
   @Autowired AccountLinkRepository accountLinks;
   @Autowired PinRepository pins;
+  @Autowired RoleRepository roles;
 
   TestShop pharmacy;
   UUID pharmacyBatch;
@@ -464,7 +476,140 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(branches).isEmpty();
   }
 
+  @Test
+  void rolesRepositoryAnotherShopNeitherSeesNorChangesThisShops() {
+    UUID manager = pharmacyRole("Manager");
+
+    List<UUID> listed = asApp(grocer, db -> roles.all().stream().map(role -> role.id()).toList());
+    boolean found = asApp(grocer, db -> roles.find(manager).isPresent());
+    boolean taken = asApp(grocer, db -> roles.nameTaken("Manager", null));
+    boolean changed =
+        asApp(
+            grocer,
+            db -> roles.change(manager, 0, "Taken over", List.of(Permission.SALE_CREATE), null));
+
+    assertThat(listed).doesNotContain(manager);
+    assertThat(found).isFalse();
+    assertThat(taken).isFalse();
+    assertThat(changed).isFalse();
+  }
+
   // ---- Endpoints, with another shop's token --------------------------------------------------
+
+  @Test
+  void anotherShopsTokenNeitherSeesNorChangesThisShopsRoles() throws Exception {
+    UUID manager = pharmacyRole("Manager");
+    String grocerAdmin = adminToken(grocer);
+
+    HttpResponse<String> listed = send("GET", "/api/v1/roles", grocerAdmin, null, null);
+    HttpResponse<String> changed =
+        send(
+            "PUT",
+            "/api/v1/roles/" + manager,
+            grocerAdmin,
+            "{\"name\":\"Taken over\",\"permissions\":[\"sale.create\"]}",
+            "\"0\"");
+    HttpResponse<String> made =
+        send(
+            "POST",
+            "/api/v1/roles",
+            grocerAdmin,
+            "{\"name\":\"Manager\",\"permissions\":[\"sale.create\"]}",
+            null);
+
+    assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
+    assertThat(listed.body()).doesNotContain(manager.toString());
+    assertThat(changed.statusCode()).as(changed.body()).isEqualTo(404);
+    // The pharmacy's Manager doesn't make the name taken in the grocer's shop.
+    assertThat(made.statusCode()).as(made.body()).isEqualTo(201);
+    assertThat(
+            owner
+                .sql("select name from role where tenant_id = :t and id = :id")
+                .param("t", pharmacy.tenant())
+                .param("id", manager)
+                .query(String.class)
+                .single())
+        .isEqualTo("Manager");
+    assertThat(
+            owner
+                .sql("select count(*) from role where tenant_id = :t and name = 'Manager'")
+                .param("t", grocer)
+                .query(Integer.class)
+                .single())
+        .isEqualTo(1);
+  }
+
+  UUID pharmacyRole(String name) {
+    return owner
+        .sql("select id from role where tenant_id = :t and name = :name")
+        .param("t", pharmacy.tenant())
+        .param("name", name)
+        .query(UUID.class)
+        .single();
+  }
+
+  /** A token for someone of the shop who manages users and sells, in every branch. */
+  String adminToken(UUID shop) {
+    UUID someone =
+        owner
+            .sql("insert into app_user (tenant_id, full_name) values (:t, 'Admin') returning id")
+            .param("t", shop)
+            .query(UUID.class)
+            .single();
+    UUID role =
+        owner
+            .sql("insert into role (tenant_id, name) values (:t, 'Shop admin') returning id")
+            .param("t", shop)
+            .query(UUID.class)
+            .single();
+    for (String permission : List.of("user.manage", "sale.create")) {
+      owner
+          .sql(
+              "insert into role_permission (tenant_id, role_id, permission)"
+                  + " values (:t, :r, :p)")
+          .param("t", shop)
+          .param("r", role)
+          .param("p", permission)
+          .update();
+    }
+    owner
+        .sql("insert into user_role (tenant_id, user_id, role_id) values (:t, :u, :r)")
+        .param("t", shop)
+        .param("u", someone)
+        .param("r", role)
+        .update();
+    int version =
+        owner
+            .sql("select token_version from app_user where id = :id")
+            .param("id", someone)
+            .query(Integer.class)
+            .single();
+    return tokens
+        .issue(new AccessTokens.Subject(someone, shop, null, null, List.of(), version))
+        .value();
+  }
+
+  HttpResponse<String> send(String method, String path, String token, String body, String ifMatch)
+      throws Exception {
+    HttpRequest.Builder request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Accept", "application/json")
+            .header("Authorization", "Bearer " + token)
+            .method(
+                method,
+                body == null
+                    ? HttpRequest.BodyPublishers.noBody()
+                    : HttpRequest.BodyPublishers.ofString(body));
+    if (body != null) {
+      request.header("Content-Type", "application/json");
+    }
+    if (ifMatch != null) {
+      request.header("If-Match", ifMatch);
+    }
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+    }
+  }
 
   @Test
   void anotherShopsTokenListsNoneOfThisShopsBrands() throws Exception {

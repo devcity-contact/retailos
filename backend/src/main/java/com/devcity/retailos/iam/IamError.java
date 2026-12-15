@@ -51,7 +51,10 @@ public enum IamError implements ErrorCode {
   LINK_INVALID("AUTH-009", HttpStatus.BAD_REQUEST),
 
   /** A staff PIN that doesn't match, or someone without one (AUTN-16). */
-  WRONG_PIN("AUTH-010", HttpStatus.UNAUTHORIZED);
+  WRONG_PIN("AUTH-010", HttpStatus.UNAUTHORIZED),
+
+  /** A built-in role is changed: they are copied, never edited (AUTZ-02, dd:role). */
+  ROLE_BUILT_IN("AUTH-011", HttpStatus.CONFLICT);
 
   private final String code;
   private final HttpStatus status;

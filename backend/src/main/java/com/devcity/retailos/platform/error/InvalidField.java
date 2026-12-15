@@ -37,6 +37,9 @@ public record InvalidField(String field, String code, List<Object> args) {
   /** A staff PIN that is too easy to guess, such as 1111 or 1234 (AUTN-16). */
   public static final String PIN_TOO_SIMPLE = "PIN_TOO_SIMPLE";
 
+  /** A name another record of the shop already has, such as a role's (AUTZ-02). */
+  public static final String NAME_TAKEN = "NAME_TAKEN";
+
   /** Every code; {@code ErrorCatalogTest} checks each has its message. */
   public static final List<String> CODES =
       List.of(
@@ -54,7 +57,8 @@ public record InvalidField(String field, String code, List<Object> args) {
           UNKNOWN_FIELD,
           BREACHED_PASSWORD,
           PIN_FORMAT,
-          PIN_TOO_SIMPLE);
+          PIN_TOO_SIMPLE,
+          NAME_TAKEN);
 
   public InvalidField {
     Objects.requireNonNull(field, "field");
