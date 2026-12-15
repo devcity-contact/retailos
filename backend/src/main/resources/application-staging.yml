@@ -29,5 +29,14 @@ retailos:
       # Encrypts each person's two-step secret in the database (AUTN-08, TwoStepSecrets): 32 random
       # bytes, base64, e.g. openssl rand -base64 32. Changing it turns off every two-step setup.
       encryption-key: ${MFA_ENCRYPTION_KEY}
+  mail:
+    # The transactional e-mail provider's SMTP (AUTN-13, tech-stack.html), with STARTTLS.
+    # Optional until staging has a provider: without it e-mails are logged, not sent.
+    from: ${MAIL_FROM:RetailOS staging <no-reply@retailos.invalid>}
+    smtp:
+      host: ${MAIL_HOST:}
+      port: ${MAIL_PORT:587}
+      username: ${MAIL_USERNAME:}
+      password: ${MAIL_PASSWORD:}
   web:
     allowed-origins: ${ADMIN_ORIGIN}

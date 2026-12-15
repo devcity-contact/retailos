@@ -30,7 +30,9 @@ class ConfigProfilesTest {
     "DB_PASSWORD=from-the-secret-store",
     "ADMIN_ORIGIN=https://admin.example.lk",
     "JWT_SIGNING_KEY=from-the-secret-store",
-    "MFA_ENCRYPTION_KEY=from-the-secret-store"
+    "MFA_ENCRYPTION_KEY=from-the-secret-store",
+    "MAIL_HOST=smtp.example.lk",
+    "MAIL_FROM=RetailOS <no-reply@example.lk>"
   };
 
   @EnableConfigurationProperties(RetailOsProperties.class)
@@ -113,16 +115,22 @@ class ConfigProfilesTest {
   }
 
   @ParameterizedTest(name = "{0}")
-  @CsvSource({"staging", "prod"})
-  void stagingAndProdRefuseToStartWithoutTheVariablesAndNameThem(String profile) {
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        // Staging may run without a mail server (AUTN-13); production may not.
+        "staging | DB_URL, DB_USER, DB_PASSWORD, ADMIN_ORIGIN, JWT_SIGNING_KEY,"
+            + " MFA_ENCRYPTION_KEY.",
+        "prod    | DB_URL, DB_USER, DB_PASSWORD, ADMIN_ORIGIN, JWT_SIGNING_KEY, MFA_ENCRYPTION_KEY,"
+            + " MAIL_HOST, MAIL_FROM."
+      })
+  void stagingAndProdRefuseToStartWithoutTheVariablesAndNameThem(String profile, String missing) {
     withProfile(profile)
         .run(context ->
             assertThat(context)
                 .hasFailed()
                 .getFailure()
-                .hasMessageContaining(
-                    "Missing environment variables: DB_URL, DB_USER, DB_PASSWORD, ADMIN_ORIGIN,"
-                        + " JWT_SIGNING_KEY, MFA_ENCRYPTION_KEY."));
+                .hasMessageContaining("Missing environment variables: " + missing));
   }
 
   @Test

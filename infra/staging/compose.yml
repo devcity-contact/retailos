@@ -99,6 +99,14 @@ services:
       JWT_SIGNING_KEY_PREVIOUS: ${JWT_SIGNING_KEY_PREVIOUS:-}
       # Encrypts each person's two-step secret in the database (AUTN-08).
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?set MFA_ENCRYPTION_KEY in .env}
+      # The e-mail provider's SMTP (AUTN-13). Optional on staging: without MAIL_HOST, e-mails are
+      # logged, not sent. An empty variable would replace the application's default, so the sender
+      # has its default here.
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-RetailOS staging <no-reply@retailos.invalid>}
     tmpfs:
       - /tmp
     depends_on:

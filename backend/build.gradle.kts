@@ -47,6 +47,8 @@ dependencies {
     // Rate limits per IP and per user, in this process (AUTN-06, api.html#rate-limits).
     implementation(libs.bucket4j.core)
     implementation(libs.spring.boot.starter.validation)
+    // E-mail over SMTP behind the MailSender port: Mailpit locally, a provider in production (AUTN-13).
+    implementation(libs.spring.boot.starter.mail)
     // Liveness and readiness on the management port only, never on the public one (CORE-14).
     implementation(libs.spring.boot.starter.actuator)
     // Database migrations from src/main/resources/db/migration, run before the application starts (DB-01).

@@ -31,6 +31,9 @@ public class RequiredSettingsCheck
           "retailos.security.token-signing.current-key",
           // The key that encrypts two-step secrets (AUTN-08).
           "retailos.security.two-step.encryption-key",
+          // The mail server and sender: required in prod, optional in staging (AUTN-13).
+          "retailos.mail.smtp.host",
+          "retailos.mail.from",
           // The migration step (profile migrate, DEPL-03).
           "retailos.database.app-user",
           "retailos.database.app-password");

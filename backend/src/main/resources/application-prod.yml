@@ -32,5 +32,14 @@ retailos:
       # Encrypts each person's two-step secret in the database (AUTN-08, TwoStepSecrets): 32 random
       # bytes, base64, e.g. openssl rand -base64 32. Changing it turns off every two-step setup.
       encryption-key: ${MFA_ENCRYPTION_KEY}
+  mail:
+    # The transactional e-mail provider's SMTP (AUTN-13, tech-stack.html), with STARTTLS.
+    # Required here: password resets and invitations are sent by e-mail (AUTN-13).
+    from: ${MAIL_FROM}
+    smtp:
+      host: ${MAIL_HOST}
+      port: ${MAIL_PORT:587}
+      username: ${MAIL_USERNAME:}
+      password: ${MAIL_PASSWORD:}
   web:
     allowed-origins: ${ADMIN_ORIGIN}
