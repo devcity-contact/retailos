@@ -338,6 +338,39 @@
           "refresh-controller"
         ]
       }
+    },
+    "/api/v1/permissions": {
+      "get": {
+        "operationId": "permissions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionView"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "permissions-controller"
+        ]
+      }
     }
   },
   "components": {
@@ -465,6 +498,59 @@
           },
           "y": {
             "type": "string"
+          }
+        }
+      },
+      "PermissionView": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string",
+            "enum": [
+              "SALES",
+              "CASH",
+              "STOCK",
+              "CATALOG",
+              "CUSTOMERS",
+              "REPORTS",
+              "TAX",
+              "ADMIN"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "enum": [
+              "sale.create",
+              "sale.discount.within_limit",
+              "sale.discount.override",
+              "sale.void_open",
+              "refund.create.within_limit",
+              "refund.create.above_limit",
+              "price.override_at_till",
+              "cash.drawer.no_sale",
+              "shift.open_close",
+              "shift.review_variance",
+              "exception.resolve",
+              "stock.receive",
+              "stock.adjust",
+              "batch.block",
+              "catalog.edit",
+              "price.edit",
+              "customer.edit",
+              "customer.credit.manage",
+              "report.view",
+              "report.view_profit",
+              "tax.documents.view",
+              "tax.documents.issue",
+              "user.manage",
+              "device.manage",
+              "tenant.settings",
+              "tenant.modules",
+              "audit.view"
+            ]
           }
         }
       },
