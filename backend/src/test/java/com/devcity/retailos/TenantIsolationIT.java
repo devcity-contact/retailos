@@ -7,6 +7,7 @@ import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
 import com.devcity.retailos.iam.internal.repository.RefreshTokenRepository;
 import com.devcity.retailos.iam.internal.repository.SignInRepository;
+import com.devcity.retailos.iam.internal.repository.TokenVersionRepository;
 import com.devcity.retailos.iam.internal.repository.TwoStepRepository;
 import com.devcity.retailos.iam.internal.repository.UserRoleRepository;
 import com.devcity.retailos.iam.internal.service.AccessTokens;
@@ -74,6 +75,7 @@ class TenantIsolationIT extends WebIntegrationTest {
           SignInRepository.class,
           StockLedgerRepository.class,
           TenantRepository.class,
+          TokenVersionRepository.class,
           TwoStepRepository.class,
           UserRoleRepository.class);
 
@@ -133,6 +135,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired SignInRepository signIns;
   @Autowired TwoStepRepository twoSteps;
   @Autowired RefreshTokenRepository refreshTokens;
+  @Autowired TokenVersionRepository tokenVersions;
 
   TestShop pharmacy;
   UUID pharmacyBatch;
@@ -293,7 +296,8 @@ class TenantIsolationIT extends WebIntegrationTest {
 
   @Test
   void twoStepAnotherShopsTokenCantTouchThisShopsPerson() throws Exception {
-    // A token from the grocer naming the pharmacy's manager: it runs as the grocer's shop.
+    // A token from the grocer naming the pharmacy's manager: the grocer has no such person, so it
+    // is refused (AUTN-12), and nothing of the pharmacy's is touched either way.
     String token =
         tokens
             .issue(new AccessTokens.Subject(pharmacyManager, grocer, null, null, List.of(), 0))
@@ -353,6 +357,36 @@ class TenantIsolationIT extends WebIntegrationTest {
   }
 
   @Test
+  void tokenVersionsAnotherShopCanNeitherReadNorRaiseThisShops() {
+    int before = version(pharmacyManager);
+
+    Optional<Integer> seen = asApp(grocer, db -> tokenVersions.current(pharmacyManager));
+    // asApp rolls back; the raise must change nothing even inside its transaction.
+    int during =
+        asApp(
+            grocer,
+            db -> {
+              tokenVersions.raise(pharmacyManager);
+              return db.sql("select count(*) from app_user where id = :id and token_version <> :v")
+                  .param("id", pharmacyManager)
+                  .param("v", before)
+                  .query(Integer.class)
+                  .single();
+            });
+
+    assertThat(seen).isEmpty();
+    assertThat(during).isZero();
+  }
+
+  int version(UUID user) {
+    return owner
+        .sql("select token_version from app_user where id = :id")
+        .param("id", user)
+        .query(Integer.class)
+        .single();
+  }
+
+  @Test
   void rolesAnotherShopFindsNoneOfThisShopsGrants() {
     List<UUID> branches =
         asApp(
@@ -377,10 +411,15 @@ class TenantIsolationIT extends WebIntegrationTest {
 
   /** A GET with a token for someone at the shop. */
   HttpResponse<String> get(String path, UUID shop) throws Exception {
+    // Someone of the shop, with their current token version (AUTN-12).
+    UUID someone =
+        owner
+            .sql("insert into app_user (tenant_id, full_name) values (:t, 'Someone') returning id")
+            .param("t", shop)
+            .query(UUID.class)
+            .single();
     String token =
-        tokens
-            .issue(new AccessTokens.Subject(UUID.randomUUID(), shop, null, null, List.of(), 0))
-            .value();
+        tokens.issue(new AccessTokens.Subject(someone, shop, null, null, List.of(), 0)).value();
     HttpRequest request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
             .header("Accept", "application/json")

@@ -51,9 +51,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  *
  * <p>After the token check, {@link RateLimitFilter} stops a caller over its rate limit (AUTN-06),
  * {@link ContextFilter} runs the rest of the request as the token's shop, user and branch (TNT-01),
- * and {@link ClientCheckFilter} stops a suspended shop (TNT-04). Later filters join this chain:
- * device and app checks (DEVC), the token version (AUTN-12), the refresh cookie's CSRF check
- * (AUTN-10).
+ * and {@link ClientCheckFilter} stops a suspended shop (TNT-04) and a token whose version is no
+ * longer the person's (AUTN-12). The refresh cookie's endpoints check the Origin (AdminOrigin,
+ * AUTN-10). Device and app checks join the chain with the DEVC tasks.
  */
 @Configuration(proxyBeanMethods = false)
 // Only where requests arrive: the database tests start the application without a web server.
