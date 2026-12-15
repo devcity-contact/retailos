@@ -15,6 +15,14 @@ database's owner. If the shops are already there it changes nothing. `--reset` f
 [`reset.sql`](reset.sql), which removes the two demo shops and nothing else. `DemoDataIT` in the
 backend loads both scripts in CI, so they keep working as the schema changes.
 
+On **staging** the database is recreated instead (DEPL-04): every row goes, the migrations run on the
+empty database, and the demo shops are loaded, with Caddy's certificates and the running image kept.
+It needs SSH access to the VM, like `infra/staging/deploy.sh`, and asks you to type the staging domain:
+
+```sh
+infra/staging/reset.sh deploy@<staging-vm>
+```
+
 ## What's in it
 
 |           | Lanka Retail (Pvt) Ltd                                 | City Pharmacy & Mart                                                                        |
