@@ -10,6 +10,12 @@ public enum IamError implements ErrorCode {
   SIGN_IN_REQUIRED("AUTH-001", HttpStatus.UNAUTHORIZED),
 
   /**
+   * The signed-in person lacks the permission an endpoint needs, there or in that branch (AUTZ-04);
+   * {@code detail} names the permission.
+   */
+  PERMISSION_DENIED("AUTH-003", HttpStatus.FORBIDDEN),
+
+  /**
    * Sign-in with an e-mail or password that doesn't match (AUTN-07): the same answer for both, so
    * it doesn't tell which e-mails have an account.
    */

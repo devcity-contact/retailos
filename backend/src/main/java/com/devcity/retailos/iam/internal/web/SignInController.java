@@ -13,6 +13,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,7 +36,8 @@ class SignInController {
       path = "/api/v1/auth/login",
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
-  ResponseEntity<SignedInView> login(@Valid @RequestBody SignInRequest request) {
+  @PreAuthorize("permitAll()")
+  public ResponseEntity<SignedInView> login(@Valid @RequestBody SignInRequest request) {
     SignInService.SignedIn signedIn =
         signIn.signIn(
             request.email(), request.password(), request.totpCode(), request.recoveryCode());

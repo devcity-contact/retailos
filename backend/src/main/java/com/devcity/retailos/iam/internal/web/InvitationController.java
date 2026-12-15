@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -32,7 +33,8 @@ class InvitationController {
       path = "/api/v1/auth/invitations/accept",
       consumes = MediaType.APPLICATION_JSON_VALUE)
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  ResponseEntity<Void> acceptInvitation(@Valid @RequestBody AcceptInvitation request) {
+  @PreAuthorize("permitAll()")
+  public ResponseEntity<Void> acceptInvitation(@Valid @RequestBody AcceptInvitation request) {
     invitations.accept(request.token(), request.password());
     return ResponseEntity.noContent().build();
   }

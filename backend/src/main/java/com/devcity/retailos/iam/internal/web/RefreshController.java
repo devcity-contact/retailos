@@ -10,6 +10,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,7 +41,8 @@ class RefreshController {
   }
 
   @PostMapping(path = "/api/v1/auth/refresh", produces = MediaType.APPLICATION_JSON_VALUE)
-  ResponseEntity<RefreshedView> refresh(
+  @PreAuthorize("permitAll()")
+  public ResponseEntity<RefreshedView> refresh(
       @CookieValue(name = RefreshCookie.NAME, required = false) String token,
       @RequestHeader(name = HttpHeaders.ORIGIN, required = false) String origin,
       HttpServletResponse response) {
@@ -66,7 +68,8 @@ class RefreshController {
    */
   @PostMapping(path = "/api/v1/auth/logout")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  ResponseEntity<Void> signOut(
+  @PreAuthorize("isAuthenticated()")
+  public ResponseEntity<Void> signOut(
       @AuthenticationPrincipal SignedInUser user,
       @CookieValue(name = RefreshCookie.NAME, required = false) String token,
       @RequestHeader(name = HttpHeaders.ORIGIN, required = false) String origin) {

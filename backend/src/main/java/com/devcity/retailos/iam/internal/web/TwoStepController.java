@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,7 +33,8 @@ class TwoStepController {
   }
 
   @PostMapping(path = "/api/v1/auth/mfa/setup", produces = MediaType.APPLICATION_JSON_VALUE)
-  ResponseEntity<SetupView> setup(@AuthenticationPrincipal SignedInUser user) {
+  @PreAuthorize("isAuthenticated()")
+  public ResponseEntity<SetupView> setup(@AuthenticationPrincipal SignedInUser user) {
     TwoStepService.Setup setup = twoStep.startSetup(user.userId());
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
@@ -43,7 +45,8 @@ class TwoStepController {
       path = "/api/v1/auth/mfa/confirm",
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
-  ResponseEntity<RecoveryCodesView> confirm(
+  @PreAuthorize("isAuthenticated()")
+  public ResponseEntity<RecoveryCodesView> confirm(
       @AuthenticationPrincipal SignedInUser user, @Valid @RequestBody ConfirmRequest request) {
     List<String> codes = twoStep.confirm(user.userId(), request.code());
     return ResponseEntity.ok()
