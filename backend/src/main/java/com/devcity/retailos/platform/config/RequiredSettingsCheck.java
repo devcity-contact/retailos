@@ -29,6 +29,8 @@ public class RequiredSettingsCheck
           "retailos.web.allowed-origins",
           // The key that signs access tokens (AUTN-03).
           "retailos.security.token-signing.current-key",
+          // The key that encrypts two-step secrets (AUTN-08).
+          "retailos.security.two-step.encryption-key",
           // The migration step (profile migrate, DEPL-03).
           "retailos.database.app-user",
           "retailos.database.app-password");

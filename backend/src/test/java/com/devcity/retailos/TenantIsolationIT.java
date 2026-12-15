@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
 import com.devcity.retailos.iam.internal.repository.SignInRepository;
+import com.devcity.retailos.iam.internal.repository.TwoStepRepository;
 import com.devcity.retailos.iam.internal.repository.UserRoleRepository;
 import com.devcity.retailos.iam.internal.service.AccessTokens;
 import com.devcity.retailos.inventory.internal.model.NewStockMovement;
@@ -71,6 +72,7 @@ class TenantIsolationIT extends WebIntegrationTest {
           SignInRepository.class,
           StockLedgerRepository.class,
           TenantRepository.class,
+          TwoStepRepository.class,
           UserRoleRepository.class);
 
   /** Every endpoint under /api and /sync, and the test that covers it or why it needs none. */
@@ -80,6 +82,11 @@ class TenantIsolationIT extends WebIntegrationTest {
           "public: the signing keys' public halves, the same for every shop",
           "POST /api/v1/auth/login",
           "public: answers with a shop's data only to its account's password (SignInIT)",
+          "POST /api/v1/auth/mfa/setup",
+          "own account: the token's user in the token's shop"
+              + " (twoStepAnotherShopsTokenCantTouchThisShopsPerson)",
+          "POST /api/v1/auth/mfa/confirm",
+          "own account: the token's user in the token's shop, as setup",
           "GET /api/v1/test-isolation/brands",
           "test: anotherShopsTokenListsNoneOfThisShopsBrands");
 
@@ -117,6 +124,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired TenantRepository tenants;
   @Autowired UserRoleRepository userRoles;
   @Autowired SignInRepository signIns;
+  @Autowired TwoStepRepository twoSteps;
 
   TestShop pharmacy;
   UUID pharmacyBatch;
@@ -264,6 +272,43 @@ class TenantIsolationIT extends WebIntegrationTest {
 
     // The account lookup by e-mail reads every shop on purpose (V7); the rest is per shop.
     assertThat(seen).isEmpty();
+  }
+
+  @Test
+  void twoStepAnotherShopFindsNoneOfThisShopsPeople() {
+    Optional<?> state = asApp(grocer, db -> twoSteps.state(pharmacyManager));
+    boolean started = asApp(grocer, db -> twoSteps.startSetup(pharmacyManager, new byte[] {1}));
+
+    assertThat(state).isEmpty();
+    assertThat(started).isFalse();
+  }
+
+  @Test
+  void twoStepAnotherShopsTokenCantTouchThisShopsPerson() throws Exception {
+    // A token from the grocer naming the pharmacy's manager: it runs as the grocer's shop.
+    String token =
+        tokens
+            .issue(new AccessTokens.Subject(pharmacyManager, grocer, null, null, List.of(), 0))
+            .value();
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/mfa/setup"))
+            .header("Accept", "application/json")
+            .header("Authorization", "Bearer " + token)
+            .POST(HttpRequest.BodyPublishers.noBody())
+            .build();
+    HttpResponse<String> response;
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      response = client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(
+            owner
+                .sql("select mfa_secret is null from app_user where id = :id")
+                .param("id", pharmacyManager)
+                .query(Boolean.class)
+                .single())
+        .isTrue();
   }
 
   @Test

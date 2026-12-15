@@ -1,0 +1,10 @@
+# gitleaks settings for the secret scan (SET-11, infra/ci/secret-scan.sh): the default rules, plus
+# allowlists for values that look like secrets but are published test data. Add one only with the
+# reason; never for a real secret (rotate that instead).
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "RFC 6238 appendix B's test secret '12345678901234567890' in base32, in TotpTest (AUTN-08)"
+regexes = ['''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''']

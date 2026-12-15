@@ -69,6 +69,7 @@ services:
       ADMIN_ORIGIN: https://admin.${STAGING_DOMAIN}
       # Read at start-up like every staging setting, though this step signs nothing (AUTN-03).
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?set MFA_ENCRYPTION_KEY in .env}
     tmpfs:
       - /tmp
     # It ends instead of serving, so the image's health check doesn't apply.
@@ -96,6 +97,8 @@ services:
       # The keys that sign access tokens and the one before it (AUTN-03, security.html#tokens).
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}
       JWT_SIGNING_KEY_PREVIOUS: ${JWT_SIGNING_KEY_PREVIOUS:-}
+      # Encrypts each person's two-step secret in the database (AUTN-08).
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?set MFA_ENCRYPTION_KEY in .env}
     tmpfs:
       - /tmp
     depends_on:

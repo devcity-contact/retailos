@@ -23,6 +23,7 @@ STAGING_DOMAIN=localhost
 DB_MIGRATION_PASSWORD=$(openssl rand -hex 16)
 DB_PASSWORD=$(openssl rand -hex 16)
 JWT_SIGNING_KEY=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A)
+MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)
 BACKEND_IMAGE=$BACKEND_IMAGE
 BACKEND_MEMORY=1g
 HTTP_PORT=$http_port

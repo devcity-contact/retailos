@@ -25,7 +25,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>The e-mail finds at most one account across every shop (V7). A wrong e-mail and a wrong
  *       password get the same {@code 401 AUTH-002}, and take as long, so the answer doesn't tell
  *       which e-mails have an account. Each counts as a failure for the account.
- *   <li>An account with two-step sign-in gets {@code 401 AUTH-004} until AUTN-08 checks its code.
+ *   <li>An account with two-step sign-in needs a code from its authenticator app, or a recovery
+ *       code (AUTN-08): without one {@code 401 AUTH-004}, which isn't a failure; with a wrong one
+ *       the same answer, counted as a failure. Someone whose role requires two-step sign-in and who
+ *       hasn't set it up gets a token for setting it up only.
  *   <li>The rest runs as the account's shop, under row-level security: a suspended shop gets {@code
  *       403 TEN-001}; the person's roles, token version and branches are read; a password hashed
  *       with older settings is hashed again (AUTN-01).
@@ -40,14 +43,23 @@ public class SignInService {
 
   private static final Logger log = LoggerFactory.getLogger(SignInService.class);
 
-  /** A successful sign-in: the access token and who it is for. */
-  public record SignedIn(AccessTokens.IssuedToken token, SignedInProfile profile) {}
+  /**
+   * A successful sign-in.
+   *
+   * @param token the access token
+   * @param profile who it is for
+   * @param twoStepSetupOnly the token only sets up two-step sign-in, which the person's role
+   *     requires (AUTN-08)
+   */
+  public record SignedIn(
+      AccessTokens.IssuedToken token, SignedInProfile profile, boolean twoStepSetupOnly) {}
 
   private final SignInRepository accounts;
   private final PasswordHasher passwords;
   private final AccessTokens tokens;
   private final RateLimiter limits;
   private final TenancyApi tenancy;
+  private final TwoStepService twoStep;
   private final TransactionTemplate transactions;
 
   public SignInService(
@@ -56,12 +68,14 @@ public class SignInService {
       AccessTokens tokens,
       RateLimiter limits,
       TenancyApi tenancy,
+      TwoStepService twoStep,
       PlatformTransactionManager transactionManager) {
     this.accounts = accounts;
     this.passwords = passwords;
     this.tokens = tokens;
     this.limits = limits;
     this.tenancy = tenancy;
+    this.twoStep = twoStep;
     this.transactions = new TransactionTemplate(transactionManager);
   }
 
@@ -69,10 +83,11 @@ public class SignInService {
    * Signs the person in.
    *
    * @param twoStepCode the code from their authenticator app, or {@code null}
+   * @param recoveryCode one of their recovery codes instead, or {@code null}
    * @throws TooManyRequestsException the account is locked after failed sign-ins
    * @throws DomainException {@code AUTH-002}, {@code AUTH-004} or {@code TEN-001}
    */
-  public SignedIn signIn(String email, String password, String twoStepCode) {
+  public SignedIn signIn(String email, String password, String twoStepCode, String recoveryCode) {
     RateLimiter.Decision lock = limits.account(email);
     if (!lock.allowed()) {
       throw new TooManyRequestsException(lock.retryAfterSeconds());
@@ -87,30 +102,47 @@ public class SignInService {
     if (!check.matches()) {
       return failed(email, "wrong password for user " + account.userId());
     }
-    if (account.twoStep()) {
-      // Two-step codes are checked from AUTN-08; until then such an account can't sign in.
+    if (account.twoStep() && blank(twoStepCode) && blank(recoveryCode)) {
+      // The password was right: not a failure, the app asks for the code (AUTN-08).
       throw new DomainException(IamError.TWO_STEP_NEEDED);
     }
     RequestContext context =
         RequestContext.current()
             .orElseGet(() -> RequestContext.forBackgroundWork(account.tenantId()))
             .signedIn(account.tenantId(), account.userId(), null);
-    SignedInProfile profile =
+    Outcome outcome =
         context.call(() ->
             transactions.execute(status -> {
               if (tenancy.status().orElse(null) == TenantStatus.SUSPENDED) {
                 throw new DomainException(TenancyError.TENANT_SUSPENDED);
               }
               SignedInProfile stored = accounts.profile(account.userId()).orElse(null);
-              if (stored != null && check.needsRehash()) {
+              if (stored == null) {
+                return new Outcome(null, false, false);
+              }
+              boolean setupOnly = false;
+              if (account.twoStep()) {
+                if (!twoStep.passesAtSignIn(account.userId(), twoStepCode, recoveryCode)) {
+                  return new Outcome(stored, false, false);
+                }
+              } else {
+                setupOnly = twoStep.required(account.userId());
+              }
+              if (check.needsRehash()) {
                 accounts.replacePasswordHash(account.userId(), passwords.hash(password));
               }
-              return stored;
+              return new Outcome(stored, true, setupOnly);
             }));
-    if (profile == null) {
+    if (outcome.profile() == null) {
       // Turned off or archived between the two reads.
       return failed(email, "user " + account.userId() + " is no longer active");
     }
+    if (!outcome.passed()) {
+      limits.accountFailed(email);
+      log.info("Sign-in failed: wrong two-step code for user {}", account.userId());
+      throw new DomainException(IamError.TWO_STEP_NEEDED);
+    }
+    SignedInProfile profile = outcome.profile();
     limits.accountSignedIn(email);
     AccessTokens.IssuedToken token =
         tokens.issue(
@@ -120,9 +152,21 @@ public class SignInService {
                 null,
                 null,
                 profile.roleIds(),
-                profile.tokenVersion()));
-    log.info("Signed in user {} of tenant {}", profile.userId(), profile.tenantId());
-    return new SignedIn(token, profile);
+                profile.tokenVersion(),
+                outcome.setupOnly()));
+    log.info(
+        "Signed in user {} of tenant {}{}",
+        profile.userId(),
+        profile.tenantId(),
+        outcome.setupOnly() ? ", for two-step setup only" : "");
+    return new SignedIn(token, profile, outcome.setupOnly());
+  }
+
+  /** What the shop's transaction found: who, whether two-step passed, a setup-only token. */
+  private record Outcome(SignedInProfile profile, boolean passed, boolean setupOnly) {}
+
+  private static boolean blank(String value) {
+    return value == null || value.isBlank();
   }
 
   private SignedIn failed(String email, String why) {
