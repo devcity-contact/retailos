@@ -5,12 +5,14 @@ import com.devcity.retailos.iam.internal.service.AccessTokens;
 import com.devcity.retailos.iam.internal.service.ClientCheckService;
 import com.devcity.retailos.iam.internal.service.RateLimiter;
 import com.devcity.retailos.iam.internal.service.SigningKeys;
+import com.devcity.retailos.platform.config.RetailOsProperties;
 import com.devcity.retailos.platform.error.ProblemWriter;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -31,6 +33,9 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 /**
  * Every {@code /api} and {@code /sync} request checks its access token (AUTN-05,
@@ -73,6 +78,36 @@ class ApiSecurityConfiguration {
     NimbusJwtDecoder decoder = new NimbusJwtDecoder(processor);
     decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(AccessTokens.ISSUER));
     return decoder;
+  }
+
+  /**
+   * CORS for the admin web app (filter 5): only its origins, with credentials so the browser sends
+   * the refresh cookie (AUTN-10), and only the headers the API reads and the app needs to see.
+   * Registers aren't browsers and need none. HARD-01 reviews it with the other hardening.
+   */
+  @Bean
+  CorsConfigurationSource corsConfigurationSource(RetailOsProperties properties) {
+    CorsConfiguration admin = new CorsConfiguration();
+    admin.setAllowedOrigins(
+        properties.web().allowedOrigins().stream()
+            .map(uri -> uri.toString().replaceAll("/$", ""))
+            .toList());
+    admin.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+    admin.setAllowedHeaders(
+        List.of(
+            "Authorization",
+            "Content-Type",
+            "Accept",
+            "Accept-Language",
+            "If-Match",
+            "X-Request-Id",
+            "traceparent"));
+    admin.setExposedHeaders(List.of("ETag", "Location", "Retry-After", "X-Request-Id"));
+    admin.setAllowCredentials(true);
+    admin.setMaxAge(Duration.ofHours(1));
+    UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+    source.registerCorsConfiguration("/api/**", admin);
+    return source;
   }
 
   @Bean

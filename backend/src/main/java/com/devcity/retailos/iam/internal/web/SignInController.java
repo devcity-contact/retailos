@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,7 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Sign-in with e-mail and password (AUTN-07): {@code POST /api/v1/auth/login}. Open without a token
- * and rate limited as a sign-in (AUTN-06). The answer is never cached: it holds a token.
+ * and rate limited as a sign-in (AUTN-06). The answer is never cached: it holds a token. It also
+ * sets the refresh cookie (AUTN-10), except with a token that only sets up two-step sign-in.
  */
 @RestController
 class SignInController {
@@ -38,19 +40,22 @@ class SignInController {
         signIn.signIn(
             request.email(), request.password(), request.totpCode(), request.recoveryCode());
     SignedInProfile profile = signedIn.profile();
-    return ResponseEntity.ok()
-        .cacheControl(CacheControl.noStore())
-        .body(
-            new SignedInView(
-                signedIn.token().value(),
-                "Bearer",
-                signedIn.token().expiresAt(),
-                new UserView(profile.userId(), profile.fullName(), profile.email()),
-                profile.tenantId(),
-                profile.branches().stream()
-                    .map(branch -> new BranchView(branch.id(), branch.code(), branch.name()))
-                    .toList(),
-                signedIn.twoStepSetupOnly()));
+    ResponseEntity.BodyBuilder answer = ResponseEntity.ok().cacheControl(CacheControl.noStore());
+    if (signedIn.refreshToken() != null) {
+      // The refresh token only ever travels in its cookie (AUTN-09, AUTN-10).
+      answer.header(HttpHeaders.SET_COOKIE, RefreshCookie.of(signedIn.refreshToken()));
+    }
+    return answer.body(
+        new SignedInView(
+            signedIn.token().value(),
+            "Bearer",
+            signedIn.token().expiresAt(),
+            new UserView(profile.userId(), profile.fullName(), profile.email()),
+            profile.tenantId(),
+            profile.branches().stream()
+                .map(branch -> new BranchView(branch.id(), branch.code(), branch.name()))
+                .toList(),
+            signedIn.twoStepSetupOnly()));
   }
 
   /**
