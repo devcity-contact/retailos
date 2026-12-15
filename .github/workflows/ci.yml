@@ -91,6 +91,8 @@ jobs:
       - env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: bash infra/ci/openapi-breaking.sh "$BASE"
+      # The endpoints page (../Doc/endpoints.html) against the OpenAPI documents (CORE-15).
+      - run: python3 -I infra/ci/endpoint-list-test.py && bash infra/ci/endpoint-list.sh
       - if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
         run: bash infra/ci/gradle-cache-ready.sh backend
       - name: Save the Gradle cache
