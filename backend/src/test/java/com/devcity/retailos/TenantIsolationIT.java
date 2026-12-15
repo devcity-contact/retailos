@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.iam.Permission;
+import com.devcity.retailos.iam.RoleLimits;
 import com.devcity.retailos.iam.internal.model.RoleAssignment;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
 import com.devcity.retailos.iam.internal.repository.AccountLinkRepository;
 import com.devcity.retailos.iam.internal.repository.PinRepository;
 import com.devcity.retailos.iam.internal.repository.RefreshTokenRepository;
+import com.devcity.retailos.iam.internal.repository.RoleLimitRepository;
 import com.devcity.retailos.iam.internal.repository.RoleRepository;
 import com.devcity.retailos.iam.internal.repository.SignInRepository;
 import com.devcity.retailos.iam.internal.repository.TokenVersionRepository;
@@ -41,6 +43,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationContext;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -79,6 +82,7 @@ class TenantIsolationIT extends WebIntegrationTest {
           BrandRepository.class,
           PinRepository.class,
           RefreshTokenRepository.class,
+          RoleLimitRepository.class,
           RoleRepository.class,
           SignInRepository.class,
           StockLedgerRepository.class,
@@ -96,6 +100,12 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "GET /api/v1/.well-known/jwks.json",
               "public: the signing keys' public halves, the same for every shop"),
+          Map.entry(
+              "GET /api/v1/role-limits",
+              "test: anotherShopsTokenNeitherSeesNorChangesThisShopsRoleLimits"),
+          Map.entry(
+              "PUT /api/v1/role-limits/{roleId}",
+              "test: anotherShopsTokenNeitherSeesNorChangesThisShopsRoleLimits (404)"),
           Map.entry(
               "GET /api/v1/roles", "test: anotherShopsTokenNeitherSeesNorChangesThisShopsRoles"),
           Map.entry(
@@ -174,6 +184,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired AccountLinkRepository accountLinks;
   @Autowired PinRepository pins;
   @Autowired RoleRepository roles;
+  @Autowired RoleLimitRepository roleLimits;
 
   TestShop pharmacy;
   UUID pharmacyBatch;
@@ -495,6 +506,32 @@ class TenantIsolationIT extends WebIntegrationTest {
   }
 
   @Test
+  void roleLimitsAnotherShopNeitherSeesNorChangesThisShops() {
+    UUID manager = pharmacyRole("Manager");
+    owner
+        .sql("insert into role_limit (tenant_id, role_id, discount_max_pct) values (:t, :r, 30)")
+        .param("t", pharmacy.tenant())
+        .param("r", manager)
+        .update();
+
+    List<UUID> listed =
+        asApp(grocer, db -> roleLimits.all().stream().map(limits -> limits.roleId()).toList());
+    boolean found = asApp(grocer, db -> roleLimits.of(manager).isPresent());
+    int held = asApp(grocer, db -> roleLimits.heldIn(pharmacyManager, pharmacy.branch()).size());
+    boolean saved = asApp(grocer, db -> roleLimits.save(manager, 1, RoleLimits.STRICTEST, null));
+
+    assertThat(listed).doesNotContain(manager);
+    assertThat(found).isFalse();
+    assertThat(held).isZero();
+    assertThat(saved).isFalse();
+    // As a first save, it would be a row for the grocer's shop: the role isn't the grocer's, so
+    // the foreign key refuses it (the service answers 404 before that).
+    assertThatThrownBy(
+            () -> asApp(grocer, db -> roleLimits.save(manager, 0, RoleLimits.STRICTEST, null)))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
   void rolesRepositoryAnotherShopNeitherSeesNorChangesThisShops() {
     UUID manager = pharmacyRole("Manager");
 
@@ -513,6 +550,32 @@ class TenantIsolationIT extends WebIntegrationTest {
   }
 
   // ---- Endpoints, with another shop's token --------------------------------------------------
+
+  @Test
+  void anotherShopsTokenNeitherSeesNorChangesThisShopsRoleLimits() throws Exception {
+    UUID manager = pharmacyRole("Manager");
+    String grocerAdmin = adminToken(grocer);
+
+    HttpResponse<String> listed = send("GET", "/api/v1/role-limits", grocerAdmin, null, null);
+    HttpResponse<String> changed =
+        send(
+            "PUT",
+            "/api/v1/role-limits/" + manager,
+            grocerAdmin,
+            "{\"discountMaxPct\":\"100\",\"discountAbove\":\"PIN\"}",
+            "\"0\"");
+
+    assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
+    assertThat(listed.body()).doesNotContain(manager.toString());
+    assertThat(changed.statusCode()).as(changed.body()).isEqualTo(404);
+    assertThat(
+            owner
+                .sql("select count(*) from role_limit where role_id = :r")
+                .param("r", manager)
+                .query(Integer.class)
+                .single())
+        .isZero();
+  }
 
   @Test
   void anotherShopsTokenNeitherSeesNorChangesThisShopsRoles() throws Exception {
