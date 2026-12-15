@@ -31,6 +31,12 @@ public record InvalidField(String field, String code, List<Object> args) {
   /** A new password that is on the list of breached passwords (AUTN-02). */
   public static final String BREACHED_PASSWORD = "BREACHED_PASSWORD";
 
+  /** A staff PIN that isn't 4 to 6 digits (AUTN-16). */
+  public static final String PIN_FORMAT = "PIN_FORMAT";
+
+  /** A staff PIN that is too easy to guess, such as 1111 or 1234 (AUTN-16). */
+  public static final String PIN_TOO_SIMPLE = "PIN_TOO_SIMPLE";
+
   /** Every code; {@code ErrorCatalogTest} checks each has its message. */
   public static final List<String> CODES =
       List.of(
@@ -46,7 +52,9 @@ public record InvalidField(String field, String code, List<Object> args) {
           INVALID_EMAIL,
           INVALID,
           UNKNOWN_FIELD,
-          BREACHED_PASSWORD);
+          BREACHED_PASSWORD,
+          PIN_FORMAT,
+          PIN_TOO_SIMPLE);
 
   public InvalidField {
     Objects.requireNonNull(field, "field");
