@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
+import com.devcity.retailos.iam.internal.model.SignedInProfile;
+import com.devcity.retailos.iam.internal.repository.SignInRepository;
 import com.devcity.retailos.iam.internal.repository.UserRoleRepository;
 import com.devcity.retailos.iam.internal.service.AccessTokens;
 import com.devcity.retailos.inventory.internal.model.NewStockMovement;
@@ -29,16 +31,10 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
 import org.springframework.dao.EmptyResultDataAccessException;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.stereotype.Repository;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ClassUtils;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -66,13 +62,13 @@ import tools.jackson.databind.json.JsonMapper;
  * (the owner login other tests use skips it). Flyway keeps the owner login, and this test writes
  * its set-up rows through {@link #owner}.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class TenantIsolationIT extends IntegrationTest {
+class TenantIsolationIT extends WebIntegrationTest {
 
   /** The repositories with a case below. */
   static final Set<Class<?>> REPOSITORIES_WITH_A_CASE =
       Set.of(
           BrandRepository.class,
+          SignInRepository.class,
           StockLedgerRepository.class,
           TenantRepository.class,
           UserRoleRepository.class);
@@ -82,6 +78,8 @@ class TenantIsolationIT extends IntegrationTest {
       Map.of(
           "GET /api/v1/.well-known/jwks.json",
           "public: the signing keys' public halves, the same for every shop",
+          "POST /api/v1/auth/login",
+          "public: answers with a shop's data only to its account's password (SignInIT)",
           "GET /api/v1/test-isolation/brands",
           "test: anotherShopsTokenListsNoneOfThisShopsBrands");
 
@@ -112,27 +110,13 @@ class TenantIsolationIT extends IntegrationTest {
 
   static final JsonMapper JSON = JsonMapper.builder().build();
 
-  @DynamicPropertySource
-  static void asTheApplicationsRole(DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.hikari.connection-init-sql", () -> "set role retailos_app");
-    registry.add("spring.flyway.user", POSTGRES::getUsername);
-    registry.add("spring.flyway.password", POSTGRES::getPassword);
-  }
-
-  /** The owner login, for rows a test sets up; the application's own login can't write them. */
-  static final JdbcClient owner =
-      JdbcClient.create(
-          new DriverManagerDataSource(
-              POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
-
-  @LocalServerPort int port;
-
   @Autowired ApplicationContext context;
   @Autowired AccessTokens tokens;
   @Autowired BrandRepository brands;
   @Autowired StockLedgerRepository ledger;
   @Autowired TenantRepository tenants;
   @Autowired UserRoleRepository userRoles;
+  @Autowired SignInRepository signIns;
 
   TestShop pharmacy;
   UUID pharmacyBatch;
@@ -272,6 +256,14 @@ class TenantIsolationIT extends IntegrationTest {
     assertThat(modules).doesNotContain("PHARMACY");
     Optional<String> status = asApp(grocer, db -> tenants.status());
     assertThat(status).hasValue("TRIAL");
+  }
+
+  @Test
+  void signInAnotherShopReadsNoneOfThisShopsPeople() {
+    Optional<SignedInProfile> seen = asApp(grocer, db -> signIns.profile(pharmacyManager));
+
+    // The account lookup by e-mail reads every shop on purpose (V7); the rest is per shop.
+    assertThat(seen).isEmpty();
   }
 
   @Test

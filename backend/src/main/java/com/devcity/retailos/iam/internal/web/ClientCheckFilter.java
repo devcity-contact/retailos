@@ -1,5 +1,6 @@
 package com.devcity.retailos.iam.internal.web;
 
+import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.internal.service.ClientCheckService;
 import com.devcity.retailos.platform.error.ProblemWriter;
 import jakarta.servlet.FilterChain;

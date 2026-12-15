@@ -7,6 +7,7 @@ import io.github.bucket4j.ConsumptionProbe;
 import io.github.bucket4j.TimeMeter;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +22,9 @@ import org.springframework.stereotype.Service;
  *       client address, then a lockout that doubles with each time the limit is hit again, from one
  *       minute up to {@link #LONGEST_LOCKOUT}; an hour without hitting it starts the count again.
  *       The login service also locks the account itself (AUTN-07).
+ *   <li><b>Failed sign-ins to one account</b> (AUTN-07): the same, {@value #SIGN_IN_PER_MINUTE}
+ *       failures a minute per e-mail address then the doubling lockout, whatever address they come
+ *       from; a successful sign-in clears it.
  *   <li><b>Everything else a signed-in user calls</b>: {@value #USER_PER_MINUTE} a minute per user.
  * </ul>
  *
@@ -54,6 +58,7 @@ public class RateLimiter {
   private final TimeMeter time;
   private final Map<String, SignIn> signIns = new ConcurrentHashMap<>();
   private final Map<UUID, UserCalls> users = new ConcurrentHashMap<>();
+  private final Map<String, SignIn> accounts = new ConcurrentHashMap<>();
   private final AtomicLong calls = new AtomicLong();
 
   public RateLimiter(BusinessCalendar calendar) {
@@ -77,17 +82,31 @@ public class RateLimiter {
   public Decision signIn(String clientAddress) {
     sweepNow();
     Instant now = calendar.now();
-    SignIn state =
-        signIns.computeIfAbsent(
-            clientAddress,
-            address ->
-                new SignIn(
-                    bucket(
-                        Bandwidth.builder()
-                            .capacity(SIGN_IN_PER_MINUTE)
-                            .refillIntervally(SIGN_IN_PER_MINUTE, Duration.ofMinutes(1))
-                            .build())));
+    SignIn state = signIns.computeIfAbsent(clientAddress, address -> new SignIn(signInBucket()));
     return state.take(now);
+  }
+
+  /** Whether the account may try to sign in now, or is locked after failed sign-ins. */
+  public Decision account(String email) {
+    sweepNow();
+    SignIn state = accounts.get(accountKey(email));
+    return state == null ? Decision.ALLOWED : state.check(calendar.now());
+  }
+
+  /** A failed sign-in to the account: wrong password, or no such account. */
+  public void accountFailed(String email) {
+    accounts
+        .computeIfAbsent(accountKey(email), key -> new SignIn(signInBucket()))
+        .take(calendar.now());
+  }
+
+  /** A successful sign-in to the account clears its failures. */
+  public void accountSignedIn(String email) {
+    accounts.remove(accountKey(email));
+  }
+
+  private static String accountKey(String email) {
+    return email.strip().toLowerCase(Locale.ROOT);
   }
 
   /** A call from a signed-in user, other than signing in. */
@@ -110,6 +129,14 @@ public class RateLimiter {
         : Decision.refused(Duration.ofNanos(probe.getNanosToWaitForRefill()));
   }
 
+  private Bucket signInBucket() {
+    return bucket(
+        Bandwidth.builder()
+            .capacity(SIGN_IN_PER_MINUTE)
+            .refillIntervally(SIGN_IN_PER_MINUTE, Duration.ofMinutes(1))
+            .build());
+  }
+
   private Bucket bucket(Bandwidth limit) {
     return Bucket.builder().addLimit(limit).withCustomTimePrecision(time).build();
   }
@@ -120,12 +147,13 @@ public class RateLimiter {
     }
     Instant cutoff = calendar.now().minus(FORGET_AFTER);
     signIns.values().removeIf(state -> state.idleSince(cutoff));
+    accounts.values().removeIf(state -> state.idleSince(cutoff));
     users.values().removeIf(state -> state.lastUsed.isBefore(cutoff));
   }
 
   /** How many entries are kept, for tests. */
   int size() {
-    return signIns.size() + users.size();
+    return signIns.size() + users.size() + accounts.size();
   }
 
   /** One client address's sign-in requests: its bucket, and its lockouts. */
@@ -139,6 +167,12 @@ public class RateLimiter {
 
     SignIn(Bucket bucket) {
       this.bucket = bucket;
+    }
+
+    synchronized Decision check(Instant now) {
+      return lockedUntil != null && now.isBefore(lockedUntil)
+          ? Decision.refused(Duration.between(now, lockedUntil))
+          : Decision.ALLOWED;
     }
 
     synchronized Decision take(Instant now) {
