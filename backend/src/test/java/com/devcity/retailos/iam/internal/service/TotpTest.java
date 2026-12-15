@@ -73,6 +73,7 @@ class TotpTest {
   void theAddressNamesRetailOsAndTheAccount() {
     assertThat(totp.uri("nimal@shop.lk", RFC_SECRET))
         .isEqualTo(
+            // RFC 6238's published test secret, not a real one (allowed in .gitleaks.toml).
             "otpauth://totp/RetailOS%3Animal%40shop.lk?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
                 + "&issuer=RetailOS&algorithm=SHA1&digits=6&period=30");
   }
