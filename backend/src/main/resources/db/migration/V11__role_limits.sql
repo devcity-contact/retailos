@@ -33,51 +33,34 @@ create policy tenant_isolation on role_limit
     using (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
     with check (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
 
--- The built-in roles' limits (the A-32 prototype's defaults), for a shop and its built-in roles.
-create function seed_role_limits(tenant uuid) returns void
+-- The built-in roles' limits (the A-32 prototype's defaults): a built-in role gets them as it is
+-- made, so sign-up's seed_tenant_reference_data (V6) gives a new shop its roles with their limits.
+create function builtin_role_limits() returns trigger
     language plpgsql
     set search_path = pg_catalog, public
 as $$
 begin
-    if tenant is distinct from nullif(current_setting('app.tenant_id', true), '')::uuid then
-        raise exception 'set app.tenant_id to % before seeding it (TNT-02)', tenant;
-    end if;
     insert into role_limit (tenant_id, role_id, discount_max_pct, discount_max_amount,
                             discount_above, refund_max_amount, adjust_max_value)
-    select r.tenant_id, r.id, l.pct, l.amount, l.above, l.refund, l.adjust
-      from role r
-      join (values
+    select new.tenant_id, new.id, l.pct, l.amount, l.above, l.refund, l.adjust
+      from (values
             ('Owner',        100.00, null::numeric, 'PIN', null::numeric, null::numeric),
             ('Manager',       30.00, 20000,         'PIN', null,          null),
             ('Cashier',       10.00, 2000,          'PIN', 2000,          0),
             ('Pharmacist',    10.00, 3000,          'PIN', 2000,          0),
             ('Stock keeper',   0.00, 0,             'NO',  0,             5000),
             ('Accountant',     0.00, 0,             'NO',  0,             0)
-           ) as l (name, pct, amount, above, refund, adjust) on l.name = r.name
-     where r.tenant_id = tenant and r.builtin
+           ) as l (name, pct, amount, above, refund, adjust)
+     where l.name = new.name
     on conflict (tenant_id, role_id) do nothing;
+    return null;
 end
 $$;
 
-revoke execute on function seed_role_limits(uuid) from public;
-grant execute on function seed_role_limits(uuid) to retailos_app;
-
--- A new shop gets the limits with its built-in roles: the reference data seeding (V6) now runs
--- under its old name, and the seeding sign-up calls does both.
-alter function seed_tenant_reference_data(uuid) rename to seed_tenant_roles_and_reference_data;
-
-create function seed_tenant_reference_data(tenant uuid) returns void
-    language plpgsql
-    set search_path = pg_catalog, public
-as $$
-begin
-    perform seed_tenant_roles_and_reference_data(tenant);
-    perform seed_role_limits(tenant);
-end
-$$;
-
-revoke execute on function seed_tenant_reference_data(uuid) from public;
-grant execute on function seed_tenant_reference_data(uuid) to retailos_app;
+create trigger builtin_role_limits
+    after insert on role
+    for each row when (new.builtin)
+    execute function builtin_role_limits();
 
 -- Shops seeded before this: their built-in roles get the defaults (the owner login bypasses RLS).
 insert into role_limit (tenant_id, role_id, discount_max_pct, discount_max_amount,
