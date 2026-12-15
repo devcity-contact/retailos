@@ -89,6 +89,9 @@ class TenantIsolationIT extends WebIntegrationTest {
               + " (twoStepAnotherShopsTokenCantTouchThisShopsPerson)",
           "POST /api/v1/auth/mfa/confirm",
           "own account: the token's user in the token's shop, as setup",
+          "POST /api/v1/auth/logout",
+          "own sign-in: revokes only the caller's own token family, in the caller's shop"
+              + " (RefreshIT)",
           "POST /api/v1/auth/refresh",
           "public: the cookie's token is found only in its own shop (refreshTokensAnotherShop...)",
           "GET /api/v1/test-isolation/brands",
