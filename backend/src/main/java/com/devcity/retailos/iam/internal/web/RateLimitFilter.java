@@ -1,0 +1,63 @@
+package com.devcity.retailos.iam.internal.web;
+
+import com.devcity.retailos.iam.internal.service.RateLimiter;
+import com.devcity.retailos.platform.error.CommonError;
+import com.devcity.retailos.platform.error.ProblemWriter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.Set;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * Filter 8 of ../Doc/security.html#filters (AUTN-06): a request over its rate limit stops here with
+ * {@code 429 REQ-008} and {@code Retry-After} in seconds. Sign-in requests count per client address
+ * (the proxy's X-Forwarded-For, see {@code server.forward-headers-strategy}); every other {@code
+ * /api} call counts per signed-in user. Sync limits per device come with the sync tasks.
+ *
+ * <p>It runs after the token check, so it knows the user, and before the request context is built.
+ * Added to the security chain only, never as a {@code @Component}.
+ */
+class RateLimitFilter extends OncePerRequestFilter {
+
+  /** Login, PIN, enrol and refresh (api.html#rate-limits). */
+  static final Set<String> SIGN_IN =
+      Set.of(
+          "/api/v1/auth/login",
+          "/api/v1/auth/pin",
+          "/api/v1/devices/enroll",
+          "/api/v1/auth/refresh");
+
+  private final RateLimiter limits;
+  private final ProblemWriter problems;
+
+  RateLimitFilter(RateLimiter limits, ProblemWriter problems) {
+    this.limits = limits;
+    this.problems = problems;
+  }
+
+  @Override
+  protected void doFilterInternal(
+      HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+      throws ServletException, IOException {
+    String path = request.getRequestURI().substring(request.getContextPath().length());
+    RateLimiter.Decision decision = RateLimiter.Decision.ALLOWED;
+    if ("POST".equals(request.getMethod()) && SIGN_IN.contains(path)) {
+      decision = limits.signIn(request.getRemoteAddr());
+    } else if (path.startsWith("/api/")
+        && SecurityContextHolder.getContext().getAuthentication() != null
+        && SecurityContextHolder.getContext().getAuthentication().getPrincipal()
+            instanceof SignedInUser user) {
+      decision = limits.user(user.userId());
+    }
+    if (!decision.allowed()) {
+      response.setHeader("Retry-After", Long.toString(decision.retryAfterSeconds()));
+      problems.write(request, response, CommonError.TOO_MANY_REQUESTS);
+      return;
+    }
+    chain.doFilter(request, response);
+  }
+}

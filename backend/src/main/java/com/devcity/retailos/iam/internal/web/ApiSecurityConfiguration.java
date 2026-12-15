@@ -2,6 +2,7 @@ package com.devcity.retailos.iam.internal.web;
 
 import com.devcity.retailos.iam.internal.service.AccessTokens;
 import com.devcity.retailos.iam.internal.service.ClientCheckService;
+import com.devcity.retailos.iam.internal.service.RateLimiter;
 import com.devcity.retailos.iam.internal.service.SigningKeys;
 import com.devcity.retailos.platform.error.ProblemWriter;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -42,10 +43,11 @@ import org.springframework.security.web.SecurityFilterChain;
  * outside {@code /api} and {@code /sync} (the OpenAPI documents, Swagger UI where it is on, the
  * error page) are not this chain's; health checks are on the management port.
  *
- * <p>After the token check, {@link ContextFilter} runs the rest of the request as the token's shop,
- * user and branch (TNT-01), and {@link ClientCheckFilter} stops a suspended shop (TNT-04). Later
- * filters join this chain: rate limits (AUTN-06), device and app checks (DEVC), the token version
- * (AUTN-12), the refresh cookie's CSRF check (AUTN-10).
+ * <p>After the token check, {@link RateLimitFilter} stops a caller over its rate limit (AUTN-06),
+ * {@link ContextFilter} runs the rest of the request as the token's shop, user and branch (TNT-01),
+ * and {@link ClientCheckFilter} stops a suspended shop (TNT-04). Later filters join this chain:
+ * device and app checks (DEVC), the token version (AUTN-12), the refresh cookie's CSRF check
+ * (AUTN-10).
  */
 @Configuration(proxyBeanMethods = false)
 // Only where requests arrive: the database tests start the application without a web server.
@@ -73,7 +75,8 @@ class ApiSecurityConfiguration {
   }
 
   @Bean
-  SecurityFilterChain apiChain(HttpSecurity http, ProblemWriter problems, ClientCheckService checks)
+  SecurityFilterChain apiChain(
+      HttpSecurity http, ProblemWriter problems, ClientCheckService checks, RateLimiter limits)
       throws Exception {
     AuthenticationEntryPoint signInRequired =
         (request, response, failure) -> {
@@ -96,8 +99,11 @@ class ApiSecurityConfiguration {
             o.jwt(j -> j.jwtAuthenticationConverter(ApiSecurityConfiguration::signedIn))
                 .authenticationEntryPoint(signInRequired))
         .exceptionHandling(e -> e.authenticationEntryPoint(signInRequired))
+        // 8: over a rate limit, 429 with Retry-After (AUTN-06).
+        .addFilterAfter(
+            new RateLimitFilter(limits, problems), BearerTokenAuthenticationFilter.class)
         // 9: the rest of the request runs as the token's shop, user and branch (TNT-01).
-        .addFilterAfter(new ContextFilter(), BearerTokenAuthenticationFilter.class)
+        .addFilterAfter(new ContextFilter(), RateLimitFilter.class)
         // 10: a suspended shop stops here (TNT-04); device and app checks join it (DEVC).
         .addFilterAfter(new ClientCheckFilter(checks, problems), ContextFilter.class)
         .authorizeHttpRequests(a ->

@@ -103,6 +103,10 @@ springdoc:
 
 server:
   shutdown: graceful
+  # The client's address and scheme from the proxy's X-Forwarded-* headers (Caddy in staging), so
+  # rate limits per IP see the client, not the proxy (AUTN-06). Tomcat takes them only from a proxy
+  # on a private network address; a client on the internet can't set its own.
+  forward-headers-strategy: native
 
 management:
   server:

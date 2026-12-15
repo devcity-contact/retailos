@@ -172,6 +172,52 @@ class ApiSecurityIT extends IntegrationTest {
   }
 
   @Test
+  void theEleventhSignInRequestInAMinuteGets429() throws Exception {
+    // Nothing answers at the login path yet (AUTN-07); the limit applies before any handler.
+    for (int i = 1; i <= 10; i++) {
+      assertThat(post("/api/v1/auth/login").statusCode()).as("request %d", i).isNotEqualTo(429);
+    }
+
+    HttpResponse<String> refused = post("/api/v1/auth/login");
+
+    assertThat(refused.statusCode()).isEqualTo(429);
+    assertThat(refused.headers().firstValue("Retry-After")).hasValue("60");
+    assertThat(JSON.readTree(refused.body()).get("code").asString()).isEqualTo("REQ-008");
+  }
+
+  @Test
+  void aUserCallingFasterThan300AMinuteGets429() throws Exception {
+    String token = tokenFor(newShop("Busy shop"));
+    int allowed = 0;
+    HttpResponse<String> response = null;
+    // 300 at once, then the bucket refills 5 a second: a quick loop runs out well before 400.
+    for (int i = 0; i < 400; i++) {
+      response = get("/api/v1/test-me", token);
+      if (response.statusCode() != 200) {
+        break;
+      }
+      allowed++;
+    }
+
+    assertThat(allowed).isGreaterThanOrEqualTo(300);
+    assertThat(response.statusCode()).isEqualTo(429);
+    assertThat(response.headers().firstValue("Retry-After")).hasValue("1");
+    assertThat(JSON.readTree(response.body()).get("code").asString()).isEqualTo("REQ-008");
+  }
+
+  HttpResponse<String> post(String path) throws Exception {
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString("{}"))
+            .build();
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+  }
+
+  @Test
   void theJwksNeedsNoToken() throws Exception {
     HttpResponse<String> response = get("/api/v1/.well-known/jwks.json", null);
 
