@@ -287,9 +287,9 @@ class TenantIsolationIT extends IntegrationTest {
     HttpResponse<String> own = get("/api/v1/test-isolation/brands", pharmacy.tenant());
     HttpResponse<String> foreign = get("/api/v1/test-isolation/brands", grocer);
 
-    assertThat(own.statusCode()).isEqualTo(200);
+    assertThat(own.statusCode()).as(own.body()).isEqualTo(200);
     assertThat(JSON.readTree(own.body()).toString()).contains("Panadol");
-    assertThat(foreign.statusCode()).isEqualTo(200);
+    assertThat(foreign.statusCode()).as(foreign.body()).isEqualTo(200);
     assertThat(JSON.readTree(foreign.body())).isEmpty();
   }
 
