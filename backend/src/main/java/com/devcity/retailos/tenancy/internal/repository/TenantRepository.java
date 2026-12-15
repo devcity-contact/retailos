@@ -2,6 +2,7 @@ package com.devcity.retailos.tenancy.internal.repository;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -36,6 +37,17 @@ public class TenantRepository {
     return jdbc.sql("select status from tenant where id = " + CURRENT_SHOP)
         .query(String.class)
         .optional();
+  }
+
+  /** Whether the branch is the current shop's and not archived. */
+  public boolean branchOpen(UUID branchId) {
+    return jdbc.sql(
+            "select exists (select 1 from branch where tenant_id = "
+                + CURRENT_SHOP
+                + " and id = :id and archived_at is null)")
+        .param("id", branchId)
+        .query(Boolean.class)
+        .single();
   }
 
   /** The keys of the current shop's switched-on modules, in order. */

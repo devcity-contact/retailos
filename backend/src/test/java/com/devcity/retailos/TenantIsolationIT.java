@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.iam.Permission;
+import com.devcity.retailos.iam.internal.model.RoleAssignment;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
 import com.devcity.retailos.iam.internal.repository.AccountLinkRepository;
 import com.devcity.retailos.iam.internal.repository.PinRepository;
@@ -312,6 +313,10 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(modules).doesNotContain("PHARMACY");
     Optional<String> status = asApp(grocer, db -> tenants.status());
     assertThat(status).hasValue("TRIAL");
+    boolean foreignBranch = asApp(grocer, db -> tenants.branchOpen(pharmacy.branch()));
+    boolean ownBranch = asApp(pharmacy.tenant(), db -> tenants.branchOpen(pharmacy.branch()));
+    assertThat(foreignBranch).isFalse();
+    assertThat(ownBranch).isTrue();
   }
 
   @Test
@@ -472,8 +477,21 @@ class TenantIsolationIT extends WebIntegrationTest {
         asApp(
             grocer,
             db -> userRoles.branchesWithPermission(pharmacyManager, "sale.discount.override"));
+    List<RoleAssignment> held = asApp(grocer, db -> userRoles.assignmentsOf(pharmacyManager));
+    boolean exists = asApp(grocer, db -> userRoles.userExists(pharmacyManager));
+    int managers = asApp(grocer, db -> userRoles.everyBranchUserManagers());
+    boolean removed =
+        asApp(
+            grocer,
+            db ->
+                userRoles.remove(
+                    pharmacyManager, new RoleAssignment(pharmacyRole("Manager"), null)));
 
     assertThat(branches).isEmpty();
+    assertThat(held).isEmpty();
+    assertThat(exists).isFalse();
+    assertThat(managers).isZero();
+    assertThat(removed).isFalse();
   }
 
   @Test

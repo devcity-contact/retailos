@@ -6,6 +6,7 @@ import com.devcity.retailos.tenancy.internal.repository.TenantRepository;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,5 +39,10 @@ public class TenancyService implements TenancyApi {
   @Override
   public Set<String> enabledModules() {
     return Set.copyOf(new LinkedHashSet<>(tenants.enabledModules()));
+  }
+
+  @Override
+  public boolean branchOpen(UUID branchId) {
+    return tenants.branchOpen(branchId);
   }
 }
