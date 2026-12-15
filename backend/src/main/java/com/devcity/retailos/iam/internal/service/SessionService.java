@@ -12,14 +12,8 @@ import com.devcity.retailos.platform.web.RequestContext;
 import com.devcity.retailos.tenancy.TenancyApi;
 import com.devcity.retailos.tenancy.TenancyError;
 import com.devcity.retailos.tenancy.TenantStatus;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -72,7 +66,6 @@ public class SessionService {
   private final TenancyApi tenancy;
   private final BusinessCalendar calendar;
   private final TransactionTemplate transactions;
-  private final SecureRandom random = new SecureRandom();
 
   public SessionService(
       RefreshTokenRepository refreshTokens,
@@ -194,37 +187,18 @@ public class SessionService {
   }
 
   private String issue(UUID tenantId, UUID userId, UUID familyId) {
-    byte[] secret = new byte[32];
-    random.nextBytes(secret);
-    String token = tenantId + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
+    String token = OpaqueTokens.newToken(tenantId);
     refreshTokens.add(userId, familyId, hash(token), calendar.now().plus(LIFETIME));
     return token;
   }
 
   /** The shop's id at the front of a refresh token, or {@code null} for anything else. */
   static UUID tenantOf(String token) {
-    if (token == null || token.length() > 200) {
-      return null;
-    }
-    int dot = token.indexOf('.');
-    if (dot != 36 || token.length() < 40) {
-      return null;
-    }
-    try {
-      return UUID.fromString(token.substring(0, dot));
-    } catch (IllegalArgumentException e) {
-      return null;
-    }
+    return OpaqueTokens.tenantOf(token);
   }
 
   static String hash(String token) {
-    try {
-      return HexFormat.of()
-          .formatHex(
-              MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException("SHA-256 isn't available", e);
-    }
+    return OpaqueTokens.hash(token);
   }
 
   private static DomainException refused(String why) {

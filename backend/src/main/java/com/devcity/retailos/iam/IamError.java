@@ -36,7 +36,13 @@ public enum IamError implements ErrorCode {
    * A request that uses the refresh cookie from somewhere other than the admin web app: no {@code
    * Origin}, or another one (AUTN-10).
    */
-  CROSS_SITE_REFUSED("AUTH-008", HttpStatus.FORBIDDEN);
+  CROSS_SITE_REFUSED("AUTH-008", HttpStatus.FORBIDDEN),
+
+  /**
+   * An e-mailed link (password reset, invitation) that is unknown, already used, replaced by a
+   * newer one, or expired (AUTN-14, AUTN-15).
+   */
+  LINK_INVALID("AUTH-009", HttpStatus.BAD_REQUEST);
 
   private final String code;
   private final HttpStatus status;
