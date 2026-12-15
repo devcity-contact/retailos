@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,6 +31,7 @@ public class ErrorPageController implements ErrorController {
   }
 
   @RequestMapping("${server.error.path:/error}")
+  @PreAuthorize("permitAll()")
   public ResponseEntity<ProblemDetail> error(HttpServletRequest request) {
     if (!(request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE) instanceof Integer status)) {
       // Called directly, not forwarded by the container: there is nothing at /error.

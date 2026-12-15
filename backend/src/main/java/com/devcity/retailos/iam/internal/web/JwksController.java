@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,7 +27,8 @@ class JwksController {
   }
 
   @GetMapping(path = "/api/v1/.well-known/jwks.json", produces = MediaType.APPLICATION_JSON_VALUE)
-  ResponseEntity<JwkSetView> jwks() {
+  @PreAuthorize("permitAll()")
+  public ResponseEntity<JwkSetView> jwks() {
     List<JwkView> views = keys.publicKeys().getKeys().stream().map(JwksController::view).toList();
     return ResponseEntity.ok()
         .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())

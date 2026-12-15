@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -33,7 +34,8 @@ class PasswordResetController {
    */
   @PostMapping(path = "/api/v1/auth/password-reset", consumes = MediaType.APPLICATION_JSON_VALUE)
   @ResponseStatus(HttpStatus.ACCEPTED)
-  ResponseEntity<Void> requestPasswordReset(@Valid @RequestBody ResetRequest request) {
+  @PreAuthorize("permitAll()")
+  public ResponseEntity<Void> requestPasswordReset(@Valid @RequestBody ResetRequest request) {
     resets.request(request.email(), Messages.currentLanguage());
     return ResponseEntity.accepted().build();
   }
@@ -43,7 +45,8 @@ class PasswordResetController {
       path = "/api/v1/auth/password-reset/confirm",
       consumes = MediaType.APPLICATION_JSON_VALUE)
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  ResponseEntity<Void> confirmPasswordReset(@Valid @RequestBody ConfirmReset request) {
+  @PreAuthorize("permitAll()")
+  public ResponseEntity<Void> confirmPasswordReset(@Valid @RequestBody ConfirmReset request) {
     resets.confirm(request.token(), request.newPassword());
     return ResponseEntity.noContent().build();
   }

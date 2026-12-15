@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,7 +25,8 @@ class PermissionsController {
   }
 
   @GetMapping(path = "/api/v1/permissions", produces = MediaType.APPLICATION_JSON_VALUE)
-  List<PermissionView> permissions() {
+  @PreAuthorize("isAuthenticated()")
+  public List<PermissionView> permissions() {
     Locale language = Messages.currentLanguage();
     return Arrays.stream(Permission.values())
         .map(permission ->

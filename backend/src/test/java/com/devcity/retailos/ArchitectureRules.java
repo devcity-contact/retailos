@@ -8,6 +8,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 
+import com.devcity.retailos.iam.Permission;
 import com.devcity.retailos.platform.cache.TenantCacheKeys;
 import com.devcity.retailos.platform.event.DomainEvent;
 import com.devcity.retailos.platform.web.ExpectedVersion;
@@ -37,12 +38,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -75,6 +81,8 @@ final class ArchitectureRules {
     rules.put("model-calls-no-layer", modelCallsNoLayer());
     rules.put("controllers-in-web", controllersInWeb());
     rules.put("updates-need-if-match", updatesNeedIfMatch());
+    rules.put("endpoints-declare-access", endpointsDeclareAccess());
+    rules.put("known-permissions", knownPermissions());
     rules.put("services-in-service", servicesInService());
     rules.put("repositories-in-repository", repositoriesInRepository());
     rules.put("entities-in-model", entitiesInModel());
@@ -344,6 +352,61 @@ final class ArchitectureRules {
         .because(
             "PUT and PATCH require If-Match, so two people can't overwrite each other's changes"
                 + " (CORE-07)")
+        .allowEmptyShould(true);
+  }
+
+  // ---- AUTZ-04: who may call an endpoint
+  // ---------------------------------------------------------
+
+  static final DescribedPredicate<JavaMethod> ENDPOINT =
+      DescribedPredicate.describe(
+          "are endpoints",
+          method ->
+              (method.getOwner().isAnnotatedWith(RestController.class)
+                      || method.getOwner().isAnnotatedWith(Controller.class))
+                  && (method.isAnnotatedWith(RequestMapping.class)
+                      || method.isAnnotatedWith(GetMapping.class)
+                      || method.isAnnotatedWith(PostMapping.class)
+                      || method.isAnnotatedWith(PutMapping.class)
+                      || method.isAnnotatedWith(PatchMapping.class)
+                      || method.isAnnotatedWith(DeleteMapping.class)));
+
+  static ArchRule endpointsDeclareAccess() {
+    return methods()
+        .that(ENDPOINT)
+        .should()
+        .beAnnotatedWith(PreAuthorize.class)
+        .because(
+            "every endpoint says who may call it: hasPermission(where, 'permission'),"
+                + " isAuthenticated() or permitAll() (AUTZ-04, security.html#rbac)")
+        .allowEmptyShould(true);
+  }
+
+  static final java.util.regex.Pattern HAS_PERMISSION =
+      java.util.regex.Pattern.compile("hasPermission\\([^,]+,\\s*'([^']*)'\\)");
+
+  static ArchRule knownPermissions() {
+    return methods()
+        .that()
+        .areAnnotatedWith(PreAuthorize.class)
+        .should(
+            new ArchCondition<JavaMethod>("name only permissions from the catalog") {
+              @Override
+              public void check(JavaMethod method, ConditionEvents events) {
+                var found =
+                    HAS_PERMISSION.matcher(method.getAnnotationOfType(PreAuthorize.class).value());
+                while (found.find()) {
+                  if (Permission.of(found.group(1)).isEmpty()) {
+                    events.add(
+                        SimpleConditionEvent.violated(
+                            method,
+                            method.getFullName() + " names no such permission: " + found.group(1)));
+                  }
+                }
+              }
+            })
+        .because(
+            "a permission that isn't in iam.Permission would refuse everyone (AUTZ-01, AUTZ-04)")
         .allowEmptyShould(true);
   }
 
