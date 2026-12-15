@@ -24,7 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
  * AUTN-09 and AUTN-10, over HTTP with the application logged in as {@code retailos_app}: sign-in
  * sets the refresh cookie; {@code POST /api/v1/auth/refresh} trades it for a new access token and a
  * new cookie; a used one presented again revokes the family; only the admin web app's origin may
- * use it; and CORS lets that origin send the cookie.
+ * use it (another origin is refused by CORS, no origin by the refresh's own check); and CORS lets
+ * that origin send the cookie.
  */
 class RefreshIT extends WebIntegrationTest {
 
@@ -102,8 +103,10 @@ class RefreshIT extends WebIntegrationTest {
   void onlyTheAdminAppsOriginMayUseTheCookie() throws Exception {
     String token = value(signIn(person("sale.create").getValue()));
 
+    // No Origin: not a CORS request, so the refresh's own check refuses it.
     assertThat(code(refresh(token, null))).isEqualTo("AUTH-008");
-    assertThat(code(refresh(token, "https://evil.example"))).isEqualTo("AUTH-008");
+    // Another site's Origin: CORS (filter 5) refuses it first, before the check.
+    assertThat(refresh(token, "https://evil.example").statusCode()).isEqualTo(403);
     assertThat(refresh(token, ADMIN).statusCode()).as("still usable from the app").isEqualTo(200);
   }
 
