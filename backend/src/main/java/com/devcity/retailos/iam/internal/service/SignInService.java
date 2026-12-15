@@ -32,7 +32,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *   <li>The rest runs as the account's shop, under row-level security: a suspended shop gets {@code
  *       403 TEN-001}; the person's roles, token version and branches are read; a password hashed
  *       with older settings is hashed again (AUTN-01).
- *   <li>The answer is a 10-minute access token (AUTN-04). Refresh tokens come with AUTN-09.
+ *   <li>The answer is a 10-minute access token (AUTN-04) and the first refresh token of a new
+ *       family (AUTN-09), except with a setup-only token.
  * </ol>
  *
  * <p>Failures are logged without the e-mail or the password; audit entries for sign-ins come with
@@ -50,9 +51,20 @@ public class SignInService {
    * @param profile who it is for
    * @param twoStepSetupOnly the token only sets up two-step sign-in, which the person's role
    *     requires (AUTN-08)
+   * @param refreshToken the first refresh token of this sign-in (AUTN-09), or {@code null} with a
+   *     setup-only token
    */
   public record SignedIn(
-      AccessTokens.IssuedToken token, SignedInProfile profile, boolean twoStepSetupOnly) {}
+      AccessTokens.IssuedToken token,
+      SignedInProfile profile,
+      boolean twoStepSetupOnly,
+      String refreshToken) {
+
+    @Override
+    public String toString() {
+      return "SignedIn[user=" + profile.userId() + ", tokens=***]";
+    }
+  }
 
   private final SignInRepository accounts;
   private final PasswordHasher passwords;
@@ -60,6 +72,7 @@ public class SignInService {
   private final RateLimiter limits;
   private final TenancyApi tenancy;
   private final TwoStepService twoStep;
+  private final SessionService sessions;
   private final TransactionTemplate transactions;
 
   public SignInService(
@@ -69,6 +82,7 @@ public class SignInService {
       RateLimiter limits,
       TenancyApi tenancy,
       TwoStepService twoStep,
+      SessionService sessions,
       PlatformTransactionManager transactionManager) {
     this.accounts = accounts;
     this.passwords = passwords;
@@ -76,6 +90,7 @@ public class SignInService {
     this.limits = limits;
     this.tenancy = tenancy;
     this.twoStep = twoStep;
+    this.sessions = sessions;
     this.transactions = new TransactionTemplate(transactionManager);
   }
 
@@ -118,12 +133,12 @@ public class SignInService {
               }
               SignedInProfile stored = accounts.profile(account.userId()).orElse(null);
               if (stored == null) {
-                return new Outcome(null, false, false);
+                return new Outcome(null, false, false, null);
               }
               boolean setupOnly = false;
               if (account.twoStep()) {
                 if (!twoStep.passesAtSignIn(account.userId(), twoStepCode, recoveryCode)) {
-                  return new Outcome(stored, false, false);
+                  return new Outcome(stored, false, false, null);
                 }
               } else {
                 setupOnly = twoStep.required(account.userId());
@@ -131,7 +146,10 @@ public class SignInService {
               if (check.needsRehash()) {
                 accounts.replacePasswordHash(account.userId(), passwords.hash(password));
               }
-              return new Outcome(stored, true, setupOnly);
+              // A setup-only token gets no refresh token: it must sign in again (AUTN-08, AUTN-09).
+              String refresh =
+                  setupOnly ? null : sessions.start(account.tenantId(), account.userId());
+              return new Outcome(stored, true, setupOnly, refresh);
             }));
     if (outcome.profile() == null) {
       // Turned off or archived between the two reads.
@@ -159,11 +177,12 @@ public class SignInService {
         profile.userId(),
         profile.tenantId(),
         outcome.setupOnly() ? ", for two-step setup only" : "");
-    return new SignedIn(token, profile, outcome.setupOnly());
+    return new SignedIn(token, profile, outcome.setupOnly(), outcome.refreshToken());
   }
 
   /** What the shop's transaction found: who, whether two-step passed, a setup-only token. */
-  private record Outcome(SignedInProfile profile, boolean passed, boolean setupOnly) {}
+  private record Outcome(
+      SignedInProfile profile, boolean passed, boolean setupOnly, String refreshToken) {}
 
   private static boolean blank(String value) {
     return value == null || value.isBlank();

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
+import com.devcity.retailos.iam.internal.repository.RefreshTokenRepository;
 import com.devcity.retailos.iam.internal.repository.SignInRepository;
 import com.devcity.retailos.iam.internal.repository.TwoStepRepository;
 import com.devcity.retailos.iam.internal.repository.UserRoleRepository;
@@ -69,6 +70,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   static final Set<Class<?>> REPOSITORIES_WITH_A_CASE =
       Set.of(
           BrandRepository.class,
+          RefreshTokenRepository.class,
           SignInRepository.class,
           StockLedgerRepository.class,
           TenantRepository.class,
@@ -87,6 +89,8 @@ class TenantIsolationIT extends WebIntegrationTest {
               + " (twoStepAnotherShopsTokenCantTouchThisShopsPerson)",
           "POST /api/v1/auth/mfa/confirm",
           "own account: the token's user in the token's shop, as setup",
+          "POST /api/v1/auth/refresh",
+          "public: the cookie's token is found only in its own shop (refreshTokensAnotherShop...)",
           "GET /api/v1/test-isolation/brands",
           "test: anotherShopsTokenListsNoneOfThisShopsBrands");
 
@@ -125,6 +129,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired UserRoleRepository userRoles;
   @Autowired SignInRepository signIns;
   @Autowired TwoStepRepository twoSteps;
+  @Autowired RefreshTokenRepository refreshTokens;
 
   TestShop pharmacy;
   UUID pharmacyBatch;
@@ -309,6 +314,39 @@ class TenantIsolationIT extends WebIntegrationTest {
                 .query(Boolean.class)
                 .single())
         .isTrue();
+  }
+
+  @Test
+  void refreshTokensAnotherShopCanNeitherFindNorRevokeThisShops() {
+    UUID family = UUID.randomUUID();
+    asApp(
+        pharmacy.tenant(),
+        db -> {
+          refreshTokens.add(
+              pharmacyManager,
+              family,
+              "pharmacy-token-hash",
+              Instant.parse("2030-01-01T00:00:00Z"));
+          // asApp rolls back: write it as the owner too, so the grocer's look has a row to miss.
+          return null;
+        });
+    owner
+        .sql(
+            "insert into refresh_token (tenant_id, user_id, family_id, token_hash, expires_at)"
+                + " values (:t, :u, :f, 'pharmacy-token-hash', now() + interval '1 day')")
+        .param("t", pharmacy.tenant())
+        .param("u", pharmacyManager)
+        .param("f", family)
+        .update();
+
+    Optional<?> found = asApp(grocer, db -> refreshTokens.find("pharmacy-token-hash"));
+    int revoked =
+        asApp(
+            grocer,
+            db -> refreshTokens.revokeFamily(family, Instant.parse("2026-12-15T00:00:00Z")));
+
+    assertThat(found).isEmpty();
+    assertThat(revoked).isZero();
   }
 
   @Test

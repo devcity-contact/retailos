@@ -133,6 +133,12 @@ public class TwoStepService {
     return false;
   }
 
+  /** Whether this person has two-step sign-in on. */
+  @Transactional(readOnly = true)
+  public boolean enabled(UUID userId) {
+    return twoStep.state(userId).map(TwoStepState::enabled).orElse(false);
+  }
+
   /** Whether this person must use two-step sign-in: a role of theirs grants tenant.settings. */
   @Transactional(readOnly = true)
   public boolean required(UUID userId) {

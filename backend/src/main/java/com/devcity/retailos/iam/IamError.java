@@ -30,7 +30,13 @@ public enum IamError implements ErrorCode {
    * A token that only sets up two-step sign-in, used for anything else: the person's role requires
    * two-step sign-in and they haven't set it up yet (AUTN-08).
    */
-  TWO_STEP_SETUP_REQUIRED("AUTH-007", HttpStatus.FORBIDDEN);
+  TWO_STEP_SETUP_REQUIRED("AUTH-007", HttpStatus.FORBIDDEN),
+
+  /**
+   * A request that uses the refresh cookie from somewhere other than the admin web app: no {@code
+   * Origin}, or another one (AUTN-10).
+   */
+  CROSS_SITE_REFUSED("AUTH-008", HttpStatus.FORBIDDEN);
 
   private final String code;
   private final HttpStatus status;
