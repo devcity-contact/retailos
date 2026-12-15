@@ -23,4 +23,11 @@ public interface IamApi {
    * sees their branch's shifts); {@link BranchScope#NONE} when they don't hold it.
    */
   BranchScope branchScope(UUID userId, String permission);
+
+  /**
+   * How far the user may go alone in the branch (AUTZ-05): the most generous limits of the roles
+   * they hold there, through a role given for every branch or for this one. {@link
+   * RoleLimits#STRICTEST} for a user who holds none, is turned off or is archived.
+   */
+  RoleLimits limitsIn(UUID userId, UUID branchId);
 }

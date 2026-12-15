@@ -2,6 +2,8 @@ package com.devcity.retailos.iam.internal.service;
 
 import com.devcity.retailos.iam.BranchScope;
 import com.devcity.retailos.iam.IamApi;
+import com.devcity.retailos.iam.RoleLimits;
+import com.devcity.retailos.iam.internal.repository.RoleLimitRepository;
 import com.devcity.retailos.iam.internal.repository.UserRoleRepository;
 import java.util.HashSet;
 import java.util.List;
@@ -19,9 +21,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccessService implements IamApi {
 
   private final UserRoleRepository userRoles;
+  private final RoleLimitRepository limits;
 
-  public AccessService(UserRoleRepository userRoles) {
+  public AccessService(UserRoleRepository userRoles, RoleLimitRepository limits) {
     this.userRoles = userRoles;
+    this.limits = limits;
   }
 
   @Override
@@ -39,5 +43,12 @@ public class AccessService implements IamApi {
       return BranchScope.ALL;
     }
     return grants.isEmpty() ? BranchScope.NONE : new BranchScope(false, new HashSet<>(grants));
+  }
+
+  @Override
+  public RoleLimits limitsIn(UUID userId, UUID branchId) {
+    Objects.requireNonNull(userId, "userId");
+    Objects.requireNonNull(branchId, "branchId");
+    return RoleLimits.mostGenerous(limits.heldIn(userId, branchId));
   }
 }

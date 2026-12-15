@@ -164,6 +164,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/role-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["all"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/role-limits/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["change_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roles": {
         parameters: {
             query?: never;
@@ -286,6 +318,60 @@ export interface components {
         };
         ResetRequest: {
             email: string;
+        };
+        RoleLimitsRequest: {
+            /**
+             * @description An amount of money with up to 4 decimal places. A string, never a JSON number.
+             * @example 320.0000
+             */
+            adjustMaxValue?: string;
+            /** @enum {string} */
+            discountAbove: "PIN" | "NO";
+            /**
+             * @description An amount of money with up to 4 decimal places. A string, never a JSON number.
+             * @example 320.0000
+             */
+            discountMaxAmount?: string;
+            /**
+             * @description A decimal number. A string, never a JSON number.
+             * @example 0.18
+             */
+            discountMaxPct: string;
+            /**
+             * @description An amount of money with up to 4 decimal places. A string, never a JSON number.
+             * @example 320.0000
+             */
+            refundMaxAmount?: string;
+        };
+        RoleLimitsView: {
+            /**
+             * @description An amount of money with up to 4 decimal places. A string, never a JSON number.
+             * @example 320.0000
+             */
+            adjustMaxValue?: string;
+            builtIn?: boolean;
+            /** @enum {string} */
+            discountAbove?: "PIN" | "NO";
+            /**
+             * @description An amount of money with up to 4 decimal places. A string, never a JSON number.
+             * @example 320.0000
+             */
+            discountMaxAmount?: string;
+            /**
+             * @description A decimal number. A string, never a JSON number.
+             * @example 0.18
+             */
+            discountMaxPct?: string;
+            /**
+             * @description An amount of money with up to 4 decimal places. A string, never a JSON number.
+             * @example 320.0000
+             */
+            refundMaxAmount?: string;
+            /** Format: uuid */
+            roleId?: string;
+            roleName?: string;
+            /** Format: int64 */
+            version?: number;
         };
         RoleRequest: {
             name: string;
@@ -633,6 +719,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PermissionView"][];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    all: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleLimitsView"][];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    change_1: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleLimitsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleLimitsView"];
                 };
             };
             /** @description The request failed: Problem Details (RFC 9457). */

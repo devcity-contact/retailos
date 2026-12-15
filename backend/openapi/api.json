@@ -372,6 +372,101 @@
         ]
       }
     },
+    "/api/v1/role-limits": {
+      "get": {
+        "operationId": "all",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoleLimitsView"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "role-limits-controller"
+        ]
+      }
+    },
+    "/api/v1/role-limits/{roleId}": {
+      "put": {
+        "operationId": "change_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "roleId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The ETag of the version the change was made from (CORE-07): a mismatch is 412 REQ-006, none 428 REQ-007.",
+              "example": "\"3\"",
+              "pattern": "^\"\\d{1,18}\"$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleLimitsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleLimitsView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "role-limits-controller"
+        ]
+      }
+    },
     "/api/v1/roles": {
       "get": {
         "operationId": "roles",
@@ -775,6 +870,96 @@
         "required": [
           "email"
         ]
+      },
+      "RoleLimitsRequest": {
+        "type": "object",
+        "properties": {
+          "adjustMaxValue": {
+            "type": "string",
+            "description": "An amount of money with up to 4 decimal places. A string, never a JSON number.",
+            "example": "320.0000",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,4})?$"
+          },
+          "discountAbove": {
+            "type": "string",
+            "enum": [
+              "PIN",
+              "NO"
+            ]
+          },
+          "discountMaxAmount": {
+            "type": "string",
+            "description": "An amount of money with up to 4 decimal places. A string, never a JSON number.",
+            "example": "320.0000",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,4})?$"
+          },
+          "discountMaxPct": {
+            "type": "string",
+            "description": "A decimal number. A string, never a JSON number.",
+            "example": "0.18",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,10})?$"
+          },
+          "refundMaxAmount": {
+            "type": "string",
+            "description": "An amount of money with up to 4 decimal places. A string, never a JSON number.",
+            "example": "320.0000",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,4})?$"
+          }
+        },
+        "required": [
+          "discountAbove",
+          "discountMaxPct"
+        ]
+      },
+      "RoleLimitsView": {
+        "type": "object",
+        "properties": {
+          "adjustMaxValue": {
+            "type": "string",
+            "description": "An amount of money with up to 4 decimal places. A string, never a JSON number.",
+            "example": "320.0000",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,4})?$"
+          },
+          "builtIn": {
+            "type": "boolean"
+          },
+          "discountAbove": {
+            "type": "string",
+            "enum": [
+              "PIN",
+              "NO"
+            ]
+          },
+          "discountMaxAmount": {
+            "type": "string",
+            "description": "An amount of money with up to 4 decimal places. A string, never a JSON number.",
+            "example": "320.0000",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,4})?$"
+          },
+          "discountMaxPct": {
+            "type": "string",
+            "description": "A decimal number. A string, never a JSON number.",
+            "example": "0.18",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,10})?$"
+          },
+          "refundMaxAmount": {
+            "type": "string",
+            "description": "An amount of money with up to 4 decimal places. A string, never a JSON number.",
+            "example": "320.0000",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,4})?$"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "RoleRequest": {
         "type": "object",
