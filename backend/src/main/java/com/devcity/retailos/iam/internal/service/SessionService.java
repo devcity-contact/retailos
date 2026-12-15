@@ -42,7 +42,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       needs two-step sign-in they haven't set up, and it is refused.
  * </ul>
  *
- * <p>The admin web app gets it in an HttpOnly cookie (AUTN-10); it never appears in JSON.
+ * <p>The admin web app gets it in an HttpOnly cookie (AUTN-10); it never appears in JSON. Signing
+ * out revokes the family (AUTN-11).
  */
 @Service
 public class SessionService {
@@ -128,6 +129,27 @@ public class SessionService {
                 profile.roleIds(),
                 profile.tokenVersion()));
     return new Refreshed(access, rotation.newToken());
+  }
+
+  /**
+   * Signs out (AUTN-11): revokes the family of this refresh token, if it is the signed-in person's.
+   * Runs as the signed-in person's shop. Another person's token, an unknown one or none changes
+   * nothing: signing out always succeeds, and never tells whose a token is.
+   */
+  public void signOut(UUID userId, String token) {
+    UUID tenantId = tenantOf(token);
+    if (tenantId == null
+        || !RequestContext.current().map(c -> tenantId.equals(c.tenantId())).orElse(false)) {
+      return;
+    }
+    transactions.executeWithoutResult(status ->
+        refreshTokens
+            .find(hash(token))
+            .filter(stored -> stored.userId().equals(userId))
+            .ifPresent(stored -> {
+              int revoked = refreshTokens.revokeFamily(stored.familyId(), calendar.now());
+              log.info("User {} signed out: {} refresh tokens revoked", userId, revoked);
+            }));
   }
 
   /** What one refresh did, in the shop's transaction; committed even when refused. */

@@ -24,8 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
  * AUTN-09 and AUTN-10, over HTTP with the application logged in as {@code retailos_app}: sign-in
  * sets the refresh cookie; {@code POST /api/v1/auth/refresh} trades it for a new access token and a
  * new cookie; a used one presented again revokes the family; only the admin web app's origin may
- * use it (another origin is refused by CORS, no origin by the refresh's own check); and CORS lets
- * that origin send the cookie.
+ * use it (another origin is refused by CORS, no origin by the refresh's own check); signing out
+ * revokes the sign-in's tokens (AUTN-11); and CORS lets that origin send the cookie.
  */
 class RefreshIT extends WebIntegrationTest {
 
@@ -145,6 +145,39 @@ class RefreshIT extends WebIntegrationTest {
   }
 
   @Test
+  void signingOutRevokesTheSignInsTokensAndRemovesTheCookie() throws Exception {
+    HttpResponse<String> signedIn = signIn(person("sale.create").getValue());
+    String token = value(signedIn);
+
+    HttpResponse<String> out = logout(access(signedIn), token, ADMIN);
+
+    assertThat(out.statusCode()).isEqualTo(204);
+    assertThat(out.headers().firstValue("Set-Cookie"))
+        .hasValueSatisfying(c -> assertThat(c).contains("Max-Age=0"));
+    assertThat(code(refresh(token, ADMIN))).isEqualTo("AUTH-001");
+  }
+
+  @Test
+  void signingOutNeedsTheAdminAppsOriginAndAnAccessToken() throws Exception {
+    HttpResponse<String> signedIn = signIn(person("sale.create").getValue());
+    String token = value(signedIn);
+
+    assertThat(code(logout(access(signedIn), token, null))).isEqualTo("AUTH-008");
+    assertThat(logout(null, token, ADMIN).statusCode()).isEqualTo(401);
+    assertThat(refresh(token, ADMIN).statusCode()).as("still signed in").isEqualTo(200);
+  }
+
+  @Test
+  void signingOutWithSomeoneElsesCookieLeavesTheirSignInAlone() throws Exception {
+    HttpResponse<String> nimal = signIn(person("sale.create").getValue());
+    String kumarisToken = value(signIn(person("sale.create").getValue()));
+
+    assertThat(logout(access(nimal), kumarisToken, ADMIN).statusCode()).isEqualTo(204);
+    assertThat(logout(access(nimal), null, ADMIN).statusCode()).as("no cookie").isEqualTo(204);
+    assertThat(refresh(kumarisToken, ADMIN).statusCode()).isEqualTo(200);
+  }
+
+  @Test
   void corsLetsTheAdminAppSendTheCookieAndNoOtherOrigin() throws Exception {
     HttpResponse<String> admin = preflight(ADMIN);
     HttpResponse<String> evil = preflight("https://evil.example");
@@ -177,6 +210,25 @@ class RefreshIT extends WebIntegrationTest {
       request.header("Origin", origin);
     }
     return send(request);
+  }
+
+  HttpResponse<String> logout(String accessToken, String token, String origin) throws Exception {
+    HttpRequest.Builder request =
+        request("/api/v1/auth/logout").POST(HttpRequest.BodyPublishers.noBody());
+    if (accessToken != null) {
+      request.header("Authorization", "Bearer " + accessToken);
+    }
+    if (token != null) {
+      request.header("Cookie", RefreshCookie.NAME + "=" + token);
+    }
+    if (origin != null) {
+      request.header("Origin", origin);
+    }
+    return send(request);
+  }
+
+  static String access(HttpResponse<String> signedIn) {
+    return JSON.readTree(signedIn.body()).get("accessToken").asString();
   }
 
   HttpResponse<String> preflight(String origin) throws Exception {

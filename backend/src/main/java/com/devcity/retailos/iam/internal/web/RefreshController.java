@@ -2,25 +2,26 @@ package com.devcity.retailos.iam.internal.web;
 
 import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.internal.service.SessionService;
-import com.devcity.retailos.platform.config.RetailOsProperties;
 import com.devcity.retailos.platform.error.DomainException;
 import jakarta.servlet.http.HttpServletResponse;
-import java.net.URI;
 import java.time.Instant;
-import java.util.List;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * A new access token for the refresh cookie (AUTN-09, AUTN-10): {@code POST /api/v1/auth/refresh}.
- * The cookie is used up and replaced every time. Open without an access token (that is what it
- * gives) and rate limited as a sign-in (AUTN-06).
+ * The refresh cookie's endpoints. {@code POST /api/v1/auth/refresh} trades it for a new access
+ * token (AUTN-09, AUTN-10); {@code POST /api/v1/auth/logout} revokes it (AUTN-11). The cookie is
+ * used up and replaced every time. Open without an access token (that is what it gives) and rate
+ * limited as a sign-in (AUTN-06).
  *
  * <p>Requests from other sites are refused. The cookie is {@code SameSite=Strict}, so another
  * site's page can't make the browser send it, and the request's {@code Origin} must be the admin
@@ -31,12 +32,11 @@ import org.springframework.web.bind.annotation.RestController;
 class RefreshController {
 
   private final SessionService sessions;
-  private final List<String> adminOrigins;
+  private final AdminOrigin adminOrigin;
 
-  RefreshController(SessionService sessions, RetailOsProperties properties) {
+  RefreshController(SessionService sessions, AdminOrigin adminOrigin) {
     this.sessions = sessions;
-    this.adminOrigins =
-        properties.web().allowedOrigins().stream().map(RefreshController::origin).toList();
+    this.adminOrigin = adminOrigin;
   }
 
   @PostMapping(path = "/api/v1/auth/refresh", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -44,9 +44,7 @@ class RefreshController {
       @CookieValue(name = RefreshCookie.NAME, required = false) String token,
       @RequestHeader(name = HttpHeaders.ORIGIN, required = false) String origin,
       HttpServletResponse response) {
-    if (origin == null || !adminOrigins.contains(origin)) {
-      throw new DomainException(IamError.CROSS_SITE_REFUSED);
-    }
+    adminOrigin.require(origin);
     // Refused or not, the old cookie is no use any more: the answer replaces or removes it.
     response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookie.cleared());
     if (token == null || token.isBlank()) {
@@ -61,9 +59,24 @@ class RefreshController {
                 refreshed.accessToken().value(), "Bearer", refreshed.accessToken().expiresAt()));
   }
 
-  private static String origin(URI uri) {
-    String text = uri.toString();
-    return text.endsWith("/") ? text.substring(0, text.length() - 1) : text;
+  /**
+   * Signs out (AUTN-11): revokes this sign-in's refresh tokens and removes the cookie. Needs the
+   * access token, and the admin web app's {@code Origin} like refresh. Always {@code 204}, also
+   * without a cookie or with one that isn't the caller's, which then stays as it is.
+   */
+  @PostMapping(path = "/api/v1/auth/logout")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  ResponseEntity<Void> signOut(
+      @AuthenticationPrincipal SignedInUser user,
+      @CookieValue(name = RefreshCookie.NAME, required = false) String token,
+      @RequestHeader(name = HttpHeaders.ORIGIN, required = false) String origin) {
+    adminOrigin.require(origin);
+    if (token != null && !token.isBlank()) {
+      sessions.signOut(user.userId(), token);
+    }
+    return ResponseEntity.noContent()
+        .header(HttpHeaders.SET_COOKIE, RefreshCookie.cleared())
+        .build();
   }
 
   /**
