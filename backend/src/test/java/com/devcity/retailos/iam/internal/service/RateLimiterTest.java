@@ -97,6 +97,32 @@ class RateLimiterTest {
   }
 
   @Test
+  void elevenFailedSignInsLockTheAccount() {
+    for (int i = 0; i < 10; i++) {
+      assertThat(limits.account("Nimal@Shop.lk").allowed()).isTrue();
+      limits.accountFailed("nimal@shop.lk");
+    }
+    assertThat(limits.account("nimal@shop.lk").allowed()).isTrue();
+
+    limits.accountFailed(" NIMAL@shop.lk ");
+
+    assertThat(limits.account("nimal@shop.lk")).isEqualTo(new Decision(false, 60));
+    assertThat(limits.account("kumari@shop.lk").allowed()).isTrue();
+  }
+
+  @Test
+  void aSuccessfulSignInClearsTheFailures() {
+    for (int i = 0; i < 10; i++) {
+      limits.accountFailed("nimal@shop.lk");
+    }
+    limits.accountSignedIn("nimal@shop.lk");
+
+    limits.accountFailed("nimal@shop.lk");
+
+    assertThat(limits.account("nimal@shop.lk").allowed()).isTrue();
+  }
+
+  @Test
   void threeHundredCallsAMinutePerUser() {
     UUID nimal = UUID.randomUUID();
     for (int i = 0; i < 300; i++) {

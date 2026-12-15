@@ -49,6 +49,17 @@ public class ApiExceptionHandler {
     return problems.response(request, e.error(), e.args());
   }
 
+  /** Over a limit: {@code 429 REQ-008} with {@code Retry-After} (AUTN-06, AUTN-07). */
+  @ExceptionHandler(TooManyRequestsException.class)
+  public ResponseEntity<ProblemDetail> tooMany(
+      TooManyRequestsException e, HttpServletRequest request) {
+    ResponseEntity<ProblemDetail> problem = problems.response(request, e.error());
+    return ResponseEntity.status(problem.getStatusCode())
+        .headers(problem.getHeaders())
+        .header("Retry-After", Long.toString(e.retryAfterSeconds()))
+        .body(problem.getBody());
+  }
+
   /** Code found a value it refuses, e.g. a sort field the endpoint doesn't offer (CORE-06). */
   @ExceptionHandler(InvalidRequestException.class)
   public ResponseEntity<ProblemDetail> invalidRequest(

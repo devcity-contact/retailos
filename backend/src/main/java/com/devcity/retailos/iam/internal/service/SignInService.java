@@ -1,0 +1,133 @@
+package com.devcity.retailos.iam.internal.service;
+
+import com.devcity.retailos.iam.IamError;
+import com.devcity.retailos.iam.internal.model.SignInAccount;
+import com.devcity.retailos.iam.internal.model.SignedInProfile;
+import com.devcity.retailos.iam.internal.repository.SignInRepository;
+import com.devcity.retailos.platform.error.DomainException;
+import com.devcity.retailos.platform.error.TooManyRequestsException;
+import com.devcity.retailos.platform.web.RequestContext;
+import com.devcity.retailos.tenancy.TenancyApi;
+import com.devcity.retailos.tenancy.TenancyError;
+import com.devcity.retailos.tenancy.TenantStatus;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Sign-in with e-mail and password (AUTN-07, ../Doc/security.html#authn).
+ *
+ * <ol>
+ *   <li>An account locked after failed sign-ins gets {@code 429} until the lockout ends.
+ *   <li>The e-mail finds at most one account across every shop (V7). A wrong e-mail and a wrong
+ *       password get the same {@code 401 AUTH-002}, and take as long, so the answer doesn't tell
+ *       which e-mails have an account. Each counts as a failure for the account.
+ *   <li>An account with two-step sign-in gets {@code 401 AUTH-004} until AUTN-08 checks its code.
+ *   <li>The rest runs as the account's shop, under row-level security: a suspended shop gets {@code
+ *       403 TEN-001}; the person's roles, token version and branches are read; a password hashed
+ *       with older settings is hashed again (AUTN-01).
+ *   <li>The answer is a 10-minute access token (AUTN-04). Refresh tokens come with AUTN-09.
+ * </ol>
+ *
+ * <p>Failures are logged without the e-mail or the password; audit entries for sign-ins come with
+ * AUDT-03.
+ */
+@Service
+public class SignInService {
+
+  private static final Logger log = LoggerFactory.getLogger(SignInService.class);
+
+  /** A successful sign-in: the access token and who it is for. */
+  public record SignedIn(AccessTokens.IssuedToken token, SignedInProfile profile) {}
+
+  private final SignInRepository accounts;
+  private final PasswordHasher passwords;
+  private final AccessTokens tokens;
+  private final RateLimiter limits;
+  private final TenancyApi tenancy;
+  private final TransactionTemplate transactions;
+
+  public SignInService(
+      SignInRepository accounts,
+      PasswordHasher passwords,
+      AccessTokens tokens,
+      RateLimiter limits,
+      TenancyApi tenancy,
+      PlatformTransactionManager transactionManager) {
+    this.accounts = accounts;
+    this.passwords = passwords;
+    this.tokens = tokens;
+    this.limits = limits;
+    this.tenancy = tenancy;
+    this.transactions = new TransactionTemplate(transactionManager);
+  }
+
+  /**
+   * Signs the person in.
+   *
+   * @param twoStepCode the code from their authenticator app, or {@code null}
+   * @throws TooManyRequestsException the account is locked after failed sign-ins
+   * @throws DomainException {@code AUTH-002}, {@code AUTH-004} or {@code TEN-001}
+   */
+  public SignedIn signIn(String email, String password, String twoStepCode) {
+    RateLimiter.Decision lock = limits.account(email);
+    if (!lock.allowed()) {
+      throw new TooManyRequestsException(lock.retryAfterSeconds());
+    }
+    Optional<SignInAccount> found = accounts.account(email.strip());
+    if (found.isEmpty()) {
+      passwords.checkWithoutUser(password);
+      return failed(email, "no such account");
+    }
+    SignInAccount account = found.get();
+    PasswordHasher.Check check = passwords.check(password, account.passwordHash());
+    if (!check.matches()) {
+      return failed(email, "wrong password for user " + account.userId());
+    }
+    if (account.twoStep()) {
+      // Two-step codes are checked from AUTN-08; until then such an account can't sign in.
+      throw new DomainException(IamError.TWO_STEP_NEEDED);
+    }
+    RequestContext context =
+        RequestContext.current()
+            .orElseGet(() -> RequestContext.forBackgroundWork(account.tenantId()))
+            .signedIn(account.tenantId(), account.userId(), null);
+    SignedInProfile profile =
+        context.call(() ->
+            transactions.execute(status -> {
+              if (tenancy.status().orElse(null) == TenantStatus.SUSPENDED) {
+                throw new DomainException(TenancyError.TENANT_SUSPENDED);
+              }
+              SignedInProfile stored = accounts.profile(account.userId()).orElse(null);
+              if (stored != null && check.needsRehash()) {
+                accounts.replacePasswordHash(account.userId(), passwords.hash(password));
+              }
+              return stored;
+            }));
+    if (profile == null) {
+      // Turned off or archived between the two reads.
+      return failed(email, "user " + account.userId() + " is no longer active");
+    }
+    limits.accountSignedIn(email);
+    AccessTokens.IssuedToken token =
+        tokens.issue(
+            new AccessTokens.Subject(
+                profile.userId(),
+                profile.tenantId(),
+                null,
+                null,
+                profile.roleIds(),
+                profile.tokenVersion()));
+    log.info("Signed in user {} of tenant {}", profile.userId(), profile.tenantId());
+    return new SignedIn(token, profile);
+  }
+
+  private SignedIn failed(String email, String why) {
+    limits.accountFailed(email);
+    log.info("Sign-in failed: {}", why);
+    throw new DomainException(IamError.WRONG_CREDENTIALS);
+  }
+}
