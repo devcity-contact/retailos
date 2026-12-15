@@ -371,6 +371,139 @@
           "permissions-controller"
         ]
       }
+    },
+    "/api/v1/roles": {
+      "get": {
+        "operationId": "roles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoleView"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "roles-controller"
+        ]
+      },
+      "post": {
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "roles-controller"
+        ]
+      }
+    },
+    "/api/v1/roles/{id}": {
+      "put": {
+        "operationId": "change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The ETag of the version the change was made from (CORE-07): a mismatch is 412 REQ-006, none 428 REQ-007.",
+              "example": "\"3\"",
+              "pattern": "^\"\\d{1,18}\"$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "roles-controller"
+        ]
+      }
     }
   },
   "components": {
@@ -642,6 +775,111 @@
         "required": [
           "email"
         ]
+      },
+      "RoleRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 0
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sale.create",
+                "sale.discount.within_limit",
+                "sale.discount.override",
+                "sale.void_open",
+                "refund.create.within_limit",
+                "refund.create.above_limit",
+                "price.override_at_till",
+                "cash.drawer.no_sale",
+                "shift.open_close",
+                "shift.review_variance",
+                "exception.resolve",
+                "stock.receive",
+                "stock.adjust",
+                "batch.block",
+                "catalog.edit",
+                "price.edit",
+                "customer.edit",
+                "customer.credit.manage",
+                "report.view",
+                "report.view_profit",
+                "tax.documents.view",
+                "tax.documents.issue",
+                "user.manage",
+                "device.manage",
+                "tenant.settings",
+                "tenant.modules",
+                "audit.view"
+              ]
+            },
+            "maxItems": 100,
+            "minItems": 1
+          }
+        },
+        "required": [
+          "name",
+          "permissions"
+        ]
+      },
+      "RoleView": {
+        "type": "object",
+        "properties": {
+          "builtIn": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "sale.create",
+                "sale.discount.within_limit",
+                "sale.discount.override",
+                "sale.void_open",
+                "refund.create.within_limit",
+                "refund.create.above_limit",
+                "price.override_at_till",
+                "cash.drawer.no_sale",
+                "shift.open_close",
+                "shift.review_variance",
+                "exception.resolve",
+                "stock.receive",
+                "stock.adjust",
+                "batch.block",
+                "catalog.edit",
+                "price.edit",
+                "customer.edit",
+                "customer.credit.manage",
+                "report.view",
+                "report.view_profit",
+                "tax.documents.view",
+                "tax.documents.issue",
+                "user.manage",
+                "device.manage",
+                "tenant.settings",
+                "tenant.modules",
+                "audit.view"
+              ]
+            }
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "SetupView": {
         "type": "object",

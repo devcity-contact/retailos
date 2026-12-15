@@ -2,6 +2,7 @@ package com.devcity.retailos.platform.openapi;
 
 import com.devcity.retailos.platform.money.Money;
 import com.devcity.retailos.platform.money.Quantity;
+import com.devcity.retailos.platform.web.ExpectedVersion;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.ArraySchema;
@@ -61,7 +62,15 @@ public class OpenApiConfiguration {
             Money.class, decimal("An amount of money with up to 4 decimal places.", 4, "320.0000"))
         .replaceWithSchema(
             Quantity.class, decimal("A quantity with up to 3 decimal places.", 3, "1.250"))
-        .replaceWithSchema(BigDecimal.class, decimal("A decimal number.", 10, "0.18"));
+        .replaceWithSchema(BigDecimal.class, decimal("A decimal number.", 10, "0.18"))
+        .replaceWithSchema(
+            ExpectedVersion.class,
+            new StringSchema()
+                .pattern("^\"\\d{1,18}\"$")
+                .example("\"3\"")
+                .description(
+                    "The ETag of the version the change was made from (CORE-07): a mismatch is"
+                        + " 412 REQ-006, none 428 REQ-007."));
   }
 
   @Bean
