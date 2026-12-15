@@ -6,7 +6,9 @@
 #   - a deploy starts the stack, and the API and the admin app answer through Caddy;
 #   - an image that doesn't turn healthy is rolled back, and the API keeps answering;
 #   - admin releases switch in one step and only the last 3 are kept;
-#   - a deploy without --image keeps the image that runs.
+#   - a deploy without --image keeps the image that runs;
+#   - reset.sh (DEPL-04) refuses to go on unasked, then recreates the database with exactly the demo
+#     shops, and the API answers again on the same image.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -113,5 +115,24 @@ grep -q "admin build 4" <<<"$(fetch admin.localhost /)" || fail "the admin app i
 releases="$(on_vm sh -c 'ls -1 /opt/retailos/admin/releases | wc -l')"
 [[ "$releases" -eq 3 ]] || fail "$releases admin releases kept instead of 3."
 [[ "$(running_image)" == "$good" ]] || fail "an admin-only deploy changed the backend image."
+
+echo "== Reset staging (DEPL-04)"
+# Rows in the database as the owner, through psql in the stand-in's PostgreSQL container.
+db() {
+  on_vm sh -c 'cd /opt/retailos && docker compose --env-file .env --env-file .env.image exec -T postgres \
+    psql --quiet --no-psqlrc -At -v ON_ERROR_STOP=1 -U retailos_migrator -d retailos'
+}
+db <<<"insert into tenant (name) values ('Left over from before the reset');" || fail "couldn't add a row to reset."
+reset() { bash "$REPO_ROOT/infra/staging/reset.sh" root@127.0.0.1 "$@" </dev/null; }
+if reset >"$work/out" 2>&1; then fail "reset.sh went ahead without --yes or a terminal."; fi
+grep -q "add --yes" "$work/out" || fail "the refusal doesn't say why: $(cat "$work/out")"
+[[ "$(db <<<"select count(*) from tenant where name like 'Left over%';")" == 1 ]] ||
+  fail "the refused reset changed the database."
+reset --yes || fail "the reset failed."
+shops="$(db <<<"select string_agg(name, ' | ' order by name) from tenant;")"
+[[ "$shops" == "City Pharmacy & Mart | Lanka Retail (Pvt) Ltd" ]] ||
+  fail "after the reset the shops are '$shops', not exactly the two demo shops."
+api_answers || fail "the API doesn't answer after the reset."
+[[ "$(running_image)" == "$good" ]] || fail "the reset changed the backend image."
 
 echo "Deploy test passed"
