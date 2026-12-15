@@ -3,8 +3,12 @@
 import importlib.util
 import json
 import pathlib
+import sys
 import tempfile
 import unittest
+
+# No __pycache__ next to the scripts in a working copy.
+sys.dont_write_bytecode = True
 
 spec = importlib.util.spec_from_file_location("endpoint_list", pathlib.Path(__file__).with_name("endpoint-list.py"))
 check = importlib.util.module_from_spec(spec)
