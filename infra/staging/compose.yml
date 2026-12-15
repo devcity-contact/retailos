@@ -70,6 +70,8 @@ services:
       # Read at start-up like every staging setting, though this step signs nothing (AUTN-03).
       JWT_SIGNING_KEY: ${JWT_SIGNING_KEY:?set JWT_SIGNING_KEY in .env}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?set MFA_ENCRYPTION_KEY in .env}
+      # A secret with no default in the staging settings (AUTN-13): empty without a provider.
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
     tmpfs:
       - /tmp
     # It ends instead of serving, so the image's health check doesn't apply.
