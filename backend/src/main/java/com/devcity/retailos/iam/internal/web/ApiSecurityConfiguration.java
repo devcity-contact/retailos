@@ -64,7 +64,11 @@ class ApiSecurityConfiguration {
   static final String JWKS = "/api/v1/.well-known/jwks.json";
 
   static final String[] SIGN_IN = {
-    "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/devices/enroll"
+    "/api/v1/auth/login",
+    "/api/v1/auth/refresh",
+    "/api/v1/devices/enroll",
+    "/api/v1/auth/password-reset",
+    "/api/v1/auth/password-reset/confirm"
   };
 
   @Bean

@@ -74,6 +74,17 @@ public class RefreshTokenRepository {
         == 1;
   }
 
+  /** Revokes every token of the person still in use, in every family; how many. */
+  public int revokeAllOf(UUID userId, Instant at) {
+    return jdbc.sql(
+            "update refresh_token set revoked_at = :at where tenant_id = "
+                + CURRENT_SHOP
+                + " and user_id = :user and revoked_at is null")
+        .param("at", OffsetDateTime.ofInstant(at, ZoneOffset.UTC))
+        .param("user", userId)
+        .update();
+  }
+
   /** Revokes every token of the family still in use; how many. */
   public int revokeFamily(UUID familyId, Instant at) {
     return jdbc.sql(

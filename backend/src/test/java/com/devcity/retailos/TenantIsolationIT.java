@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
+import com.devcity.retailos.iam.internal.repository.AccountLinkRepository;
 import com.devcity.retailos.iam.internal.repository.RefreshTokenRepository;
 import com.devcity.retailos.iam.internal.repository.SignInRepository;
 import com.devcity.retailos.iam.internal.repository.TokenVersionRepository;
@@ -70,6 +71,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   /** The repositories with a case below. */
   static final Set<Class<?>> REPOSITORIES_WITH_A_CASE =
       Set.of(
+          AccountLinkRepository.class,
           BrandRepository.class,
           RefreshTokenRepository.class,
           SignInRepository.class,
@@ -94,6 +96,10 @@ class TenantIsolationIT extends WebIntegrationTest {
           "POST /api/v1/auth/logout",
           "own sign-in: revokes only the caller's own token family, in the caller's shop"
               + " (RefreshIT)",
+          "POST /api/v1/auth/password-reset",
+          "public: always 202; the link goes only to the e-mail's own account (PasswordResetIT)",
+          "POST /api/v1/auth/password-reset/confirm",
+          "public: the link's token is found only in its own shop (accountLinksAnotherShop...)",
           "POST /api/v1/auth/refresh",
           "public: the cookie's token is found only in its own shop (refreshTokensAnotherShop...)",
           "GET /api/v1/test-isolation/brands",
@@ -136,6 +142,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired TwoStepRepository twoSteps;
   @Autowired RefreshTokenRepository refreshTokens;
   @Autowired TokenVersionRepository tokenVersions;
+  @Autowired AccountLinkRepository accountLinks;
 
   TestShop pharmacy;
   UUID pharmacyBatch;
@@ -384,6 +391,35 @@ class TenantIsolationIT extends WebIntegrationTest {
         .param("id", user)
         .query(Integer.class)
         .single();
+  }
+
+  @Test
+  void accountLinksAnotherShopCanNeitherFindNorUseThisShops() {
+    owner
+        .sql(
+            "insert into account_link (tenant_id, user_id, purpose, token_hash, expires_at) values"
+                + " (:t, :u, 'PASSWORD_RESET', 'pharmacy-link-hash', now() + interval '1 hour')")
+        .param("t", pharmacy.tenant())
+        .param("u", pharmacyManager)
+        .update();
+
+    Optional<?> found =
+        asApp(
+            grocer,
+            db ->
+                accountLinks.find(
+                    "pharmacy-link-hash", AccountLinkRepository.Purpose.PASSWORD_RESET));
+    boolean made =
+        asApp(
+            grocer,
+            db ->
+                accountLinks.madeSince(
+                    pharmacyManager,
+                    AccountLinkRepository.Purpose.PASSWORD_RESET,
+                    Instant.parse("2020-01-01T00:00:00Z")));
+
+    assertThat(found).isEmpty();
+    assertThat(made).isFalse();
   }
 
   @Test
