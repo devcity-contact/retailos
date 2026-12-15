@@ -93,6 +93,8 @@ jobs:
         run: bash infra/ci/openapi-breaking.sh "$BASE"
       # The endpoints page (../Doc/endpoints.html) against the OpenAPI documents (CORE-15).
       - run: python3 -I infra/ci/endpoint-list-test.py && bash infra/ci/endpoint-list.sh
+      # The permission matrix (../Doc/security.html#rbac) against the shared test vectors (AUTZ-08).
+      - run: python3 -I infra/ci/permission-matrix-test.py && bash infra/ci/permission-matrix.sh
       - if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
         run: bash infra/ci/gradle-cache-ready.sh backend
       - name: Save the Gradle cache
