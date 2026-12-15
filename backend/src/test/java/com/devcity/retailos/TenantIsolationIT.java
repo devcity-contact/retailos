@@ -34,7 +34,11 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.stereotype.Repository;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.util.ClassUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -55,6 +59,11 @@ import tools.jackson.databind.json.JsonMapper;
  * calls it with the grocer's token for the pharmacy's data, expecting {@code 404}, {@code 403} or
  * nothing of the pharmacy's, and its {@code "METHOD /path"} in {@link #ENDPOINTS}, with the test's
  * name, or with why it holds no shop's data.
+ *
+ * <p>The application logs in as production's does: every connection of its pool switches to {@code
+ * retailos_app} (DB-02), so row-level security applies to the endpoints as it would in production
+ * (the owner login other tests use skips it). Flyway keeps the owner login, and this test writes
+ * its set-up rows through {@link #owner}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class TenantIsolationIT extends IntegrationTest {
@@ -99,6 +108,19 @@ class TenantIsolationIT extends IntegrationTest {
 
   static final JsonMapper JSON = JsonMapper.builder().build();
 
+  @DynamicPropertySource
+  static void asTheApplicationsRole(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.hikari.connection-init-sql", () -> "set role retailos_app");
+    registry.add("spring.flyway.user", POSTGRES::getUsername);
+    registry.add("spring.flyway.password", POSTGRES::getPassword);
+  }
+
+  /** The owner login, for rows a test sets up; the application's own login can't write them. */
+  static final JdbcClient owner =
+      JdbcClient.create(
+          new DriverManagerDataSource(
+              POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+
   @LocalServerPort int port;
 
   @Autowired ApplicationContext context;
@@ -115,20 +137,26 @@ class TenantIsolationIT extends IntegrationTest {
 
   @BeforeEach
   void twoShops() {
-    pharmacy = aShop("City Pharmacy & Mart");
+    pharmacy = TestShop.create(owner, "City Pharmacy & Mart", "CMB01");
     pharmacyBatch =
         pharmacy.batch(pharmacy.product("Paracetamol 500mg").create()).lot("B-1001").create();
     pharmacyManager = pharmacy.user("Nimal Perera");
     pharmacy.grant(pharmacyManager, pharmacy.role("Manager", "sale.discount.override"), null);
-    jdbc.sql("insert into brand (tenant_id, name) values (:t, 'Panadol')")
+    owner
+        .sql("insert into brand (tenant_id, name) values (:t, 'Panadol')")
         .param("t", pharmacy.tenant())
         .update();
-    jdbc.sql(
+    owner
+        .sql(
             "insert into tenant_module (tenant_id, module_key, enabled)"
                 + " values (:t, 'PHARMACY', true)")
         .param("t", pharmacy.tenant())
         .update();
-    grocer = newShop("Hill Grocers");
+    grocer =
+        owner
+            .sql("insert into tenant (name) values ('Hill Grocers') returning id")
+            .query(UUID.class)
+            .single();
   }
 
   // ---- The registers -------------------------------------------------------------------------
@@ -227,7 +255,7 @@ class TenantIsolationIT extends IntegrationTest {
             asApp(
                 grocer,
                 db -> {
-                  ledger.append(receipt(pharmacyBatch, null));
+                  ledger.append(receipt(pharmacyBatch, pharmacyManager));
                   return null;
                 }))
         .isInstanceOf(EmptyResultDataAccessException.class);
