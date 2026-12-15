@@ -42,7 +42,10 @@ public enum IamError implements ErrorCode {
    * An e-mailed link (password reset, invitation) that is unknown, already used, replaced by a
    * newer one, or expired (AUTN-14, AUTN-15).
    */
-  LINK_INVALID("AUTH-009", HttpStatus.BAD_REQUEST);
+  LINK_INVALID("AUTH-009", HttpStatus.BAD_REQUEST),
+
+  /** A staff PIN that doesn't match, or someone without one (AUTN-16). */
+  WRONG_PIN("AUTH-010", HttpStatus.UNAUTHORIZED);
 
   private final String code;
   private final HttpStatus status;

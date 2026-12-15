@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
 import com.devcity.retailos.iam.internal.repository.AccountLinkRepository;
+import com.devcity.retailos.iam.internal.repository.PinRepository;
 import com.devcity.retailos.iam.internal.repository.RefreshTokenRepository;
 import com.devcity.retailos.iam.internal.repository.SignInRepository;
 import com.devcity.retailos.iam.internal.repository.TokenVersionRepository;
@@ -73,6 +74,7 @@ class TenantIsolationIT extends WebIntegrationTest {
       Set.of(
           AccountLinkRepository.class,
           BrandRepository.class,
+          PinRepository.class,
           RefreshTokenRepository.class,
           SignInRepository.class,
           StockLedgerRepository.class,
@@ -155,6 +157,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired RefreshTokenRepository refreshTokens;
   @Autowired TokenVersionRepository tokenVersions;
   @Autowired AccountLinkRepository accountLinks;
+  @Autowired PinRepository pins;
 
   TestShop pharmacy;
   UUID pharmacyBatch;
@@ -432,6 +435,20 @@ class TenantIsolationIT extends WebIntegrationTest {
 
     assertThat(found).isEmpty();
     assertThat(made).isFalse();
+  }
+
+  @Test
+  void pinsAnotherShopCanNeitherReadNorSetThisShops() {
+    owner
+        .sql("update app_user set pin_hash = '$argon2id$v=19$m=65536,t=3,p=1$x$y' where id = :id")
+        .param("id", pharmacyManager)
+        .update();
+
+    Optional<String> hash = asApp(grocer, db -> pins.pinHash(pharmacyManager));
+    boolean set = asApp(grocer, db -> pins.replacePinHash(pharmacyManager, "changed"));
+
+    assertThat(hash).isEmpty();
+    assertThat(set).isFalse();
   }
 
   @Test
