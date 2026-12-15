@@ -39,6 +39,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.stereotype.Repository;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ClassUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -97,8 +98,11 @@ class TenantIsolationIT extends IntegrationTest {
         this.brands = brands;
       }
 
+      // Read-only and in a transaction, as a service is: outside one no shop is set, and a query
+      // sees nothing at all (TenantTransactionManager, TNT-02).
       @GetMapping("/api/v1/test-isolation/brands")
-      List<String> names() {
+      @Transactional(readOnly = true)
+      public List<String> names() {
         return brands.findByArchivedAtIsNullOrderByName().stream()
             .map(brand -> brand.getName())
             .toList();
