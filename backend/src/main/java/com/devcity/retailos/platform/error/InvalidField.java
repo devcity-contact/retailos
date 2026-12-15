@@ -40,6 +40,12 @@ public record InvalidField(String field, String code, List<Object> args) {
   /** A name another record of the shop already has, such as a role's (AUTZ-02). */
   public static final String NAME_TAKEN = "NAME_TAKEN";
 
+  /**
+   * An e-mail address another account already signs in with: one shop per e-mail (AUTN-07), so a
+   * person invited twice, to this shop or another, is refused (AUTZ-07).
+   */
+  public static final String EMAIL_TAKEN = "EMAIL_TAKEN";
+
   /** Every code; {@code ErrorCatalogTest} checks each has its message. */
   public static final List<String> CODES =
       List.of(
@@ -58,7 +64,8 @@ public record InvalidField(String field, String code, List<Object> args) {
           BREACHED_PASSWORD,
           PIN_FORMAT,
           PIN_TOO_SIMPLE,
-          NAME_TAKEN);
+          NAME_TAKEN,
+          EMAIL_TAKEN);
 
   public InvalidField {
     Objects.requireNonNull(field, "field");

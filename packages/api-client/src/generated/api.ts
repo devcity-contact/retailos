@@ -228,6 +228,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listUsers"];
+        put?: never;
+        post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getUser"];
+        put: operations["changeUser"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deactivateUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setUserPin"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -241,6 +305,10 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        ChangeUserRequest: {
+            fullName: string;
+            roles: components["schemas"]["RoleGrantRequest"][];
         };
         ConfirmRequest: {
             code: string;
@@ -260,6 +328,13 @@ export interface components {
             /** @description In the caller's language. */
             message: string;
         };
+        HeldRoleView: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            roleId?: string;
+            roleName?: string;
+        };
         JwkSetView: {
             keys?: components["schemas"]["JwkView"][];
         };
@@ -272,12 +347,27 @@ export interface components {
             x?: string;
             y?: string;
         };
+        NewUserRequest: {
+            /** Format: email */
+            email?: string;
+            fullName: string;
+            language?: string;
+            roles: components["schemas"]["RoleGrantRequest"][];
+        };
+        PageUserAccountView: {
+            items?: components["schemas"]["UserAccountView"][];
+            last?: boolean;
+            nextCursor?: string;
+        };
         PermissionView: {
             /** @enum {string} */
             area?: "SALES" | "CASH" | "STOCK" | "CATALOG" | "CUSTOMERS" | "REPORTS" | "TAX" | "ADMIN";
             description?: string;
             /** @enum {string} */
             key?: "sale.create" | "sale.discount.within_limit" | "sale.discount.override" | "sale.void_open" | "refund.create.within_limit" | "refund.create.above_limit" | "price.override_at_till" | "cash.drawer.no_sale" | "shift.open_close" | "shift.review_variance" | "exception.resolve" | "stock.receive" | "stock.adjust" | "batch.block" | "catalog.edit" | "price.edit" | "customer.edit" | "customer.credit.manage" | "report.view" | "report.view_profit" | "tax.documents.view" | "tax.documents.issue" | "user.manage" | "device.manage" | "tenant.settings" | "tenant.modules" | "audit.view";
+        };
+        PinRequest: {
+            pin: string;
         };
         /** @description An error response: RFC 9457 Problem Details with a stable code. */
         Problem: {
@@ -318,6 +408,12 @@ export interface components {
         };
         ResetRequest: {
             email: string;
+        };
+        RoleGrantRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            roleId: string;
         };
         RoleLimitsRequest: {
             /**
@@ -406,6 +502,18 @@ export interface components {
             tokenType?: string;
             twoStepSetupRequired?: boolean;
             user?: components["schemas"]["UserView"];
+        };
+        UserAccountView: {
+            email?: string;
+            fullName?: string;
+            /** Format: uuid */
+            id?: string;
+            mfaEnabled?: boolean;
+            roles?: components["schemas"]["HeldRoleView"][];
+            /** @enum {string} */
+            status?: "INVITED" | "ACTIVE" | "DEACTIVATED";
+            /** Format: int64 */
+            version?: number;
         };
         UserView: {
             email?: string;
@@ -885,6 +993,205 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoleView"];
                 };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listUsers: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                sort?: string;
+                branchId?: string;
+                status?: "INVITED" | "ACTIVE" | "DEACTIVATED";
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageUserAccountView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewUserRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAccountView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAccountView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeUser: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeUserRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAccountView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deactivateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setUserPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed: Problem Details (RFC 9457). */
             default: {
