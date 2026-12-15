@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.devcity.retailos.WebIntegrationTest;
 import com.devcity.retailos.iam.internal.service.AccessTokens;
+import com.devcity.retailos.platform.web.RequestContext;
 import com.devcity.retailos.testdata.TestShop;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -14,6 +15,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -26,6 +30,8 @@ class RolesIT extends WebIntegrationTest {
   static final JsonMapper JSON = JsonMapper.builder().build();
 
   @Autowired AccessTokens tokens;
+  @Autowired PlatformTransactionManager transactionManager;
+  @Autowired JdbcClient jdbc;
 
   TestShop shop;
   UUID colombo;
@@ -39,11 +45,16 @@ class RolesIT extends WebIntegrationTest {
   void aShopWithItsBuiltInRoles() {
     shop = TestShop.create(WebIntegrationTest.owner, "Roles shop " + UUID.randomUUID(), "CMB01");
     colombo = shop.branch();
-    WebIntegrationTest.owner
-        .sql("select seed_tenant_reference_data(:t)")
-        .param("t", shop.tenant())
-        .query((rs, n) -> n)
-        .list();
+    // The six built-in roles, as at sign-up: the function seeds only the shop the transaction is
+    // set to (TNT-02), so in a transaction for it, committed.
+    RequestContext.forBackgroundWork(shop.tenant())
+        .run(() ->
+            new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status ->
+                    jdbc.sql("select seed_tenant_reference_data(:t)")
+                        .param("t", shop.tenant())
+                        .query()
+                        .listOfRows()));
     ownerRole = roleNamed("Owner");
     owner = tokenFor(person(ownerRole, null));
     admin = tokenFor(person(shop.role("Office admin", "user.manage", "sale.create"), null));
