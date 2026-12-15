@@ -490,6 +490,7 @@ class TenantIsolationIT extends WebIntegrationTest {
             db -> userRoles.branchesWithPermission(pharmacyManager, "sale.discount.override"));
     List<RoleAssignment> held = asApp(grocer, db -> userRoles.assignmentsOf(pharmacyManager));
     boolean exists = asApp(grocer, db -> userRoles.userExists(pharmacyManager));
+    Optional<Boolean> active = asApp(grocer, db -> userRoles.active(pharmacyManager));
     int managers = asApp(grocer, db -> userRoles.everyBranchUserManagers());
     boolean removed =
         asApp(
@@ -501,6 +502,7 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(branches).isEmpty();
     assertThat(held).isEmpty();
     assertThat(exists).isFalse();
+    assertThat(active).isEmpty();
     assertThat(managers).isZero();
     assertThat(removed).isFalse();
   }
