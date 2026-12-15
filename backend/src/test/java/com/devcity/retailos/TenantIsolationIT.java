@@ -1,0 +1,296 @@
+package com.devcity.retailos;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.devcity.retailos.catalog.internal.repository.BrandRepository;
+import com.devcity.retailos.iam.internal.repository.UserRoleRepository;
+import com.devcity.retailos.iam.internal.service.AccessTokens;
+import com.devcity.retailos.inventory.internal.model.NewStockMovement;
+import com.devcity.retailos.inventory.internal.repository.StockLedgerRepository;
+import com.devcity.retailos.platform.money.Money;
+import com.devcity.retailos.platform.money.Quantity;
+import com.devcity.retailos.tenancy.internal.repository.TenantRepository;
+import com.devcity.retailos.testdata.TestShop;
+import java.lang.reflect.Proxy;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationContext;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.stereotype.Repository;
+import org.springframework.util.ClassUtils;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * TNT-06 (INV-01, ../Doc/security.html#tenant-isolation): every repository, and every REST endpoint
+ * under {@code /api} and {@code /sync}, used by another shop finds nothing of this shop's, or is
+ * refused. It grows with the application: the repositories and endpoints are read from the running
+ * application, and one without a case here fails {@link #everyRepositoryHasACase} or {@link
+ * #everyEndpointHasACase}. Tables are swept the same way, from the database, by {@code
+ * RowLevelSecuritySmokeIT} (TEST-04), so a new table is covered without an entry here.
+ *
+ * <p>Adding a repository: a test below that sets this shop's data up and calls it as {@link
+ * #grocer}, and its class in {@link #REPOSITORIES_WITH_A_CASE}. Adding an endpoint: a test that
+ * calls it with the grocer's token for the pharmacy's data, expecting {@code 404}, {@code 403} or
+ * nothing of the pharmacy's, and its {@code "METHOD /path"} in {@link #ENDPOINTS}, with the test's
+ * name, or with why it holds no shop's data.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class TenantIsolationIT extends IntegrationTest {
+
+  /** The repositories with a case below. */
+  static final Set<Class<?>> REPOSITORIES_WITH_A_CASE =
+      Set.of(
+          BrandRepository.class,
+          StockLedgerRepository.class,
+          TenantRepository.class,
+          UserRoleRepository.class);
+
+  /** Every endpoint under /api and /sync, and the test that covers it or why it needs none. */
+  static final Map<String, String> ENDPOINTS =
+      Map.of(
+          "GET /api/v1/.well-known/jwks.json",
+          "public: the signing keys' public halves, the same for every shop",
+          "GET /api/v1/test-isolation/brands",
+          "test: anotherShopsTokenListsNoneOfThisShopsBrands");
+
+  /** A stand-in for a list endpoint, until the catalog's own arrive (CAT tasks). */
+  @TestConfiguration
+  static class Probe {
+
+    @RestController
+    static class Brands {
+
+      private final BrandRepository brands;
+
+      Brands(BrandRepository brands) {
+        this.brands = brands;
+      }
+
+      @GetMapping("/api/v1/test-isolation/brands")
+      List<String> names() {
+        return brands.findByArchivedAtIsNullOrderByName().stream()
+            .map(brand -> brand.getName())
+            .toList();
+      }
+    }
+  }
+
+  static final JsonMapper JSON = JsonMapper.builder().build();
+
+  @LocalServerPort int port;
+
+  @Autowired ApplicationContext context;
+  @Autowired AccessTokens tokens;
+  @Autowired BrandRepository brands;
+  @Autowired StockLedgerRepository ledger;
+  @Autowired TenantRepository tenants;
+  @Autowired UserRoleRepository userRoles;
+
+  TestShop pharmacy;
+  UUID pharmacyBatch;
+  UUID pharmacyManager;
+  UUID grocer;
+
+  @BeforeEach
+  void twoShops() {
+    pharmacy = aShop("City Pharmacy & Mart");
+    pharmacyBatch =
+        pharmacy.batch(pharmacy.product("Paracetamol 500mg").create()).lot("B-1001").create();
+    pharmacyManager = pharmacy.user("Nimal Perera");
+    pharmacy.grant(pharmacyManager, pharmacy.role("Manager", "sale.discount.override"), null);
+    jdbc.sql("insert into brand (tenant_id, name) values (:t, 'Panadol')")
+        .param("t", pharmacy.tenant())
+        .update();
+    jdbc.sql(
+            "insert into tenant_module (tenant_id, module_key, enabled)"
+                + " values (:t, 'PHARMACY', true)")
+        .param("t", pharmacy.tenant())
+        .update();
+    grocer = newShop("Hill Grocers");
+  }
+
+  // ---- The registers -------------------------------------------------------------------------
+
+  @Test
+  void everyRepositoryHasACase() {
+    Set<String> found = new TreeSet<>();
+    context
+        .getBeansWithAnnotation(Repository.class)
+        .values()
+        .forEach(bean -> found.add(name(bean)));
+    context
+        .getBeansOfType(org.springframework.data.repository.Repository.class)
+        .values()
+        .forEach(bean -> found.add(name(bean)));
+    found.removeIf(name -> !name.startsWith("com.devcity.retailos."));
+
+    assertThat(found)
+        .as("repositories, each needing a cross-shop case in TenantIsolationIT")
+        .isEqualTo(
+            REPOSITORIES_WITH_A_CASE.stream()
+                .map(Class::getName)
+                .collect(Collectors.toCollection(TreeSet::new)));
+  }
+
+  @Test
+  void everyEndpointHasACase() {
+    Set<String> found = new TreeSet<>();
+    context
+        .getBeansOfType(RequestMappingHandlerMapping.class)
+        .values()
+        .forEach(mapping -> mapping.getHandlerMethods().keySet().forEach(info -> add(info, found)));
+    found.removeIf(endpoint -> !endpoint.contains(" /api/") && !endpoint.contains(" /sync/"));
+
+    assertThat(found)
+        .as("endpoints, each needing a cross-shop case in TenantIsolationIT")
+        .isEqualTo(new TreeSet<>(ENDPOINTS.keySet()));
+  }
+
+  /** The repository's own class or interface, behind Spring's proxies. */
+  static String name(Object bean) {
+    if (Proxy.isProxyClass(bean.getClass())) {
+      return Arrays.stream(ClassUtils.getAllInterfaces(bean))
+          .map(Class::getName)
+          .filter(name -> name.startsWith("com.devcity.retailos."))
+          .findFirst()
+          .orElse(bean.getClass().getName());
+    }
+    return ClassUtils.getUserClass(bean).getName();
+  }
+
+  static void add(RequestMappingInfo info, Set<String> found) {
+    Set<String> methods =
+        info.getMethodsCondition().getMethods().isEmpty()
+            ? Set.of("ANY")
+            : info.getMethodsCondition().getMethods().stream()
+                .map(Enum::name)
+                .collect(Collectors.toSet());
+    for (String method : methods) {
+      for (String path : info.getPatternValues()) {
+        found.add(method + " " + path);
+      }
+    }
+  }
+
+  // ---- Repositories, as another shop ---------------------------------------------------------
+
+  @Test
+  void brandsAnotherShopFindsNoneOfThisShops() {
+    List<String> seen =
+        asApp(
+            grocer,
+            db ->
+                brands.findAll().stream()
+                    .map(brand -> brand.getName())
+                    .filter("Panadol"::equals)
+                    .toList());
+
+    assertThat(seen).isEmpty();
+  }
+
+  @Test
+  void stockAnotherShopCanNeitherSeeNorMoveThisShopsBatch() {
+    Quantity onHand =
+        asApp(
+            pharmacy.tenant(),
+            db -> {
+              ledger.append(receipt(pharmacyBatch, pharmacyManager));
+              return ledger.onHand(pharmacyBatch);
+            });
+    assertThat(onHand).isEqualTo(Quantity.of("10"));
+
+    Quantity seenByTheGrocer = asApp(grocer, db -> ledger.onHand(pharmacyBatch));
+    assertThat(seenByTheGrocer).isEqualTo(Quantity.of("0"));
+    assertThatThrownBy(() ->
+            asApp(
+                grocer,
+                db -> {
+                  ledger.append(receipt(pharmacyBatch, null));
+                  return null;
+                }))
+        .isInstanceOf(EmptyResultDataAccessException.class);
+  }
+
+  @Test
+  void tenantAnotherShopSeesOnlyItsOwnStatusAndModules() {
+    List<String> modules = asApp(grocer, db -> tenants.enabledModules());
+
+    assertThat(modules).doesNotContain("PHARMACY");
+    Optional<String> status = asApp(grocer, db -> tenants.status());
+    assertThat(status).hasValue("TRIAL");
+  }
+
+  @Test
+  void rolesAnotherShopFindsNoneOfThisShopsGrants() {
+    List<UUID> branches =
+        asApp(
+            grocer,
+            db -> userRoles.branchesWithPermission(pharmacyManager, "sale.discount.override"));
+
+    assertThat(branches).isEmpty();
+  }
+
+  // ---- Endpoints, with another shop's token --------------------------------------------------
+
+  @Test
+  void anotherShopsTokenListsNoneOfThisShopsBrands() throws Exception {
+    HttpResponse<String> own = get("/api/v1/test-isolation/brands", pharmacy.tenant());
+    HttpResponse<String> foreign = get("/api/v1/test-isolation/brands", grocer);
+
+    assertThat(own.statusCode()).isEqualTo(200);
+    assertThat(JSON.readTree(own.body()).toString()).contains("Panadol");
+    assertThat(foreign.statusCode()).isEqualTo(200);
+    assertThat(JSON.readTree(foreign.body())).isEmpty();
+  }
+
+  /** A GET with a token for someone at the shop. */
+  HttpResponse<String> get(String path, UUID shop) throws Exception {
+    String token =
+        tokens
+            .issue(new AccessTokens.Subject(UUID.randomUUID(), shop, null, null, List.of(), 0))
+            .value();
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Accept", "application/json")
+            .header("Authorization", "Bearer " + token)
+            .build();
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+  }
+
+  static NewStockMovement receipt(UUID batch, UUID recordedBy) {
+    return new NewStockMovement(
+        batch,
+        "RECEIPT",
+        Quantity.of("10"),
+        Money.of("42.5"),
+        "TEST",
+        UUID.randomUUID(),
+        null,
+        Instant.parse("2026-12-15T09:00:00Z"),
+        recordedBy);
+  }
+}
