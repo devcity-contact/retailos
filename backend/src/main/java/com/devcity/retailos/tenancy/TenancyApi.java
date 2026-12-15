@@ -13,6 +13,9 @@ public interface TenancyApi {
   /** The current shop's status (TNT-04); empty without a shop, or for a shop that doesn't exist. */
   Optional<TenantStatus> status();
 
+  /** The current shop's legal name, as on its tax documents; empty without a shop. */
+  Optional<String> name();
+
   /**
    * Whether the current shop has switched on an optional module (dd:tenant_module), such as {@code
    * PHARMACY} or {@code GROCERY}. Extensions check it before showing their screens or applying

@@ -83,27 +83,39 @@ class TenantIsolationIT extends WebIntegrationTest {
 
   /** Every endpoint under /api and /sync, and the test that covers it or why it needs none. */
   static final Map<String, String> ENDPOINTS =
-      Map.of(
-          "GET /api/v1/.well-known/jwks.json",
-          "public: the signing keys' public halves, the same for every shop",
-          "POST /api/v1/auth/login",
-          "public: answers with a shop's data only to its account's password (SignInIT)",
-          "POST /api/v1/auth/mfa/setup",
-          "own account: the token's user in the token's shop"
-              + " (twoStepAnotherShopsTokenCantTouchThisShopsPerson)",
-          "POST /api/v1/auth/mfa/confirm",
-          "own account: the token's user in the token's shop, as setup",
-          "POST /api/v1/auth/logout",
-          "own sign-in: revokes only the caller's own token family, in the caller's shop"
-              + " (RefreshIT)",
-          "POST /api/v1/auth/password-reset",
-          "public: always 202; the link goes only to the e-mail's own account (PasswordResetIT)",
-          "POST /api/v1/auth/password-reset/confirm",
-          "public: the link's token is found only in its own shop (accountLinksAnotherShop...)",
-          "POST /api/v1/auth/refresh",
-          "public: the cookie's token is found only in its own shop (refreshTokensAnotherShop...)",
-          "GET /api/v1/test-isolation/brands",
-          "test: anotherShopsTokenListsNoneOfThisShopsBrands");
+      Map.ofEntries(
+          Map.entry(
+              "GET /api/v1/.well-known/jwks.json",
+              "public: the signing keys' public halves, the same for every shop"),
+          Map.entry(
+              "GET /api/v1/test-isolation/brands",
+              "test: anotherShopsTokenListsNoneOfThisShopsBrands"),
+          Map.entry(
+              "POST /api/v1/auth/invitations/accept",
+              "public: the link's token is found only in its own shop (InvitationIT)"),
+          Map.entry(
+              "POST /api/v1/auth/login",
+              "public: answers with a shop's data only to its account's password (SignInIT)"),
+          Map.entry(
+              "POST /api/v1/auth/logout",
+              "own sign-in: revokes only the caller's own token family, in the caller's shop"),
+          Map.entry(
+              "POST /api/v1/auth/mfa/confirm",
+              "own account: the token's user in the token's shop, as setup"),
+          Map.entry(
+              "POST /api/v1/auth/mfa/setup", "own account: the token's user in the token's shop"),
+          Map.entry(
+              "POST /api/v1/auth/password-reset",
+              "public: always 202; the link goes only to the e-mail's own account"
+                  + " (PasswordResetIT)"),
+          Map.entry(
+              "POST /api/v1/auth/password-reset/confirm",
+              "public: the link's token is found only in its own shop"
+                  + " (accountLinksAnotherShop...)"),
+          Map.entry(
+              "POST /api/v1/auth/refresh",
+              "public: the cookie's token is found only in its own shop"
+                  + " (refreshTokensAnotherShop...)"));
 
   /** A stand-in for a list endpoint, until the catalog's own arrive (CAT tasks). */
   @TestConfiguration
