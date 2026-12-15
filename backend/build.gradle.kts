@@ -44,6 +44,8 @@ dependencies {
     // Signing keys and the JWKS (AUTN-03), then access tokens (AUTN-04): Nimbus JOSE + JWT, the library
     // Spring Security's resource server uses (tech-stack.html). ES256 needs nothing else.
     implementation(libs.nimbus.jose.jwt)
+    // Rate limits per IP and per user, in this process (AUTN-06, api.html#rate-limits).
+    implementation(libs.bucket4j.core)
     implementation(libs.spring.boot.starter.validation)
     // Liveness and readiness on the management port only, never on the public one (CORE-14).
     implementation(libs.spring.boot.starter.actuator)

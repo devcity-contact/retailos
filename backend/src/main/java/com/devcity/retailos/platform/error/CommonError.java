@@ -19,6 +19,10 @@ public enum CommonError implements ErrorCode {
   CHANGED("REQ-006", HttpStatus.PRECONDITION_FAILED),
   /** A {@code PUT} or {@code PATCH} without {@code If-Match} (CORE-07). */
   VERSION_REQUIRED("REQ-007", HttpStatus.PRECONDITION_REQUIRED),
+  /**
+   * Over a rate limit (AUTN-06, api.html#rate-limits); {@code Retry-After} says when to try again.
+   */
+  TOO_MANY_REQUESTS("REQ-008", HttpStatus.TOO_MANY_REQUESTS),
   /** A bug or an outage: the details are only in the log, found by the request id. */
   UNEXPECTED("SYS-001", HttpStatus.INTERNAL_SERVER_ERROR),
   UNAVAILABLE("SYS-002", HttpStatus.SERVICE_UNAVAILABLE);
