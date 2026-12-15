@@ -44,7 +44,7 @@ if ! MSYS_NO_PATHCONV=1 timeout 120 docker run --rm --name "$name-migrate" --net
   -e DB_URL="jdbc:postgresql://$name-db:5432/retailos" \
   -e DB_MIGRATION_USER=retailos -e DB_MIGRATION_PASSWORD=smoke-test \
   -e DB_USER=retailos_app -e DB_PASSWORD="$app_password" \
-  -e ADMIN_ORIGIN=https://admin.smoke-test.invalid -e JWT_SIGNING_KEY="$signing_key" -e MFA_ENCRYPTION_KEY="$mfa_key" \
+  -e ADMIN_ORIGIN=https://admin.smoke-test.invalid -e JWT_SIGNING_KEY="$signing_key" -e MFA_ENCRYPTION_KEY="$mfa_key" -e MAIL_PASSWORD= \
   "$BACKEND_IMAGE" >"$migrate_log" 2>&1; then
   tail -40 "$migrate_log"
   fail "the migration step didn't end successfully within 120 seconds."
@@ -58,7 +58,7 @@ docker run -d --name "$name-app" --network "$name" -p 127.0.0.1::8080 \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
   -e SPRING_PROFILES_ACTIVE=staging \
   -e DB_URL="jdbc:postgresql://$name-db:5432/retailos" -e DB_USER=retailos_app -e DB_PASSWORD="$app_password" \
-  -e ADMIN_ORIGIN=https://admin.smoke-test.invalid -e JWT_SIGNING_KEY="$signing_key" -e MFA_ENCRYPTION_KEY="$mfa_key" \
+  -e ADMIN_ORIGIN=https://admin.smoke-test.invalid -e JWT_SIGNING_KEY="$signing_key" -e MFA_ENCRYPTION_KEY="$mfa_key" -e MAIL_PASSWORD= \
   "$BACKEND_IMAGE" >/dev/null
 
 started=false

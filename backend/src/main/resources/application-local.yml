@@ -24,5 +24,12 @@ springdoc:
 
 retailos:
   environment: local
+  mail:
+    # Mailpit in docker compose catches every e-mail: read them at http://localhost:8025 (AUTN-13).
+    from: RetailOS (local) <no-reply@retailos.local>
+    smtp:
+      host: ${MAIL_HOST:localhost}
+      port: ${SMTP_PORT:1025}
+      starttls: false
   web:
     allowed-origins: http://localhost:5173
