@@ -79,11 +79,12 @@ class TokenVersionTriggersIT extends IntegrationTest {
 
     assertThat(versionAfter(nimal, grant)).isEqualTo(1);
     assertThat(versionAfter(kumari, grant.replace("price.edit", "stock.receive"))).isZero();
+    // Each step runs in its own rolled-back transaction: take away a permission the role has.
     assertThat(
             versionAfter(
                 nimal,
                 "delete from role_permission where role_id = :manager and permission ="
-                    + " 'price.edit'"))
+                    + " 'sale.discount.override'"))
         .isEqualTo(1);
   }
 
