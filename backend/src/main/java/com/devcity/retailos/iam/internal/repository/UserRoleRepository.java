@@ -3,6 +3,7 @@ package com.devcity.retailos.iam.internal.repository;
 import com.devcity.retailos.iam.Permission;
 import com.devcity.retailos.iam.internal.model.RoleAssignment;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -64,6 +65,19 @@ public class UserRoleRepository {
         .param("user", userId)
         .query(RoleAssignment.class)
         .list();
+  }
+
+  /**
+   * Whether the user is turned on, if they are one of the current shop's and not archived; empty if
+   * not.
+   */
+  public Optional<Boolean> active(UUID userId) {
+    return jdbc.sql(
+            "select active from app_user where tenant_id = %s and id = :id and archived_at is null"
+                .formatted(CURRENT_SHOP))
+        .param("id", userId)
+        .query(Boolean.class)
+        .optional();
   }
 
   /** Whether the user is one of the current shop's and not archived. */

@@ -30,4 +30,26 @@ public interface IamApi {
    * RoleLimits#STRICTEST} for a user who holds none, is turned off or is archived.
    */
   RoleLimits limitsIn(UUID userId, UUID branchId);
+
+  /**
+   * A manager approves someone else's action on a register with their PIN, online (AUTZ-06): a
+   * discount, refund or adjustment above that person's limits, a void, a no-sale. The service
+   * asking records {@code approverId} with the action; the audit entry names both.
+   *
+   * @param deviceId the register the PIN was typed on: five wrong PINs in a row lock it for five
+   *     minutes, for everyone (AUTN-16)
+   * @param permission what the approver needs in the branch, e.g. {@code sale.discount.override}
+   * @throws com.devcity.retailos.platform.error.TooManyRequestsException the register is locked
+   * @throws com.devcity.retailos.platform.error.DomainException {@code 401 AUTH-010} for a wrong
+   *     PIN, or an approver without one; {@code 403 AUTH-003} naming the permission if the approver
+   *     doesn't hold it in the branch
+   */
+  void approve(UUID deviceId, UUID approverId, String pin, UUID branchId, Permission permission);
+
+  /**
+   * Whether an approval a register recorded offline holds, when its fact syncs (AUTZ-06). The
+   * register checked the PIN against the hash it had; this checks the approver against the shop as
+   * it is now. Never throws for the approval itself: a synced fact is accepted either way (INV-02).
+   */
+  ApprovalReview review(UUID approverId, UUID branchId, Permission permission);
 }
