@@ -2,6 +2,7 @@ package com.devcity.retailos.tenancy;
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * What other modules may ask about the current shop (INV-08): the shop is the one in the {@code
@@ -26,4 +27,10 @@ public interface TenancyApi {
 
   /** The keys of the optional modules the current shop has switched on, e.g. {@code [PHARMACY]}. */
   Set<String> enabledModules();
+
+  /**
+   * Whether the branch is one of the current shop's, and not archived: a role can be given for it
+   * (AUTZ-03). {@code false} without a shop, and for another shop's branch.
+   */
+  boolean branchOpen(UUID branchId);
 }

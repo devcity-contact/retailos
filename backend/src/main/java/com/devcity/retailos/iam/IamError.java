@@ -54,7 +54,13 @@ public enum IamError implements ErrorCode {
   WRONG_PIN("AUTH-010", HttpStatus.UNAUTHORIZED),
 
   /** A built-in role is changed: they are copied, never edited (AUTZ-02, dd:role). */
-  ROLE_BUILT_IN("AUTH-011", HttpStatus.CONFLICT);
+  ROLE_BUILT_IN("AUTH-011", HttpStatus.CONFLICT),
+
+  /**
+   * A change would leave the shop with nobody who manages users in every branch, and so nobody who
+   * could put it right (AUTZ-03).
+   */
+  LAST_USER_MANAGER("AUTH-012", HttpStatus.CONFLICT);
 
   private final String code;
   private final HttpStatus status;
