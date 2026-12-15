@@ -35,7 +35,8 @@ class SignInController {
       produces = MediaType.APPLICATION_JSON_VALUE)
   ResponseEntity<SignedInView> login(@Valid @RequestBody SignInRequest request) {
     SignInService.SignedIn signedIn =
-        signIn.signIn(request.email(), request.password(), request.totpCode());
+        signIn.signIn(
+            request.email(), request.password(), request.totpCode(), request.recoveryCode());
     SignedInProfile profile = signedIn.profile();
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
@@ -48,7 +49,8 @@ class SignInController {
                 profile.tenantId(),
                 profile.branches().stream()
                     .map(branch -> new BranchView(branch.id(), branch.code(), branch.name()))
-                    .toList()));
+                    .toList(),
+                signedIn.twoStepSetupOnly()));
   }
 
   /**
@@ -58,11 +60,14 @@ class SignInController {
    * @param password the password, as typed
    * @param totpCode the 6-digit code from the authenticator app, for an account with two-step
    *     sign-in (AUTN-08)
+   * @param recoveryCode one of the account's recovery codes, instead of totpCode when the phone is
+   *     lost; each works once
    */
   record SignInRequest(
       @NotBlank @Size(max = 254) String email,
       @NotBlank @Size(max = 1024) String password,
-      @Pattern(regexp = "\\d{6}") String totpCode) {
+      @Pattern(regexp = "\\d{6}") String totpCode,
+      @Size(max = 32) String recoveryCode) {
 
     @Override
     public String toString() {
@@ -80,6 +85,8 @@ class SignInController {
    * @param user who signed in
    * @param tenantId their shop
    * @param branches the branches they work in
+   * @param twoStepSetupRequired their role requires two-step sign-in and it isn't set up: the token
+   *     works only for setting it up; sign in again afterwards
    */
   record SignedInView(
       String accessToken,
@@ -87,7 +94,8 @@ class SignInController {
       Instant expiresAt,
       UserView user,
       UUID tenantId,
-      List<BranchView> branches) {}
+      List<BranchView> branches,
+      boolean twoStepSetupRequired) {}
 
   /**
    * The person who signed in.

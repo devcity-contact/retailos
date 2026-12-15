@@ -50,7 +50,7 @@ class ContextFilterTest {
 
   @Test
   void theRequestRunsAsTheTokensShopUserAndBranch() throws Exception {
-    SignedInUser signedIn = new SignedInUser(user, shop, branch, null, List.of(), 0, "jti");
+    SignedInUser signedIn = new SignedInUser(user, shop, branch, null, List.of(), 0, "jti", false);
     Jwt token = Jwt.withTokenValue("t").header("alg", "ES256").subject(user.toString()).build();
     SecurityContextHolder.getContext()
         .setAuthentication(new ApiSecurityConfiguration.SignedInAuthentication(signedIn, token));

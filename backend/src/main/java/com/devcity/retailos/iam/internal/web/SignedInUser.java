@@ -16,6 +16,8 @@ import java.util.UUID;
  * @param roleIds {@code roles}
  * @param tokenVersion {@code ver}, checked against the user's current version by AUTN-12
  * @param tokenId {@code jti}, for logs and audit
+ * @param twoStepSetupOnly the token only sets up two-step sign-in ({@code scp}, AUTN-08); every
+ *     other request is refused
  */
 public record SignedInUser(
     UUID userId,
@@ -24,7 +26,8 @@ public record SignedInUser(
     UUID deviceId,
     List<UUID> roleIds,
     int tokenVersion,
-    String tokenId)
+    String tokenId,
+    boolean twoStepSetupOnly)
     implements Serializable {
 
   public SignedInUser {

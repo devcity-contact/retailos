@@ -19,7 +19,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <p>It runs after {@link ContextFilter}, so the request context has the token's shop and the
  * status is read under row-level security. Requests without a signed-in user (the JWKS, sign-in)
- * pass. Added to the security chain only, never as a {@code @Component}.
+ * pass. A token that only sets up two-step sign-in gets {@code 403 AUTH-007} for anything but the
+ * two setup requests (AUTN-08). Added to the security chain only, never as a {@code @Component}.
  */
 class ClientCheckFilter extends OncePerRequestFilter {
 
@@ -36,7 +37,14 @@ class ClientCheckFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     var authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (authentication != null && authentication.getPrincipal() instanceof SignedInUser) {
+    if (authentication != null && authentication.getPrincipal() instanceof SignedInUser user) {
+      String path = request.getRequestURI().substring(request.getContextPath().length());
+      if (user.twoStepSetupOnly()
+          && !("POST".equals(request.getMethod()) && TwoStepController.PATHS.contains(path))) {
+        // Only two-step setup until it is done (AUTN-08).
+        problems.write(request, response, IamError.TWO_STEP_SETUP_REQUIRED);
+        return;
+      }
       ClientCheckService.Outcome outcome = checks.check();
       switch (outcome) {
         case NO_SUCH_SHOP -> {

@@ -47,6 +47,12 @@ public class AccessTokens {
     this.lifetime = lifetime;
   }
 
+  /** The claim that limits a token to one purpose; absent on an ordinary token. */
+  public static final String SCOPE_CLAIM = "scp";
+
+  /** {@link #SCOPE_CLAIM}'s value on a token that only sets up two-step sign-in (AUTN-08). */
+  public static final String TWO_STEP_SETUP_SCOPE = "two-step-setup";
+
   /** Signs a new access token for the user. */
   public IssuedToken issue(Subject subject) {
     Instant now = calendar.now();
@@ -66,6 +72,9 @@ public class AccessTokens {
     }
     if (subject.deviceId() != null) {
       claims.claim("did", subject.deviceId().toString());
+    }
+    if (subject.twoStepSetupOnly()) {
+      claims.claim(SCOPE_CLAIM, TWO_STEP_SETUP_SCOPE);
     }
     SignedJWT jwt =
         new SignedJWT(
@@ -91,6 +100,8 @@ public class AccessTokens {
    * @param deviceId the register ({@code did}), or null
    * @param roleIds the user's roles ({@code roles})
    * @param tokenVersion {@code app_user.token_version} ({@code ver})
+   * @param twoStepSetupOnly the token works only for setting up two-step sign-in ({@code scp}
+   *     {@value #TWO_STEP_SETUP_SCOPE}, AUTN-08): an owner who hasn't set it up yet
    */
   public record Subject(
       UUID userId,
@@ -98,12 +109,24 @@ public class AccessTokens {
       UUID branchId,
       UUID deviceId,
       List<UUID> roleIds,
-      int tokenVersion) {
+      int tokenVersion,
+      boolean twoStepSetupOnly) {
 
     public Subject {
       Objects.requireNonNull(userId, "userId");
       Objects.requireNonNull(tenantId, "tenantId");
       roleIds = List.copyOf(roleIds);
+    }
+
+    /** A token for everything the person's roles allow. */
+    public Subject(
+        UUID userId,
+        UUID tenantId,
+        UUID branchId,
+        UUID deviceId,
+        List<UUID> roleIds,
+        int tokenVersion) {
+      this(userId, tenantId, branchId, deviceId, roleIds, tokenVersion, false);
     }
   }
 

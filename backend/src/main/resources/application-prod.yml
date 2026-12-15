@@ -28,5 +28,9 @@ retailos:
       # private key, one line of base64 PKCS#8. The previous one is optional; see security.html.
       current-key: ${JWT_SIGNING_KEY}
       previous-key: ${JWT_SIGNING_KEY_PREVIOUS:}
+    two-step:
+      # Encrypts each person's two-step secret in the database (AUTN-08, TwoStepSecrets): 32 random
+      # bytes, base64, e.g. openssl rand -base64 32. Changing it turns off every two-step setup.
+      encryption-key: ${MFA_ENCRYPTION_KEY}
   web:
     allowed-origins: ${ADMIN_ORIGIN}

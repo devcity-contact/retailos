@@ -18,7 +18,19 @@ public enum IamError implements ErrorCode {
   /**
    * The account uses two-step sign-in and the request has no valid code for it (AUTN-07, AUTN-08).
    */
-  TWO_STEP_NEEDED("AUTH-004", HttpStatus.UNAUTHORIZED);
+  TWO_STEP_NEEDED("AUTH-004", HttpStatus.UNAUTHORIZED),
+
+  /** Turning two-step sign-in on with a code that isn't right for the new secret (AUTN-08). */
+  WRONG_TWO_STEP_CODE("AUTH-005", HttpStatus.BAD_REQUEST),
+
+  /** Setting up two-step sign-in when it is already on (AUTN-08). */
+  TWO_STEP_ALREADY_ON("AUTH-006", HttpStatus.CONFLICT),
+
+  /**
+   * A token that only sets up two-step sign-in, used for anything else: the person's role requires
+   * two-step sign-in and they haven't set it up yet (AUTN-08).
+   */
+  TWO_STEP_SETUP_REQUIRED("AUTH-007", HttpStatus.FORBIDDEN);
 
   private final String code;
   private final HttpStatus status;

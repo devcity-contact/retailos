@@ -131,7 +131,9 @@ class ApiSecurityConfiguration {
                   ? List.of()
                   : jwt.getClaimAsStringList("roles").stream().map(UUID::fromString).toList(),
               ((Number) jwt.getClaims().get("ver")).intValue(),
-              jwt.getId());
+              jwt.getId(),
+              AccessTokens.TWO_STEP_SETUP_SCOPE.equals(
+                  jwt.getClaimAsString(AccessTokens.SCOPE_CLAIM)));
     } catch (RuntimeException malformed) {
       throw new InvalidBearerTokenException("The access token's claims are not as issued");
     }
