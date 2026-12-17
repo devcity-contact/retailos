@@ -30,6 +30,7 @@ import com.devcity.retailos.inventory.internal.repository.StockLedgerRepository;
 import com.devcity.retailos.platform.money.Money;
 import com.devcity.retailos.platform.money.Quantity;
 import com.devcity.retailos.platform.paging.PageParams;
+import com.devcity.retailos.tenancy.internal.repository.BranchRepository;
 import com.devcity.retailos.tenancy.internal.repository.TenantRepository;
 import com.devcity.retailos.testdata.TestShop;
 import java.lang.reflect.Proxy;
@@ -88,6 +89,7 @@ class TenantIsolationIT extends WebIntegrationTest {
       Set.of(
           AccountLinkRepository.class,
           AuditLogRepository.class,
+          BranchRepository.class,
           BrandRepository.class,
           PinRepository.class,
           RefreshTokenRepository.class,
@@ -117,6 +119,23 @@ class TenantIsolationIT extends WebIntegrationTest {
               "PUT /api/v1/role-limits/{roleId}",
               "test: anotherShopsTokenNeitherSeesNorChangesThisShopsRoleLimits (404)"),
           Map.entry("GET /api/v1/audit", "test: anotherShopsAuditorSeesNoneOfThisShopsEntries"),
+          Map.entry(
+              "GET /api/v1/branches", "test: anotherShopsTokenReachesNoneOfThisShopsBranches"),
+          Map.entry(
+              "POST /api/v1/branches",
+              "test: anotherShopsTokenReachesNoneOfThisShopsBranches (made in its own shop)"),
+          Map.entry(
+              "PUT /api/v1/branches/{id}",
+              "test: anotherShopsTokenReachesNoneOfThisShopsBranches (404)"),
+          Map.entry(
+              "GET /api/v1/branches/{id}/registers",
+              "test: anotherShopsTokenReachesNoneOfThisShopsBranches (404)"),
+          Map.entry(
+              "POST /api/v1/branches/{id}/registers",
+              "test: anotherShopsTokenReachesNoneOfThisShopsBranches (404)"),
+          Map.entry(
+              "PUT /api/v1/registers/{id}",
+              "test: anotherShopsTokenReachesNoneOfThisShopsBranches (404)"),
           Map.entry(
               "GET /api/v1/roles", "test: anotherShopsTokenNeitherSeesNorChangesThisShopsRoles"),
           Map.entry(
@@ -210,6 +229,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired TokenVersionRepository tokenVersions;
   @Autowired AccountLinkRepository accountLinks;
   @Autowired PinRepository pins;
+  @Autowired BranchRepository branchRepository;
   @Autowired AuditLogRepository auditLog;
   @Autowired RoleRepository roles;
   @Autowired UserRepository users;
@@ -344,6 +364,29 @@ class TenantIsolationIT extends WebIntegrationTest {
                   return null;
                 }))
         .isInstanceOf(EmptyResultDataAccessException.class);
+  }
+
+  @Test
+  void branchesAnotherShopNeitherSeesNorChangesThisShops() {
+    UUID branch = pharmacy.branch();
+    UUID register = pharmacy.register();
+
+    List<UUID> listed =
+        asApp(grocer, db -> branchRepository.branches().stream().map(b -> b.id()).toList());
+    boolean found = asApp(grocer, db -> branchRepository.branch(branch).isPresent());
+    int registers = asApp(grocer, db -> branchRepository.registers(branch).size());
+    boolean registerFound = asApp(grocer, db -> branchRepository.register(register).isPresent());
+    boolean changed =
+        asApp(grocer, db -> branchRepository.changeBranch(branch, 0, "Taken", null, null, null));
+    boolean registerChanged =
+        asApp(grocer, db -> branchRepository.changeRegister(register, 0, "Taken", false, null));
+
+    assertThat(listed).doesNotContain(branch);
+    assertThat(found).isFalse();
+    assertThat(registers).isZero();
+    assertThat(registerFound).isFalse();
+    assertThat(changed).isFalse();
+    assertThat(registerChanged).isFalse();
   }
 
   @Test
@@ -662,6 +705,38 @@ class TenantIsolationIT extends WebIntegrationTest {
   }
 
   // ---- Endpoints, with another shop's token --------------------------------------------------
+
+  @Test
+  void anotherShopsTokenReachesNoneOfThisShopsBranches() throws Exception {
+    String grocerAdmin = tokenWith(grocer, "tenant.settings", "device.manage");
+    String branch = "/api/v1/branches/" + pharmacy.branch();
+
+    HttpResponse<String> listed = send("GET", "/api/v1/branches", grocerAdmin, null, null);
+    HttpResponse<String> changed =
+        send("PUT", branch, grocerAdmin, "{\"name\":\"Taken\"}", "\"0\"");
+    HttpResponse<String> registers = send("GET", branch + "/registers", grocerAdmin, null, null);
+    HttpResponse<String> addedRegister =
+        send("POST", branch + "/registers", grocerAdmin, "{\"code\":\"R09\"}", null);
+    HttpResponse<String> changedRegister =
+        send(
+            "PUT",
+            "/api/v1/registers/" + pharmacy.register(),
+            grocerAdmin,
+            "{\"active\":false}",
+            "\"0\"");
+    HttpResponse<String> addedBranch =
+        send(
+            "POST", "/api/v1/branches", grocerAdmin, "{\"code\":\"CMB01\",\"name\":\"Own\"}", null);
+
+    assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
+    assertThat(listed.body()).doesNotContain(pharmacy.branch().toString());
+    assertThat(changed.statusCode()).isEqualTo(404);
+    assertThat(registers.statusCode()).isEqualTo(404);
+    assertThat(addedRegister.statusCode()).isEqualTo(404);
+    assertThat(changedRegister.statusCode()).isEqualTo(404);
+    // The pharmacy's CMB01 doesn't take the code in the grocer's shop.
+    assertThat(addedBranch.statusCode()).as(addedBranch.body()).isEqualTo(201);
+  }
 
   @Test
   void anotherShopsAuditorSeesNoneOfThisShopsEntries() throws Exception {
