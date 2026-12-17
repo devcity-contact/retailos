@@ -33,4 +33,10 @@ public interface TenancyApi {
    * (AUTZ-03). {@code false} without a shop, and for another shop's branch.
    */
   boolean branchOpen(UUID branchId);
+
+  /**
+   * The branch of one of the current shop's registers that is active (DEVC-02), for checking a
+   * device change against that branch; empty for another shop's register, or a deactivated one.
+   */
+  Optional<UUID> activeRegisterBranch(UUID registerId);
 }
