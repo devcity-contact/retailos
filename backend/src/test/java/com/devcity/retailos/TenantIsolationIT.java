@@ -3,7 +3,9 @@ package com.devcity.retailos;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.devcity.retailos.audit.internal.model.AuditFilter;
 import com.devcity.retailos.audit.internal.repository.AuditLogRepository;
+import com.devcity.retailos.audit.internal.service.AuditSearchService;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.iam.BranchScope;
 import com.devcity.retailos.iam.Permission;
@@ -114,6 +116,7 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "PUT /api/v1/role-limits/{roleId}",
               "test: anotherShopsTokenNeitherSeesNorChangesThisShopsRoleLimits (404)"),
+          Map.entry("GET /api/v1/audit", "test: anotherShopsAuditorSeesNoneOfThisShopsEntries"),
           Map.entry(
               "GET /api/v1/roles", "test: anotherShopsTokenNeitherSeesNorChangesThisShopsRoles"),
           Map.entry(
@@ -518,6 +521,15 @@ class TenantIsolationIT extends WebIntegrationTest {
         .update();
 
     long seen = asApp(grocer, db -> auditLog.count());
+    int paged =
+        asApp(
+            grocer,
+            db ->
+                auditLog
+                    .page(
+                        new AuditFilter(null, null, null, null, null, null),
+                        AuditSearchService.SORTING.query(new PageParams(200, null, null)))
+                    .size());
     long written =
         asApp(
             grocer,
@@ -541,6 +553,7 @@ class TenantIsolationIT extends WebIntegrationTest {
             });
 
     assertThat(seen).isZero();
+    assertThat(paged).isZero();
     assertThat(written).as("the grocer's own entry, in the grocer's chain").isEqualTo(1);
     assertThat(
             owner
@@ -647,6 +660,26 @@ class TenantIsolationIT extends WebIntegrationTest {
   }
 
   // ---- Endpoints, with another shop's token --------------------------------------------------
+
+  @Test
+  void anotherShopsAuditorSeesNoneOfThisShopsEntries() throws Exception {
+    owner
+        .sql(
+            "insert into audit_log (tenant_id, occurred_at, action, entity)"
+                + " values (:t, now(), 'role.created', 'pharmacy_only')")
+        .param("t", pharmacy.tenant())
+        .update();
+
+    HttpResponse<String> own =
+        send("GET", "/api/v1/audit", tokenWith(pharmacy.tenant(), "audit.view"), null, null);
+    HttpResponse<String> foreign =
+        send("GET", "/api/v1/audit", tokenWith(grocer, "audit.view"), null, null);
+
+    assertThat(own.statusCode()).as(own.body()).isEqualTo(200);
+    assertThat(own.body()).contains("pharmacy_only");
+    assertThat(foreign.statusCode()).as(foreign.body()).isEqualTo(200);
+    assertThat(foreign.body()).doesNotContain("pharmacy_only");
+  }
 
   @Test
   void anotherShopsTokenReachesNoneOfThisShopsPeople() throws Exception {
@@ -768,6 +801,11 @@ class TenantIsolationIT extends WebIntegrationTest {
 
   /** A token for someone of the shop who manages users and sells, in every branch. */
   String adminToken(UUID shop) {
+    return tokenWith(shop, "user.manage", "sale.create");
+  }
+
+  /** A token for someone of the shop with these permissions, in every branch. */
+  String tokenWith(UUID shop, String... permissions) {
     UUID someone =
         owner
             .sql("insert into app_user (tenant_id, full_name) values (:t, 'Admin') returning id")
@@ -776,11 +814,12 @@ class TenantIsolationIT extends WebIntegrationTest {
             .single();
     UUID role =
         owner
-            .sql("insert into role (tenant_id, name) values (:t, 'Shop admin') returning id")
+            .sql("insert into role (tenant_id, name) values (:t, :name) returning id")
             .param("t", shop)
+            .param("name", "Role " + UUID.randomUUID())
             .query(UUID.class)
             .single();
-    for (String permission : List.of("user.manage", "sale.create")) {
+    for (String permission : permissions) {
       owner
           .sql(
               "insert into role_permission (tenant_id, role_id, permission)"

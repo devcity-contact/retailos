@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/invitations/accept": {
         parameters: {
             query?: never;
@@ -300,6 +316,33 @@ export interface components {
             password: string;
             token: string;
         };
+        AuditEntryView: {
+            action?: string;
+            /** Format: uuid */
+            actorId?: string;
+            /** @description Any JSON, as stored: an object, a list or a single value. */
+            after?: {
+                [key: string]: unknown;
+            } | unknown[] | string | number | boolean | null;
+            /** Format: uuid */
+            approverId?: string;
+            /** @description Any JSON, as stored: an object, a list or a single value. */
+            before?: {
+                [key: string]: unknown;
+            } | unknown[] | string | number | boolean | null;
+            /** Format: uuid */
+            deviceId?: string;
+            entity?: string;
+            /** Format: uuid */
+            entityId?: string;
+            /** Format: date-time */
+            occurredAt?: string;
+            reason?: string;
+            /** Format: date-time */
+            recordedAt?: string;
+            /** Format: int64 */
+            seq?: number;
+        };
         BranchView: {
             code?: string;
             /** Format: uuid */
@@ -353,6 +396,11 @@ export interface components {
             fullName: string;
             language?: string;
             roles: components["schemas"]["RoleGrantRequest"][];
+        };
+        PageAuditEntryView: {
+            items?: components["schemas"]["AuditEntryView"][];
+            last?: boolean;
+            nextCursor?: string;
         };
         PageUserAccountView: {
             items?: components["schemas"]["UserAccountView"][];
@@ -546,6 +594,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JwkSetView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    searchAudit: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                sort?: string;
+                entity?: string;
+                entityId?: string;
+                actorId?: string;
+                action?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAuditEntryView"];
                 };
             };
             /** @description The request failed: Problem Details (RFC 9457). */
