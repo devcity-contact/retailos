@@ -80,6 +80,31 @@ public class UserRoleRepository {
         .optional();
   }
 
+  /**
+   * Whether the user, active and not archived, holds a role that isn't archived in the branch: one
+   * given for that branch or for every branch (DEVC-04).
+   */
+  public boolean holdsRoleIn(UUID userId, UUID branchId) {
+    return jdbc.sql(
+            """
+            select exists (
+              select 1
+                from user_role ur
+                join app_user u on u.tenant_id = ur.tenant_id and u.id = ur.user_id
+                join role r on r.tenant_id = ur.tenant_id and r.id = ur.role_id
+               where ur.tenant_id = %s
+                 and ur.user_id = :user
+                 and (ur.branch_id is null or ur.branch_id = :branch)
+                 and u.active and u.archived_at is null
+                 and r.archived_at is null)
+            """
+                .formatted(CURRENT_SHOP))
+        .param("user", userId)
+        .param("branch", branchId)
+        .query(Boolean.class)
+        .single();
+  }
+
   /** Whether the user is one of the current shop's and not archived. */
   public boolean userExists(UUID userId) {
     return jdbc.sql(
