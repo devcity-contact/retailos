@@ -1,5 +1,6 @@
 package com.devcity.retailos.tenancy.internal.service;
 
+import com.devcity.retailos.tenancy.RegisterSummary;
 import com.devcity.retailos.tenancy.TenancyApi;
 import com.devcity.retailos.tenancy.TenantStatus;
 import com.devcity.retailos.tenancy.internal.repository.TenantRepository;
@@ -49,5 +50,10 @@ public class TenancyService implements TenancyApi {
   @Override
   public Optional<UUID> activeRegisterBranch(UUID registerId) {
     return tenants.activeRegisterBranch(registerId);
+  }
+
+  @Override
+  public Optional<RegisterSummary> activeRegister(UUID registerId) {
+    return tenants.activeRegister(registerId);
   }
 }

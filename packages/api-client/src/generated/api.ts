@@ -212,6 +212,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["enrollDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/permissions": {
         parameters: {
             query?: never;
@@ -444,6 +460,27 @@ export interface components {
         ConfirmReset: {
             newPassword: string;
             token: string;
+        };
+        EnrollRequest: {
+            appVersion?: string;
+            code: string;
+            /** @enum {string} */
+            platform: "WINDOWS" | "ANDROID";
+            publicKey: string;
+        };
+        EnrolledView: {
+            branchCode?: string;
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            /** Format: int64 */
+            nextReceiptSeq?: number;
+            registerCode?: string;
+            /** Format: uuid */
+            registerId?: string;
+            /** Format: uuid */
+            tenantId?: string;
         };
         EnrollmentCodeView: {
             code?: string;
@@ -1178,6 +1215,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegisterView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    enrollDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrolledView"];
                 };
             };
             /** @description The request failed: Problem Details (RFC 9457). */

@@ -1,5 +1,6 @@
 package com.devcity.retailos.tenancy.internal.repository;
 
+import com.devcity.retailos.tenancy.RegisterSummary;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,6 +37,21 @@ public class TenantRepository {
   public Optional<String> status() {
     return jdbc.sql("select status from tenant where id = " + CURRENT_SHOP)
         .query(String.class)
+        .optional();
+  }
+
+  /** One of the current shop's registers, with its branch's code, if it is active. */
+  public Optional<RegisterSummary> activeRegister(UUID registerId) {
+    return jdbc.sql(
+            """
+            select r.id, r.code, r.branch_id, b.code as branch_code, r.last_receipt_seq
+              from register r
+              join branch b on b.tenant_id = r.tenant_id and b.id = r.branch_id
+             where r.tenant_id = %s and r.id = :id and r.archived_at is null
+            """
+                .formatted(CURRENT_SHOP))
+        .param("id", registerId)
+        .query(RegisterSummary.class)
         .optional();
   }
 

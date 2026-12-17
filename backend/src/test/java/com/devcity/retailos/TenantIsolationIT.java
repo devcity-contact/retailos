@@ -7,6 +7,7 @@ import com.devcity.retailos.audit.internal.model.AuditFilter;
 import com.devcity.retailos.audit.internal.repository.AuditLogRepository;
 import com.devcity.retailos.audit.internal.service.AuditSearchService;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
+import com.devcity.retailos.devices.internal.repository.DeviceRepository;
 import com.devcity.retailos.devices.internal.repository.EnrollmentRepository;
 import com.devcity.retailos.iam.BranchScope;
 import com.devcity.retailos.iam.Permission;
@@ -92,6 +93,7 @@ class TenantIsolationIT extends WebIntegrationTest {
           AuditLogRepository.class,
           BranchRepository.class,
           BrandRepository.class,
+          DeviceRepository.class,
           EnrollmentRepository.class,
           PinRepository.class,
           RefreshTokenRepository.class,
@@ -135,6 +137,9 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "POST /api/v1/branches/{id}/registers",
               "test: anotherShopsTokenReachesNoneOfThisShopsBranches (404)"),
+          Map.entry(
+              "POST /api/v1/devices/enroll",
+              "public: the code's hash leads to its own shop only, where the rest runs (EnrollIT)"),
           Map.entry(
               "POST /api/v1/registers/{id}/enrollment-codes",
               "test: anotherShopsTokenCantMakeACodeForThisShopsRegister (404)"),
@@ -235,6 +240,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired AccountLinkRepository accountLinks;
   @Autowired PinRepository pins;
   @Autowired EnrollmentRepository enrollments;
+  @Autowired DeviceRepository deviceRepository;
   @Autowired BranchRepository branchRepository;
   @Autowired AuditLogRepository auditLog;
   @Autowired RoleRepository roles;
@@ -747,8 +753,33 @@ class TenantIsolationIT extends WebIntegrationTest {
     int working = asApp(grocer, db -> enrollments.working(pharmacy.register(), now));
     int ended = asApp(grocer, db -> enrollments.expireUnused(pharmacy.register(), now));
 
+    UUID code =
+        owner
+            .sql("select id from device_enrollment where register_id = :r")
+            .param("r", pharmacy.register())
+            .query(UUID.class)
+            .single();
+    boolean used = asApp(grocer, db -> enrollments.use(code, now));
+    owner
+        .sql(
+            "insert into device (tenant_id, register_id, platform, public_key)"
+                + " values (:t, :r, 'WINDOWS', 'pharmacy-key')")
+        .param("t", pharmacy.tenant())
+        .param("r", pharmacy.register())
+        .update();
+    int retired = asApp(grocer, db -> deviceRepository.retireCurrent(pharmacy.register()));
+
     assertThat(working).isZero();
     assertThat(ended).isZero();
+    assertThat(used).isFalse();
+    assertThat(retired).isZero();
+    assertThat(
+            owner
+                .sql("select status from device where register_id = :r")
+                .param("r", pharmacy.register())
+                .query(String.class)
+                .single())
+        .isEqualTo("ACTIVE");
     int own = asApp(pharmacy.tenant(), db -> enrollments.working(pharmacy.register(), now));
     assertThat(own).as("the pharmacy's own code still works").isEqualTo(1);
   }
