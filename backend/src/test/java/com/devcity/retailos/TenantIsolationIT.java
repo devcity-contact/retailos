@@ -521,6 +521,7 @@ class TenantIsolationIT extends WebIntegrationTest {
         .update();
 
     long seen = asApp(grocer, db -> auditLog.count());
+    int broken = asApp(grocer, db -> auditLog.chainBreaks(10).size());
     int paged =
         asApp(
             grocer,
@@ -553,6 +554,7 @@ class TenantIsolationIT extends WebIntegrationTest {
             });
 
     assertThat(seen).isZero();
+    assertThat(broken).as("the check sees only the grocer's own chain").isZero();
     assertThat(paged).isZero();
     assertThat(written).as("the grocer's own entry, in the grocer's chain").isEqualTo(1);
     assertThat(
