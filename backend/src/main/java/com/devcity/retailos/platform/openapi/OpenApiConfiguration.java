@@ -16,6 +16,7 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.servers.Server;
 import java.math.BigDecimal;
+import java.util.LinkedHashSet;
 import java.util.List;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
@@ -23,6 +24,7 @@ import org.springdoc.core.models.GroupedOpenApi;
 import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.JsonNode;
 
 /**
  * The OpenAPI documents (CORE-10, ../Doc/api.html#openapi). springdoc writes one per group from the
@@ -63,6 +65,14 @@ public class OpenApiConfiguration {
         .replaceWithSchema(
             Quantity.class, decimal("A quantity with up to 3 decimal places.", 3, "1.250"))
         .replaceWithSchema(BigDecimal.class, decimal("A decimal number.", 10, "0.18"))
+        .replaceWithSchema(
+            JsonNode.class,
+            new Schema<>()
+                .types(
+                    new LinkedHashSet<>(
+                        List.of("object", "array", "string", "number", "boolean", "null")))
+                .additionalProperties(true)
+                .description("Any JSON, as stored: an object, a list or a single value."))
         .replaceWithSchema(
             ExpectedVersion.class,
             new StringSchema()

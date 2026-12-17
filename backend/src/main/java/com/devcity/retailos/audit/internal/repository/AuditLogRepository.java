@@ -1,8 +1,14 @@
 package com.devcity.retailos.audit.internal.repository;
 
+import com.devcity.retailos.audit.internal.model.AuditFilter;
+import com.devcity.retailos.audit.internal.model.AuditRecord;
+import com.devcity.retailos.platform.paging.PageQuery;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -77,5 +83,67 @@ public class AuditLogRepository {
     return jdbc.sql("select count(*) from audit_log where tenant_id = " + CURRENT_SHOP)
         .query(Long.class)
         .single();
+  }
+
+  /** One page of the current shop's entries that match. */
+  public List<AuditRecord> page(AuditFilter filter, PageQuery<AuditRecord> page) {
+    StringBuilder sql =
+        new StringBuilder(
+            """
+            select l.seq, l.created_at, l.occurred_at, l.actor_id, l.approver_id, l.device_id, l.action,
+                   l.entity, l.entity_id, l.before::text as before, l.after::text as after, l.reason
+              from audit_log l
+             where l.tenant_id = %s
+            """
+                .formatted(CURRENT_SHOP));
+    Map<String, Object> params = new HashMap<>();
+    if (filter.entity() != null) {
+      sql.append(" and l.entity = :entity");
+      params.put("entity", filter.entity());
+    }
+    if (filter.entityId() != null) {
+      sql.append(" and l.entity_id = :entityId");
+      params.put("entityId", filter.entityId());
+    }
+    if (filter.actorId() != null) {
+      sql.append(" and l.actor_id = :actorId");
+      params.put("actorId", filter.actorId());
+    }
+    if (filter.action() != null) {
+      sql.append(" and l.action = :action");
+      params.put("action", filter.action());
+    }
+    if (filter.from() != null) {
+      sql.append(" and l.occurred_at >= :from");
+      params.put("from", OffsetDateTime.ofInstant(filter.from(), ZoneOffset.UTC));
+    }
+    if (filter.to() != null) {
+      sql.append(" and l.occurred_at < :to");
+      params.put("to", OffsetDateTime.ofInstant(filter.to(), ZoneOffset.UTC));
+    }
+    sql.append(" and ")
+        .append(page.afterCondition())
+        .append(" order by ")
+        .append(page.orderBy())
+        .append(" limit :limit");
+    return jdbc.sql(sql.toString())
+        .params(params)
+        .params(page.afterParams())
+        .param("limit", page.fetchSize())
+        .query((rs, n) ->
+            new AuditRecord(
+                rs.getLong("seq"),
+                rs.getObject("created_at", OffsetDateTime.class).toInstant(),
+                rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
+                rs.getObject("actor_id", UUID.class),
+                rs.getObject("approver_id", UUID.class),
+                rs.getObject("device_id", UUID.class),
+                rs.getString("action"),
+                rs.getString("entity"),
+                rs.getObject("entity_id", UUID.class),
+                rs.getString("before"),
+                rs.getString("after"),
+                rs.getString("reason")))
+        .list();
   }
 }
