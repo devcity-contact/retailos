@@ -80,7 +80,7 @@ class AuditSearchIT extends WebIntegrationTest {
     assertThat(changed.get("actorId").asString()).isEqualTo(owner.toString());
     assertThat(page.get("items").get(0).get("reason").asString()).isEqualTo("wrong password");
     assertThat(page.get("items").get(0).get("occurredAt").asString())
-        .isEqualTo("2026-12-01T08:00:00Z");
+        .isEqualTo("2026-12-01T08:00:00.000Z");
   }
 
   @Test
