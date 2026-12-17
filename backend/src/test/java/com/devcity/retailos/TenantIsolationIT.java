@@ -3,6 +3,7 @@ package com.devcity.retailos;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.devcity.retailos.audit.internal.repository.AuditLogRepository;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.iam.BranchScope;
 import com.devcity.retailos.iam.Permission;
@@ -84,6 +85,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   static final Set<Class<?>> REPOSITORIES_WITH_A_CASE =
       Set.of(
           AccountLinkRepository.class,
+          AuditLogRepository.class,
           BrandRepository.class,
           PinRepository.class,
           RefreshTokenRepository.class,
@@ -205,6 +207,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired TokenVersionRepository tokenVersions;
   @Autowired AccountLinkRepository accountLinks;
   @Autowired PinRepository pins;
+  @Autowired AuditLogRepository auditLog;
   @Autowired RoleRepository roles;
   @Autowired UserRepository users;
   @Autowired RoleLimitRepository roleLimits;
@@ -503,6 +506,49 @@ class TenantIsolationIT extends WebIntegrationTest {
 
     assertThat(hash).isEmpty();
     assertThat(set).isFalse();
+  }
+
+  @Test
+  void auditLogAnotherShopReadsNoneOfThisShopsEntriesAndWritesToItsOwn() {
+    owner
+        .sql(
+            "insert into audit_log (tenant_id, occurred_at, action, entity)"
+                + " values (:t, now(), 'role.created', 'role')")
+        .param("t", pharmacy.tenant())
+        .update();
+
+    long seen = asApp(grocer, db -> auditLog.count());
+    long written =
+        asApp(
+            grocer,
+            db -> {
+              auditLog.append(
+                  new AuditLogRepository.NewEntry(
+                      Instant.parse("2026-12-17T09:00:00Z"),
+                      null,
+                      null,
+                      null,
+                      "role.created",
+                      "role",
+                      null,
+                      null,
+                      null,
+                      null));
+              return db.sql("select count(*) from audit_log where tenant_id = :t")
+                  .param("t", grocer)
+                  .query(Long.class)
+                  .single();
+            });
+
+    assertThat(seen).isZero();
+    assertThat(written).as("the grocer's own entry, in the grocer's chain").isEqualTo(1);
+    assertThat(
+            owner
+                .sql("select count(*) from audit_log where tenant_id = :t")
+                .param("t", pharmacy.tenant())
+                .query(Long.class)
+                .single())
+        .isEqualTo(1);
   }
 
   @Test
