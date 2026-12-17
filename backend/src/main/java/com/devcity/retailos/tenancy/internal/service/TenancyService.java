@@ -56,4 +56,9 @@ public class TenancyService implements TenancyApi {
   public Optional<RegisterSummary> activeRegister(UUID registerId) {
     return tenants.activeRegister(registerId);
   }
+
+  @Override
+  public java.util.List<RegisterSummary> activeRegisters() {
+    return tenants.activeRegisters();
+  }
 }

@@ -1,5 +1,6 @@
 package com.devcity.retailos.tenancy;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -45,4 +46,10 @@ public interface TenancyApi {
    * shop's register, or a deactivated one.
    */
   Optional<RegisterSummary> activeRegister(UUID registerId);
+
+  /**
+   * The current shop's active registers, with their branches' codes (DEVC-08), for listing its
+   * devices.
+   */
+  List<RegisterSummary> activeRegisters();
 }

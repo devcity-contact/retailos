@@ -118,6 +118,52 @@ public class DeviceRepository {
         == 1;
   }
 
+  /** The current shop's devices that aren't retired, each with its last heartbeat (DEVC-08). */
+  public java.util.List<com.devcity.retailos.devices.internal.model.DeviceRow> current() {
+    return jdbc.sql(WITH_LAST_HEARTBEAT.formatted(CURRENT_SHOP) + " and d.status <> 'RETIRED'")
+        .query(DeviceRepository::row)
+        .list();
+  }
+
+  /** One of the current shop's devices, retired or not, with its last heartbeat (DEVC-08). */
+  public java.util.Optional<com.devcity.retailos.devices.internal.model.DeviceRow> one(
+      UUID deviceId) {
+    return jdbc.sql(WITH_LAST_HEARTBEAT.formatted(CURRENT_SHOP) + " and d.id = :id")
+        .param("id", deviceId)
+        .query(DeviceRepository::row)
+        .optional();
+  }
+
+  /** Devices with their last heartbeat; %s is the current shop. */
+  private static final String WITH_LAST_HEARTBEAT =
+      """
+      select d.id, d.register_id, d.platform, d.app_version, d.status, d.last_seen_at,
+             d.created_at, h.at as h_at, h.app_version as h_app_version, h.queue_depth,
+             h.blocked_items, h.printer_status, h.free_disk_mb, h.last_pull_at, h.last_push_at,
+             h.clock_skew_ms
+        from device d
+        left join lateral (
+              select * from device_heartbeat x
+               where x.tenant_id = d.tenant_id and x.device_id = d.id
+               order by x.at desc
+               limit 1) h on true
+       where d.tenant_id = %s
+      """;
+
+  private static com.devcity.retailos.devices.internal.model.DeviceRow row(
+      java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+    java.time.Instant beat = HeartbeatRepository.instant(rs, "h_at");
+    return new com.devcity.retailos.devices.internal.model.DeviceRow(
+        rs.getObject("id", UUID.class),
+        rs.getObject("register_id", UUID.class),
+        rs.getString("platform"),
+        rs.getString("app_version"),
+        rs.getString("status"),
+        HeartbeatRepository.instant(rs, "last_seen_at"),
+        HeartbeatRepository.instant(rs, "created_at"),
+        beat == null ? null : HeartbeatRepository.heartbeat(rs, beat, "h_app_version"));
+  }
+
   /** Notes that the device was in touch now. */
   public void seen(UUID deviceId, java.time.Instant at) {
     jdbc.sql(
