@@ -724,6 +724,39 @@
         ]
       }
     },
+    "/api/v1/devices": {
+      "get": {
+        "operationId": "listDevices",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceView"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "device-list-controller"
+        ]
+      }
+    },
     "/api/v1/devices/enroll": {
       "post": {
         "operationId": "enrollDevice",
@@ -761,6 +794,47 @@
         },
         "tags": [
           "devices-controller"
+        ]
+      }
+    },
+    "/api/v1/devices/{id}": {
+      "get": {
+        "operationId": "getDevice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceDetailView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "device-list-controller"
         ]
       }
     },
@@ -1759,6 +1833,20 @@
           "token"
         ]
       },
+      "DeviceDetailView": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "$ref": "#/components/schemas/DeviceView"
+          },
+          "recentHeartbeats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeartbeatView"
+            }
+          }
+        }
+      },
       "DeviceLockRequest": {
         "type": "object",
         "properties": {
@@ -1794,6 +1882,66 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "DeviceView": {
+        "type": "object",
+        "properties": {
+          "appVersion": {
+            "type": "string"
+          },
+          "attention": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "LOCKED",
+                "OFFLINE_OVER_A_DAY",
+                "SALES_WAITING_OFFLINE",
+                "BLOCKED_ITEMS",
+                "BELOW_MINIMUM_VERSION",
+                "CLOCK_OFF"
+              ]
+            }
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enrolledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lastHeartbeat": {
+            "$ref": "#/components/schemas/HeartbeatView"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "registerCode": {
+            "type": "string"
+          },
+          "registerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "registerName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
           }
         }
       },
@@ -1897,6 +2045,45 @@
           "field",
           "message"
         ]
+      },
+      "HeartbeatView": {
+        "type": "object",
+        "properties": {
+          "appVersion": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "blockedItems": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "clockSkewMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "freeDiskMb": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastPullAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastPushAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "printerStatus": {
+            "type": "string"
+          },
+          "queueDepth": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "HeldRoleView": {
         "type": "object",

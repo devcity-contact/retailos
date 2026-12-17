@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/enroll": {
         parameters: {
             query?: never;
@@ -238,6 +254,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["enrollDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDevice"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -525,6 +557,10 @@ export interface components {
             newPassword: string;
             token: string;
         };
+        DeviceDetailView: {
+            device?: components["schemas"]["DeviceView"];
+            recentHeartbeats?: components["schemas"]["HeartbeatView"][];
+        };
         DeviceLockRequest: {
             reason: string;
         };
@@ -535,6 +571,26 @@ export interface components {
             accessToken?: string;
             /** Format: date-time */
             expiresAt?: string;
+        };
+        DeviceView: {
+            appVersion?: string;
+            attention?: ("LOCKED" | "OFFLINE_OVER_A_DAY" | "SALES_WAITING_OFFLINE" | "BLOCKED_ITEMS" | "BELOW_MINIMUM_VERSION" | "CLOCK_OFF")[];
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: date-time */
+            enrolledAt?: string;
+            /** Format: uuid */
+            id?: string;
+            lastHeartbeat?: components["schemas"]["HeartbeatView"];
+            /** Format: date-time */
+            lastSeenAt?: string;
+            online?: boolean;
+            platform?: string;
+            registerCode?: string;
+            /** Format: uuid */
+            registerId?: string;
+            registerName?: string;
+            status?: string;
         };
         EnrollRequest: {
             appVersion?: string;
@@ -574,6 +630,24 @@ export interface components {
             field: string;
             /** @description In the caller's language. */
             message: string;
+        };
+        HeartbeatView: {
+            appVersion?: string;
+            /** Format: date-time */
+            at?: string;
+            /** Format: int32 */
+            blockedItems?: number;
+            /** Format: int64 */
+            clockSkewMs?: number;
+            /** Format: int64 */
+            freeDiskMb?: number;
+            /** Format: date-time */
+            lastPullAt?: string;
+            /** Format: date-time */
+            lastPushAt?: string;
+            printerStatus?: string;
+            /** Format: int32 */
+            queueDepth?: number;
         };
         HeldRoleView: {
             /** Format: uuid */
@@ -1349,6 +1423,35 @@ export interface operations {
             };
         };
     };
+    listDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceView"][];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     enrollDevice: {
         parameters: {
             query?: never;
@@ -1369,6 +1472,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EnrolledView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceDetailView"];
                 };
             };
             /** @description The request failed: Problem Details (RFC 9457). */

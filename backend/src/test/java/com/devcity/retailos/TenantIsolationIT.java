@@ -144,6 +144,10 @@ class TenantIsolationIT extends WebIntegrationTest {
               "POST /api/v1/devices/{id}/token",
               "public: the assertion's shop is set, and the device and its key are found only"
                   + " there (DeviceTokenIT, aBadReusedOrForeignAssertionGetsNoToken)"),
+          Map.entry("GET /api/v1/devices", "test: anotherShopsTokenListsNoneOfThisShopsDevices"),
+          Map.entry(
+              "GET /api/v1/devices/{id}",
+              "test: anotherShopsTokenListsNoneOfThisShopsDevices (404)"),
           Map.entry(
               "POST /api/v1/devices/{id}/lock",
               "test: anotherShopsTokenCantLockOrUnlockThisShopsDevice (404)"),
@@ -758,6 +762,47 @@ class TenantIsolationIT extends WebIntegrationTest {
                 .query(Integer.class)
                 .single())
         .isZero();
+  }
+
+  @Test
+  void anotherShopsTokenListsNoneOfThisShopsDevices() throws Exception {
+    UUID device =
+        owner
+            .sql(
+                "insert into device (tenant_id, register_id, platform, public_key)"
+                    + " values (:t, :r, 'WINDOWS', 'key') returning id")
+            .param("t", pharmacy.tenant())
+            .param("r", pharmacy.register())
+            .query(UUID.class)
+            .single();
+    owner
+        .sql(
+            "insert into device_heartbeat (tenant_id, device_id, at, queue_depth)"
+                + " values (:t, :d, now(), 4)")
+        .param("t", pharmacy.tenant())
+        .param("d", device)
+        .update();
+    String grocerDevices = tokenWith(grocer, "device.manage");
+
+    HttpResponse<String> listed = send("GET", "/api/v1/devices", grocerDevices, null, null);
+    HttpResponse<String> one = send("GET", "/api/v1/devices/" + device, grocerDevices, null, null);
+    int devices = asApp(grocer, db -> deviceRepository.current().size());
+    boolean found = asApp(grocer, db -> deviceRepository.one(device).isPresent());
+    int beats = asApp(grocer, db -> heartbeats.recent(device, 10).size());
+    boolean register =
+        asApp(
+            grocer,
+            db ->
+                tenants.activeRegisters().stream()
+                    .anyMatch(r -> r.id().equals(pharmacy.register())));
+
+    assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
+    assertThat(listed.body()).doesNotContain(device.toString());
+    assertThat(one.statusCode()).as(one.body()).isEqualTo(404);
+    assertThat(devices).isZero();
+    assertThat(found).isFalse();
+    assertThat(beats).isZero();
+    assertThat(register).isFalse();
   }
 
   @Test

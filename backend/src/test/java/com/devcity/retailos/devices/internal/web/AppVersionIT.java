@@ -33,14 +33,14 @@ class AppVersionIT extends WebIntegrationTest {
   @Autowired AccessTokens tokens;
   @Autowired PasswordHasher hasher;
 
+  TestShop shop;
   UUID device;
   String register;
   UUID sachini;
 
   @BeforeEach
   void anEnrolledRegisterAndACashier() {
-    TestShop shop =
-        TestShop.create(WebIntegrationTest.owner, "Version shop " + UUID.randomUUID(), "CMB01");
+    shop = TestShop.create(WebIntegrationTest.owner, "Version shop " + UUID.randomUUID(), "CMB01");
     UUID colombo = shop.branch();
     device =
         WebIntegrationTest.owner
@@ -99,6 +99,40 @@ class AppVersionIT extends WebIntegrationTest {
     assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
     assertThat(JSON.readTree(response.body()).get("minimumAppVersion").asString())
         .isEqualTo("1.6.0");
+  }
+
+  @Test
+  void theDeviceListFlagsARegisterBelowTheMinimum() throws Exception {
+    WebIntegrationTest.owner
+        .sql("update device set app_version = '1.5.9' where id = :d")
+        .param("d", device)
+        .update();
+    UUID lead = shop.user("Lead");
+    shop.grant(lead, shop.role("Devices", "device.manage"), null);
+    String token =
+        tokens
+            .issue(
+                new AccessTokens.Subject(
+                    lead, shop.tenant(), null, null, java.util.List.of(), version(lead)))
+            .value();
+
+    HttpResponse<String> response =
+        send(
+            HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/devices"))
+                .header("Authorization", "Bearer " + token)
+                .GET());
+
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    assertThat(JSON.readTree(response.body()).get(0).get("attention").toString())
+        .contains("BELOW_MINIMUM_VERSION");
+  }
+
+  int version(UUID user) {
+    return WebIntegrationTest.owner
+        .sql("select token_version from app_user where id = :id")
+        .param("id", user)
+        .query(Integer.class)
+        .single();
   }
 
   HttpResponse<String> pin(String version) throws Exception {

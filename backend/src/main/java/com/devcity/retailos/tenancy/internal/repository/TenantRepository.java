@@ -44,7 +44,7 @@ public class TenantRepository {
   public Optional<RegisterSummary> activeRegister(UUID registerId) {
     return jdbc.sql(
             """
-            select r.id, r.code, r.branch_id, b.code as branch_code, r.last_receipt_seq
+            select r.id, r.code, r.name, r.branch_id, b.code as branch_code, r.last_receipt_seq
               from register r
               join branch b on b.tenant_id = r.tenant_id and b.id = r.branch_id
              where r.tenant_id = %s and r.id = :id and r.archived_at is null
@@ -53,6 +53,21 @@ public class TenantRepository {
         .param("id", registerId)
         .query(RegisterSummary.class)
         .optional();
+  }
+
+  /** The current shop's active registers, with their branches' codes. */
+  public java.util.List<RegisterSummary> activeRegisters() {
+    return jdbc.sql(
+            """
+            select r.id, r.code, r.name, r.branch_id, b.code as branch_code, r.last_receipt_seq
+              from register r
+              join branch b on b.tenant_id = r.tenant_id and b.id = r.branch_id
+             where r.tenant_id = %s and r.archived_at is null
+             order by b.code, r.code
+            """
+                .formatted(CURRENT_SHOP))
+        .query(RegisterSummary.class)
+        .list();
   }
 
   /** The branch of the current shop's register, if it is active. */

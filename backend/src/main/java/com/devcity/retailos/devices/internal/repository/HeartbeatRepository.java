@@ -67,6 +67,44 @@ public class HeartbeatRepository {
         .update();
   }
 
+  /** The device's last heartbeats, newest first (DEVC-08). */
+  public java.util.List<com.devcity.retailos.devices.internal.model.HeartbeatRow> recent(
+      UUID deviceId, int limit) {
+    return jdbc.sql(
+            """
+            select at, app_version, queue_depth, blocked_items, printer_status, free_disk_mb,
+                   last_pull_at, last_push_at, clock_skew_ms
+              from device_heartbeat
+             where tenant_id = %s and device_id = :device
+             order by at desc
+             limit :limit
+            """
+                .formatted(CURRENT_SHOP))
+        .param("device", deviceId)
+        .param("limit", limit)
+        .query((rs, n) -> heartbeat(rs, instant(rs, "at"), "app_version"))
+        .list();
+  }
+
+  static com.devcity.retailos.devices.internal.model.HeartbeatRow heartbeat(
+      java.sql.ResultSet rs, Instant at, String versionColumn) throws java.sql.SQLException {
+    return new com.devcity.retailos.devices.internal.model.HeartbeatRow(
+        at,
+        rs.getString(versionColumn),
+        rs.getInt("queue_depth"),
+        rs.getObject("blocked_items", Integer.class),
+        rs.getString("printer_status"),
+        rs.getObject("free_disk_mb", Long.class),
+        instant(rs, "last_pull_at"),
+        instant(rs, "last_push_at"),
+        rs.getObject("clock_skew_ms", Long.class));
+  }
+
+  static Instant instant(java.sql.ResultSet rs, String column) throws java.sql.SQLException {
+    OffsetDateTime at = rs.getObject(column, OffsetDateTime.class);
+    return at == null ? null : at.toInstant();
+  }
+
   private static OffsetDateTime utc(Instant at) {
     return at == null ? null : OffsetDateTime.ofInstant(at, ZoneOffset.UTC);
   }
