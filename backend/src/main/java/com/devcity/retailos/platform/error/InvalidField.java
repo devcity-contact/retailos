@@ -46,6 +46,9 @@ public record InvalidField(String field, String code, List<Object> args) {
    */
   public static final String EMAIL_TAKEN = "EMAIL_TAKEN";
 
+  /** A code another branch, or another register of the branch, already has (DEVC-01). */
+  public static final String CODE_TAKEN = "CODE_TAKEN";
+
   /** Every code; {@code ErrorCatalogTest} checks each has its message. */
   public static final List<String> CODES =
       List.of(
@@ -65,7 +68,8 @@ public record InvalidField(String field, String code, List<Object> args) {
           PIN_FORMAT,
           PIN_TOO_SIMPLE,
           NAME_TAKEN,
-          EMAIL_TAKEN);
+          EMAIL_TAKEN,
+          CODE_TAKEN);
 
   public InvalidField {
     Objects.requireNonNull(field, "field");
