@@ -80,6 +80,25 @@ public class DeviceRepository {
         .optional();
   }
 
+  /**
+   * Moves the current shop's device from one status to another (DEVC-06).
+   *
+   * @return false if it wasn't in the {@code from} status (any more)
+   */
+  public boolean changeStatus(UUID deviceId, String from, String to) {
+    return jdbc.sql(
+                """
+                update device set status = :to, version = version + 1, updated_at = now()
+                 where tenant_id = %s and id = :id and status = :from
+                """
+                    .formatted(CURRENT_SHOP))
+            .param("to", to)
+            .param("id", deviceId)
+            .param("from", from)
+            .update()
+        == 1;
+  }
+
   /** Notes that the device was in touch now. */
   public void seen(UUID deviceId, java.time.Instant at) {
     jdbc.sql(
