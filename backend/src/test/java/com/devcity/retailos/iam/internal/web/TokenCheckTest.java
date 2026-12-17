@@ -75,6 +75,26 @@ class TokenCheckTest {
   }
 
   @Test
+  void aRegistersOwnTokenIsNamedByItsDevice() {
+    UUID device = UUID.randomUUID();
+    String token =
+        new AccessTokens(
+                keys,
+                new BusinessCalendar(Clock.systemUTC(), ZoneId.of("Asia/Colombo")),
+                Duration.ofMinutes(10))
+            .issueForDevice(shop, branch, device)
+            .value();
+
+    var authentication = ApiSecurityConfiguration.signedIn(decoder.decode(token));
+
+    SignedInUser register = (SignedInUser) authentication.getPrincipal();
+    assertThat(register.deviceOnly()).isTrue();
+    assertThat(register.deviceId()).isEqualTo(device);
+    assertThat(register.branchId()).isEqualTo(branch);
+    assertThat(authentication.getName()).isEqualTo("device:" + device);
+  }
+
+  @Test
   void anExpiredTokenIsRefused() {
     String expired = tokenAt(keys, Instant.now().minus(Duration.ofHours(1)));
 
