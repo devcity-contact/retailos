@@ -7,8 +7,10 @@ import com.devcity.retailos.audit.internal.model.AuditFilter;
 import com.devcity.retailos.audit.internal.repository.AuditLogRepository;
 import com.devcity.retailos.audit.internal.service.AuditSearchService;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
+import com.devcity.retailos.devices.internal.model.Heartbeat;
 import com.devcity.retailos.devices.internal.repository.DeviceRepository;
 import com.devcity.retailos.devices.internal.repository.EnrollmentRepository;
+import com.devcity.retailos.devices.internal.repository.HeartbeatRepository;
 import com.devcity.retailos.iam.BranchScope;
 import com.devcity.retailos.iam.Permission;
 import com.devcity.retailos.iam.RoleLimits;
@@ -95,6 +97,7 @@ class TenantIsolationIT extends WebIntegrationTest {
           BrandRepository.class,
           DeviceRepository.class,
           EnrollmentRepository.class,
+          HeartbeatRepository.class,
           PinRepository.class,
           RefreshTokenRepository.class,
           RoleLimitRepository.class,
@@ -147,6 +150,10 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "POST /api/v1/devices/{id}/unlock",
               "test: anotherShopsTokenCantLockOrUnlockThisShopsDevice (404)"),
+          Map.entry(
+              "POST /sync/v1/heartbeat",
+              "device: the register's own token sets the shop and its X-Device-Id the device"
+                  + " (heartbeatsAnotherShopNeitherAddsToNorDeletesThisShops)"),
           Map.entry(
               "POST /api/v1/devices/enroll",
               "public: the code's hash leads to its own shop only, where the rest runs (EnrollIT)"),
@@ -255,6 +262,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired PinRepository pins;
   @Autowired EnrollmentRepository enrollments;
   @Autowired DeviceRepository deviceRepository;
+  @Autowired HeartbeatRepository heartbeats;
   @Autowired BranchRepository branchRepository;
   @Autowired AuditLogRepository auditLog;
   @Autowired RoleRepository roles;
@@ -836,6 +844,56 @@ class TenantIsolationIT extends WebIntegrationTest {
         .isEqualTo("ACTIVE");
     int own = asApp(pharmacy.tenant(), db -> enrollments.working(pharmacy.register(), now));
     assertThat(own).as("the pharmacy's own code still works").isEqualTo(1);
+  }
+
+  @Test
+  void heartbeatsAnotherShopNeitherAddsToNorDeletesThisShops() {
+    UUID device =
+        owner
+            .sql(
+                "insert into device (tenant_id, register_id, platform, public_key, app_version)"
+                    + " values (:t, :r, 'WINDOWS', 'key', '1.5.0') returning id")
+            .param("t", pharmacy.tenant())
+            .param("r", pharmacy.register())
+            .query(UUID.class)
+            .single();
+    owner
+        .sql(
+            "insert into device_heartbeat (tenant_id, device_id, at, queue_depth)"
+                + " values (:t, :d, now() - interval '30 days', 0)")
+        .param("t", pharmacy.tenant())
+        .param("d", device)
+        .update();
+    Instant now = Instant.now();
+
+    boolean added =
+        asApp(
+            grocer,
+            db ->
+                heartbeats.add(
+                    device, now, "9.9.9", new Heartbeat(1, 0, "OK", 1L, null, null, null), 0L));
+    boolean seen = asApp(grocer, db -> deviceRepository.seen(device, now, "9.9.9"));
+    int deleted = asApp(grocer, db -> heartbeats.deleteBefore(now));
+
+    assertThat(added).isFalse();
+    assertThat(seen).isFalse();
+    assertThat(deleted).isZero();
+    assertThat(
+            owner
+                .sql("select count(*) from device_heartbeat where device_id = :d")
+                .param("d", device)
+                .query(Integer.class)
+                .single())
+        .isEqualTo(1);
+    assertThat(
+            owner
+                .sql(
+                    "select coalesce(app_version, '') || ' ' || (last_seen_at is null)"
+                        + " from device where id = :d")
+                .param("d", device)
+                .query(String.class)
+                .single())
+        .isEqualTo("1.5.0 true");
   }
 
   @Test

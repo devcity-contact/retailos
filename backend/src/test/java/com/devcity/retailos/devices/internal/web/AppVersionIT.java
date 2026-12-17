@@ -86,6 +86,21 @@ class AppVersionIT extends WebIntegrationTest {
     assertThat(current.statusCode()).as(current.body()).isEqualTo(400);
   }
 
+  @Test
+  void aRegisterBelowTheMinimumStillReportsAndHearsTheMinimum() throws Exception {
+    HttpResponse<String> response =
+        send(
+            HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/sync/v1/heartbeat"))
+                .header("Authorization", "Bearer " + register)
+                .header("X-Device-Id", device.toString())
+                .header("X-App-Version", "1.5.9")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"queueDepth\":4}")));
+
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    assertThat(JSON.readTree(response.body()).get("minimumAppVersion").asString())
+        .isEqualTo("1.6.0");
+  }
+
   HttpResponse<String> pin(String version) throws Exception {
     return send(
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/auth/pin"))

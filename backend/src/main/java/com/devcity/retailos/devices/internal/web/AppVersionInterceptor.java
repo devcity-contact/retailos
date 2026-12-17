@@ -2,6 +2,7 @@ package com.devcity.retailos.devices.internal.web;
 
 import com.devcity.retailos.devices.DevicesError;
 import com.devcity.retailos.devices.internal.model.AppVersion;
+import com.devcity.retailos.devices.internal.service.AppVersionPolicy;
 import com.devcity.retailos.platform.error.DomainException;
 import com.devcity.retailos.platform.web.RequestContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,7 +10,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -42,8 +42,8 @@ class AppVersionInterceptor implements HandlerInterceptor, WebMvcConfigurer {
 
   private final AppVersion minimum;
 
-  AppVersionInterceptor(@Value("${retailos.devices.minimum-app-version:}") String minimum) {
-    this.minimum = minimum == null || minimum.isBlank() ? null : AppVersion.parse(minimum.strip());
+  AppVersionInterceptor(AppVersionPolicy policy) {
+    this.minimum = policy.minimum().orElse(null);
   }
 
   @Override
