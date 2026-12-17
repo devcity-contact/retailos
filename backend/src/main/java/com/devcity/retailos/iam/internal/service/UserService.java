@@ -1,5 +1,7 @@
 package com.devcity.retailos.iam.internal.service;
 
+import com.devcity.retailos.audit.AuditApi;
+import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.iam.BranchScope;
 import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.Permission;
@@ -69,6 +71,8 @@ public class UserService {
   private final RefreshTokenRepository refreshTokens;
   private final BusinessCalendar calendar;
 
+  private final AuditApi audit;
+
   public UserService(
       UserRepository users,
       UserRoleRepository userRoles,
@@ -78,7 +82,8 @@ public class UserService {
       PinService pins,
       TokenVersions tokenVersions,
       RefreshTokenRepository refreshTokens,
-      BusinessCalendar calendar) {
+      BusinessCalendar calendar,
+      AuditApi audit) {
     this.users = users;
     this.userRoles = userRoles;
     this.assignments = assignments;
@@ -88,6 +93,7 @@ public class UserService {
     this.tokenVersions = tokenVersions;
     this.refreshTokens = refreshTokens;
     this.calendar = calendar;
+    this.audit = audit;
   }
 
   /** A person with the roles they hold. */
@@ -138,6 +144,8 @@ public class UserService {
     } catch (DuplicateKeyException e) {
       throw new InvalidRequestException("email", InvalidField.EMAIL_TAKEN);
     }
+    audit.record(
+        AuditEntry.of("user.created", "app_user", id).after(Map.of("withEmail", address != null)));
     assignments.assign(by, id, roles);
     return person(id);
   }
@@ -172,6 +180,10 @@ public class UserService {
     if (!users.rename(id, expected.version(), name, by)) {
       throw new DomainException(CommonError.CHANGED);
     }
+    if (!name.equals(person.account().fullName())) {
+      // The names themselves stay out of the log: who, not what they are called.
+      audit.record(AuditEntry.of("user.renamed", "app_user", id));
+    }
     assignments.assign(by, id, roles);
     return person(id);
   }
@@ -197,6 +209,7 @@ public class UserService {
     UUID tenantId = RequestContext.current().map(RequestContext::tenantId).orElseThrow();
     tokenVersions.raise(tenantId, id);
     refreshTokens.revokeAllOf(id, calendar.now());
+    audit.record(AuditEntry.of("user.deactivated", "app_user", id));
     log.info("User {} turned off by {}: signed out everywhere", id, by);
   }
 

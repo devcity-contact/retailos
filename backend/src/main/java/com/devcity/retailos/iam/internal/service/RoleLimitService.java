@@ -1,5 +1,7 @@
 package com.devcity.retailos.iam.internal.service;
 
+import com.devcity.retailos.audit.AuditApi;
+import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.iam.RoleLimits;
 import com.devcity.retailos.iam.internal.model.StoredRoleLimits;
 import com.devcity.retailos.iam.internal.repository.RoleLimitRepository;
@@ -27,8 +29,11 @@ public class RoleLimitService {
 
   private final RoleLimitRepository limits;
 
-  public RoleLimitService(RoleLimitRepository limits) {
+  private final AuditApi audit;
+
+  public RoleLimitService(RoleLimitRepository limits, AuditApi audit) {
     this.limits = limits;
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -59,7 +64,12 @@ public class RoleLimitService {
     if (!limits.save(roleId, expected.version(), wanted, by)) {
       throw new DomainException(CommonError.CHANGED);
     }
-    return limits.of(roleId).orElseThrow();
+    StoredRoleLimits saved = limits.of(roleId).orElseThrow();
+    audit.record(
+        AuditEntry.of("role_limits.changed", "role", roleId)
+            .before(current.limits())
+            .after(saved.limits()));
+    return saved;
   }
 
   private static void notNegative(List<InvalidField> invalid, String field, Money amount) {

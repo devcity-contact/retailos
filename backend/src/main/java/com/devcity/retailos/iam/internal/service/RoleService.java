@@ -1,5 +1,7 @@
 package com.devcity.retailos.iam.internal.service;
 
+import com.devcity.retailos.audit.AuditApi;
+import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.Permission;
 import com.devcity.retailos.iam.internal.model.Role;
@@ -12,6 +14,7 @@ import com.devcity.retailos.platform.web.ExpectedVersion;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -35,9 +38,12 @@ public class RoleService {
   private final RoleRepository roles;
   private final AccessService access;
 
-  public RoleService(RoleRepository roles, AccessService access) {
+  private final AuditApi audit;
+
+  public RoleService(RoleRepository roles, AccessService access, AuditApi audit) {
     this.roles = roles;
     this.access = access;
+    this.audit = audit;
   }
 
   @Transactional(readOnly = true)
@@ -61,7 +67,9 @@ public class RoleService {
     }
     try {
       UUID id = roles.create(trimmed, granted, by);
-      return roles.find(id).orElseThrow();
+      Role made = roles.find(id).orElseThrow();
+      audit.record(AuditEntry.of("role.created", "role", id).after(state(made)));
+      return made;
     } catch (DuplicateKeyException e) {
       // Someone else took the name since the check.
       throw nameTaken();
@@ -99,7 +107,19 @@ public class RoleService {
     } catch (DuplicateKeyException e) {
       throw nameTaken();
     }
-    return roles.find(id).orElseThrow();
+    Role changed = roles.find(id).orElseThrow();
+    audit.record(
+        AuditEntry.of("role.changed", "role", id).before(state(role)).after(state(changed)));
+    return changed;
+  }
+
+  /** What the audit log keeps of a role: its name and permission keys. */
+  private static Map<String, Object> state(Role role) {
+    return Map.of(
+        "name",
+        role.name(),
+        "permissions",
+        role.permissions().stream().map(Permission::key).toList());
   }
 
   private void mayGrant(UUID by, Set<Permission> permissions) {

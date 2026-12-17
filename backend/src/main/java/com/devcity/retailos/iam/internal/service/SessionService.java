@@ -1,5 +1,7 @@
 package com.devcity.retailos.iam.internal.service;
 
+import com.devcity.retailos.audit.AuditApi;
+import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
 import com.devcity.retailos.iam.internal.model.StoredRefreshToken;
@@ -14,6 +16,7 @@ import com.devcity.retailos.tenancy.TenancyError;
 import com.devcity.retailos.tenancy.TenantStatus;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +70,8 @@ public class SessionService {
   private final BusinessCalendar calendar;
   private final TransactionTemplate transactions;
 
+  private final AuditApi audit;
+
   public SessionService(
       RefreshTokenRepository refreshTokens,
       SignInRepository people,
@@ -74,7 +79,8 @@ public class SessionService {
       AccessTokens accessTokens,
       TenancyApi tenancy,
       BusinessCalendar calendar,
-      PlatformTransactionManager transactionManager) {
+      PlatformTransactionManager transactionManager,
+      AuditApi audit) {
     this.refreshTokens = refreshTokens;
     this.people = people;
     this.twoStep = twoStep;
@@ -82,6 +88,7 @@ public class SessionService {
     this.tenancy = tenancy;
     this.calendar = calendar;
     this.transactions = new TransactionTemplate(transactionManager);
+    this.audit = audit;
   }
 
   /**
@@ -142,6 +149,7 @@ public class SessionService {
             .ifPresent(stored -> {
               int revoked = refreshTokens.revokeFamily(stored.familyId(), calendar.now());
               log.info("User {} signed out: {} refresh tokens revoked", userId, revoked);
+              audit.record(AuditEntry.of("session.ended", "app_user", userId));
             }));
   }
 
@@ -165,6 +173,10 @@ public class SessionService {
           "A used refresh token of user {} was presented again: its family is revoked ({} tokens)",
           stored.userId(),
           revoked);
+      audit.record(
+          AuditEntry.of("session.reused", "app_user", stored.userId())
+              .by(stored.userId())
+              .after(Map.of("revokedTokens", revoked)));
       return Rotation.refused("reused refresh token");
     }
     if (!stored.expiresAt().isAfter(now)) {

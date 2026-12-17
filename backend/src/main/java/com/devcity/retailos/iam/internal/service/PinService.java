@@ -1,5 +1,7 @@
 package com.devcity.retailos.iam.internal.service;
 
+import com.devcity.retailos.audit.AuditApi;
+import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.internal.repository.PinRepository;
 import com.devcity.retailos.platform.error.CommonError;
@@ -36,12 +38,19 @@ public class PinService {
   private final PasswordHasher hasher;
   private final PinLockouts lockouts;
 
+  private final AuditApi audit;
+
   public PinService(
-      PinRepository pins, PinPolicy policy, PasswordHasher hasher, PinLockouts lockouts) {
+      PinRepository pins,
+      PinPolicy policy,
+      PasswordHasher hasher,
+      PinLockouts lockouts,
+      AuditApi audit) {
     this.pins = pins;
     this.policy = policy;
     this.hasher = hasher;
     this.lockouts = lockouts;
+    this.audit = audit;
   }
 
   /**
@@ -59,6 +68,7 @@ public class PinService {
       throw new DomainException(CommonError.NOT_FOUND);
     }
     log.info("PIN set for user {}", userId);
+    audit.record(AuditEntry.of("pin.set", "app_user", userId));
   }
 
   /**
@@ -80,8 +90,15 @@ public class PinService {
       hasher.checkWithoutUser(pin == null ? "" : pin);
     }
     if (!check.matches()) {
-      lockouts.failed(deviceId);
+      boolean nowLocked = lockouts.failed(deviceId);
       log.info("Wrong PIN for user {} on device {}", userId, deviceId);
+      // The refusal rolls this transaction back: the entries are written after it (AUDT-03).
+      audit.recordRegardless(
+          AuditEntry.of("pin.failed", "app_user", userId).by(userId).from(deviceId));
+      if (nowLocked) {
+        audit.recordRegardless(
+            AuditEntry.of("pin.locked_out", "device", deviceId).by(userId).from(deviceId));
+      }
       throw new DomainException(IamError.WRONG_PIN);
     }
     lockouts.succeeded(deviceId);

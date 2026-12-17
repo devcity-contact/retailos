@@ -1,5 +1,7 @@
 package com.devcity.retailos.iam.internal.service;
 
+import com.devcity.retailos.audit.AuditApi;
+import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.internal.model.TwoStepState;
 import com.devcity.retailos.iam.internal.repository.TwoStepRepository;
@@ -53,12 +55,19 @@ public class TwoStepService {
   private final Totp totp;
   private final RecoveryCodes recoveryCodes;
 
+  private final AuditApi audit;
+
   public TwoStepService(
-      TwoStepRepository twoStep, TwoStepSecrets secrets, Totp totp, RecoveryCodes recoveryCodes) {
+      TwoStepRepository twoStep,
+      TwoStepSecrets secrets,
+      Totp totp,
+      RecoveryCodes recoveryCodes,
+      AuditApi audit) {
     this.twoStep = twoStep;
     this.secrets = secrets;
     this.totp = totp;
     this.recoveryCodes = recoveryCodes;
+    this.audit = audit;
   }
 
   /**
@@ -106,6 +115,7 @@ public class TwoStepService {
       throw new DomainException(IamError.TWO_STEP_ALREADY_ON);
     }
     log.info("Two-step sign-in turned on for user {}", userId);
+    audit.record(AuditEntry.of("two_step.turned_on", "app_user", userId));
     return codes;
   }
 
@@ -127,6 +137,7 @@ public class TwoStepService {
       boolean used = twoStep.useRecoveryCode(userId, recoveryCodes.hash(recoveryCode));
       if (used) {
         log.info("Recovery code used by user {}", userId);
+        audit.record(AuditEntry.of("two_step.recovery_code_used", "app_user", userId).by(userId));
       }
       return used;
     }

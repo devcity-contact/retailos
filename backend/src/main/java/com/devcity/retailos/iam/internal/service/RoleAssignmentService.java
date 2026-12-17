@@ -1,5 +1,7 @@
 package com.devcity.retailos.iam.internal.service;
 
+import com.devcity.retailos.audit.AuditApi;
+import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.iam.BranchScope;
 import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.Permission;
@@ -49,15 +51,19 @@ public class RoleAssignmentService {
   private final AccessService access;
   private final TenancyApi tenancy;
 
+  private final AuditApi audit;
+
   public RoleAssignmentService(
       UserRoleRepository userRoles,
       RoleRepository roles,
       AccessService access,
-      TenancyApi tenancy) {
+      TenancyApi tenancy,
+      AuditApi audit) {
     this.userRoles = userRoles;
     this.roles = roles;
     this.access = access;
     this.tenancy = tenancy;
+    this.audit = audit;
   }
 
   /** The roles the user holds, and where. */
@@ -115,7 +121,12 @@ public class RoleAssignmentService {
     if (managersBefore > 0 && userRoles.everyBranchUserManagers() == 0) {
       throw new DomainException(IamError.LAST_USER_MANAGER);
     }
-    return userRoles.assignmentsOf(userId);
+    List<RoleAssignment> now = userRoles.assignmentsOf(userId);
+    if (!removed.isEmpty() || !added.isEmpty()) {
+      audit.record(
+          AuditEntry.of("user.roles_changed", "app_user", userId).before(current).after(now));
+    }
+    return now;
   }
 
   /** Every role and branch asked for is the shop's: the roles, by id. */
