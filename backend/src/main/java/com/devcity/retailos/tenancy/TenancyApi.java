@@ -39,4 +39,10 @@ public interface TenancyApi {
    * device change against that branch; empty for another shop's register, or a deactivated one.
    */
   Optional<UUID> activeRegisterBranch(UUID registerId);
+
+  /**
+   * One of the current shop's active registers, with its branch's code (DEVC-03); empty for another
+   * shop's register, or a deactivated one.
+   */
+  Optional<RegisterSummary> activeRegister(UUID registerId);
 }

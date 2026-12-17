@@ -684,6 +684,46 @@
         ]
       }
     },
+    "/api/v1/devices/enroll": {
+      "post": {
+        "operationId": "enrollDevice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrolledView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "devices-controller"
+        ]
+      }
+    },
     "/api/v1/permissions": {
       "get": {
         "operationId": "permissions",
@@ -1539,6 +1579,68 @@
           "newPassword",
           "token"
         ]
+      },
+      "EnrollRequest": {
+        "type": "object",
+        "properties": {
+          "appVersion": {
+            "type": "string",
+            "pattern": "\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 0
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "WINDOWS",
+              "ANDROID"
+            ]
+          },
+          "publicKey": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "code",
+          "platform",
+          "publicKey"
+        ]
+      },
+      "EnrolledView": {
+        "type": "object",
+        "properties": {
+          "branchCode": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nextReceiptSeq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "registerCode": {
+            "type": "string"
+          },
+          "registerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "EnrollmentCodeView": {
         "type": "object",
