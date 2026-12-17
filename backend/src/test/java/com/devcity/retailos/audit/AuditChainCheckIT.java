@@ -76,6 +76,25 @@ class AuditChainCheckIT extends IntegrationTest {
   }
 
   @Test
+  void aChangedReasonApproverOrBeforeIsFoundToo() {
+    jdbc.sql("update audit_log set reason = 'Edited' where tenant_id = :t and seq = :s")
+        .param("t", shop.tenant())
+        .param("s", seqs.get(0))
+        .update();
+    jdbc.sql("update audit_log set approver_id = :u where tenant_id = :t and seq = :s")
+        .param("u", nimal)
+        .param("t", shop.tenant())
+        .param("s", seqs.get(1))
+        .update();
+    jdbc.sql("update audit_log set before = '{\"step\": 0}' where tenant_id = :t and seq = :s")
+        .param("t", shop.tenant())
+        .param("s", seqs.get(2))
+        .update();
+
+    assertThat(breaks()).containsExactlyElementsOf(seqs);
+  }
+
+  @Test
   void aRemovedEntryIsFoundAtTheOneAfterIt() {
     jdbc.sql("delete from audit_log where tenant_id = :t and seq = :s")
         .param("t", shop.tenant())

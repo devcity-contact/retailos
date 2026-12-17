@@ -90,23 +90,51 @@ class AuditChainIT extends IntegrationTest {
         .list();
   }
 
-  /** The documented formula, worked out here apart from the database's own function. */
+  /**
+   * The documented formula (V14), worked out here apart from the database's own function: the
+   * previous hash, then the jsonb array of every field as PostgreSQL writes it.
+   */
   static byte[] expectedHash(UUID tenant, Stored entry) throws Exception {
     String fields =
-        String.join(
-            "|",
-            tenant.toString(),
-            Long.toString(entry.seq()),
-            MICROS.format(entry.occurred().withOffsetSameInstant(ZoneOffset.UTC)),
-            entry.actor() == null ? "" : entry.actor().toString(),
-            entry.action(),
-            entry.entityId() == null ? "" : entry.entityId().toString(),
-            entry.after() == null ? "" : entry.after());
+        "["
+            + String.join(
+                ", ",
+                quoted(tenant.toString()),
+                Long.toString(entry.seq()),
+                quoted(MICROS.format(entry.occurred().withOffsetSameInstant(ZoneOffset.UTC))),
+                quoted(entry.actor()),
+                quoted(entry.approver()),
+                quoted(entry.device()),
+                quoted(entry.action()),
+                quoted(entry.entity()),
+                quoted(entry.entityId()),
+                entry.before() == null ? "null" : entry.before(),
+                entry.after() == null ? "null" : entry.after(),
+                quoted(entry.reason()))
+            + "]";
     MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
     if (entry.prevHash() != null) {
       sha256.update(entry.prevHash());
     }
     return sha256.digest(fields.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /** A value as a JSON string, escaped as jsonb writes it; null as null. */
+  static String quoted(Object value) {
+    if (value == null) {
+      return "null";
+    }
+    StringBuilder out = new StringBuilder("\"");
+    for (char c : value.toString().toCharArray()) {
+      switch (c) {
+        case '"' -> out.append("\\\"");
+        case '\\' -> out.append("\\\\");
+        case '\n' -> out.append("\\n");
+        case '\t' -> out.append("\\t");
+        default -> out.append(c);
+      }
+    }
+    return out.append('"').toString();
   }
 
   /** Writes and commits, as a request of the person in the shop does. */
@@ -160,7 +188,11 @@ class AuditChainIT extends IntegrationTest {
               audit.record(AuditEntry.of("role.created", "role", UUID.randomUUID()));
               audit.record(
                   AuditEntry.of("user.deactivated", "app_user", malini).after(Map.of("a", 1)));
-              audit.record(AuditEntry.of("sign_in.failed", "app_user", null));
+              audit.record(
+                  AuditEntry.of("sign_in.failed", "app_user", null)
+                      .reason("Said \"no\" | twice")
+                      .approvedBy(malini)
+                      .before(List.of("a", "b")));
               return chain(shop.tenant());
             });
 

@@ -159,7 +159,8 @@ public class AuditLogRepository {
             select seq from (
               select seq,
                      hash = audit_entry_hash(prev_hash, tenant_id, seq, occurred_at, actor_id,
-                                             action, entity_id, after) as hash_holds,
+                                             approver_id, device_id, action, entity, entity_id,
+                                             before, after, reason) as hash_holds,
                      prev_hash is not distinct from lag(hash) over (order by seq) as link_holds
                 from audit_log
                where tenant_id = %s
