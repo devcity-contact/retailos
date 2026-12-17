@@ -67,6 +67,8 @@ class ApiSecurityConfiguration {
     "/api/v1/auth/login",
     "/api/v1/auth/refresh",
     "/api/v1/devices/enroll",
+    // A register proving itself with its key for a device token (DEVC-04).
+    "/api/v1/devices/*/token",
     "/api/v1/auth/password-reset",
     "/api/v1/auth/password-reset/confirm",
     "/api/v1/auth/invitations/accept"
@@ -161,6 +163,22 @@ class ApiSecurityConfiguration {
   static AbstractAuthenticationToken signedIn(Jwt jwt) {
     SignedInUser user;
     try {
+      if (AccessTokens.DEVICE_SCOPE.equals(jwt.getClaimAsString(AccessTokens.SCOPE_CLAIM))) {
+        // A register's own token (DEVC-04): no person; its device and branch are required.
+        UUID device = UUID.fromString(jwt.getClaimAsString("did"));
+        UUID branch = UUID.fromString(jwt.getClaimAsString("bid"));
+        return new SignedInAuthentication(
+            new SignedInUser(
+                null,
+                UUID.fromString(jwt.getClaimAsString("tid")),
+                branch,
+                device,
+                List.of(),
+                0,
+                jwt.getId(),
+                false),
+            jwt);
+      }
       user =
           new SignedInUser(
               UUID.fromString(jwt.getSubject()),

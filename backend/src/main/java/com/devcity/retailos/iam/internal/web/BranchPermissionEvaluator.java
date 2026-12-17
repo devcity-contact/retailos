@@ -47,7 +47,10 @@ class BranchPermissionEvaluator implements PermissionEvaluator {
         Permission.of(String.valueOf(permissionKey))
             .orElseThrow(
                 () -> new IllegalArgumentException("No such permission: " + permissionKey));
-    if (authentication == null || !(authentication.getPrincipal() instanceof SignedInUser user)) {
+    if (authentication == null
+        || !(authentication.getPrincipal() instanceof SignedInUser user)
+        || user.deviceOnly()) {
+      // Permissions are a person's: a register's own token holds none (DEVC-04).
       return refused(permission);
     }
     BranchScope scope = access.branchScope(user.userId(), permission.key());

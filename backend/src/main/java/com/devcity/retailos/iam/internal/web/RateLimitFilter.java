@@ -35,6 +35,10 @@ class RateLimitFilter extends OncePerRequestFilter {
           "/api/v1/auth/password-reset/confirm",
           "/api/v1/auth/invitations/accept");
 
+  /** A register asking for a device token (DEVC-04): the same limit as sign-in. */
+  static final java.util.regex.Pattern DEVICE_TOKEN =
+      java.util.regex.Pattern.compile("/api/v1/devices/[^/]+/token");
+
   private final RateLimiter limits;
   private final ProblemWriter problems;
 
@@ -49,13 +53,15 @@ class RateLimitFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     String path = request.getRequestURI().substring(request.getContextPath().length());
     RateLimiter.Decision decision = RateLimiter.Decision.ALLOWED;
-    if ("POST".equals(request.getMethod()) && SIGN_IN.contains(path)) {
+    if ("POST".equals(request.getMethod())
+        && (SIGN_IN.contains(path) || DEVICE_TOKEN.matcher(path).matches())) {
       decision = limits.signIn(request.getRemoteAddr());
     } else if (path.startsWith("/api/")
         && SecurityContextHolder.getContext().getAuthentication() != null
         && SecurityContextHolder.getContext().getAuthentication().getPrincipal()
             instanceof SignedInUser user) {
-      decision = limits.user(user.userId());
+      // A register's own token has no person: its device is limited instead (DEVC-04).
+      decision = limits.user(user.deviceOnly() ? user.deviceId() : user.userId());
     }
     if (!decision.allowed()) {
       response.setHeader("Retry-After", Long.toString(decision.retryAfterSeconds()));

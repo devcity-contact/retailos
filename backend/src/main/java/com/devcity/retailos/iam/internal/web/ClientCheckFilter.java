@@ -3,11 +3,14 @@ package com.devcity.retailos.iam.internal.web;
 import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.internal.service.ClientCheckService;
 import com.devcity.retailos.platform.error.ProblemWriter;
+import com.devcity.retailos.platform.web.RequestContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Objects;
+import java.util.UUID;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -24,6 +27,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * requests (AUTN-08). Added to the security chain only, never as a {@code @Component}.
  */
 class ClientCheckFilter extends OncePerRequestFilter {
+
+  /**
+   * Where a register's own token, with no one signed in, is accepted (DEVC-04): staff PIN sign-in
+   * and sync. Everything else needs a person: {@code 403 AUTH-013}.
+   */
+  static boolean deviceWorksAlone(String method, String path) {
+    return ("POST".equals(method) && "/api/v1/auth/pin".equals(path)) || path.startsWith("/sync/");
+  }
 
   private final ClientCheckService checks;
   private final ProblemWriter problems;
@@ -44,6 +55,19 @@ class ClientCheckFilter extends OncePerRequestFilter {
           && !("POST".equals(request.getMethod()) && TwoStepController.PATHS.contains(path))) {
         // Only two-step setup until it is done (AUTN-08).
         problems.write(request, response, IamError.TWO_STEP_SETUP_REQUIRED);
+        return;
+      }
+      // A token bound to a device comes with that device's X-Device-Id, and the header only with
+      // such a token: a register's id that the token doesn't vouch for never reaches the audit
+      // log (DEVC-04).
+      UUID header = RequestContext.current().map(RequestContext::deviceId).orElse(null);
+      if (!Objects.equals(header, user.deviceId())) {
+        response.setHeader("WWW-Authenticate", "Bearer error=\"invalid_token\"");
+        problems.write(request, response, IamError.SIGN_IN_REQUIRED);
+        return;
+      }
+      if (user.deviceOnly() && !deviceWorksAlone(request.getMethod(), path)) {
+        problems.write(request, response, IamError.PERSON_REQUIRED);
         return;
       }
       ClientCheckService.Outcome outcome =

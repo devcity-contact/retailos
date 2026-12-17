@@ -52,4 +52,10 @@ public interface IamApi {
    * it is now. Never throws for the approval itself: a synced fact is accepted either way (INV-02).
    */
   ApprovalReview review(UUID approverId, UUID branchId, Permission permission);
+
+  /**
+   * A register's own access token (DEVC-04), once its device has proved itself with its key: the
+   * Devices module checks the device and asks for the token.
+   */
+  DeviceToken deviceToken(UUID tenantId, UUID branchId, UUID deviceId);
 }

@@ -1,5 +1,6 @@
 package com.devcity.retailos.devices.internal.web;
 
+import com.devcity.retailos.devices.internal.service.DeviceTokenService;
 import com.devcity.retailos.devices.internal.service.EnrollService;
 import com.devcity.retailos.devices.internal.service.EnrollService.Enrolled;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -26,9 +28,24 @@ import org.springframework.web.bind.annotation.RestController;
 class DevicesController {
 
   private final EnrollService enroll;
+  private final DeviceTokenService tokens;
 
-  DevicesController(EnrollService enroll) {
+  DevicesController(EnrollService enroll, DeviceTokenService tokens) {
     this.enroll = enroll;
+    this.tokens = tokens;
+  }
+
+  @PostMapping(
+      path = "/api/v1/devices/{id}/token",
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("permitAll()")
+  public ResponseEntity<DeviceTokenView> deviceToken(
+      @PathVariable UUID id, @Valid @RequestBody DeviceTokenRequest request) {
+    DeviceTokenService.Issued token = tokens.token(id, request.assertion());
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.noStore())
+        .body(new DeviceTokenView(token.value(), token.expiresAt()));
   }
 
   @PostMapping(
@@ -52,6 +69,34 @@ class DevicesController {
                 enrolled.branchId(),
                 enrolled.branchCode(),
                 enrolled.nextReceiptSeq()));
+  }
+
+  /**
+   * A register asking for its token.
+   *
+   * @param assertion a JWT signed with the device's key: ES256, iss the device id, tid its shop,
+   *     aud retailos, at most 5 minutes, a new jti
+   */
+  record DeviceTokenRequest(@NotBlank @Size(max = 4000) String assertion) {
+
+    @Override
+    public String toString() {
+      return "DeviceTokenRequest[***]";
+    }
+  }
+
+  /**
+   * A register's own token: its shop, branch and device, no person.
+   *
+   * @param accessToken for {@code Authorization: Bearer}, with X-Device-Id
+   * @param expiresAt when to ask again: 10 minutes from now
+   */
+  record DeviceTokenView(String accessToken, java.time.Instant expiresAt) {
+
+    @Override
+    public String toString() {
+      return "DeviceTokenView[***, expiresAt=" + expiresAt + "]";
+    }
   }
 
   /** Which kind of register app is enrolling. */

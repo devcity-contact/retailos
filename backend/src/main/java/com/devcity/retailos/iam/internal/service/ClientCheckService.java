@@ -63,6 +63,10 @@ public class ClientCheckService {
     if (shop != Outcome.ALLOWED) {
       return shop;
     }
+    if (userId == null) {
+      // A register's own token: no person, so no person's version (DEVC-04).
+      return Outcome.ALLOWED;
+    }
     return tokenVersions.isCurrent(tenantId, userId, tokenVersion)
         ? Outcome.ALLOWED
         : Outcome.STALE_TOKEN;

@@ -2,6 +2,7 @@ package com.devcity.retailos.iam.internal.service;
 
 import com.devcity.retailos.iam.ApprovalReview;
 import com.devcity.retailos.iam.BranchScope;
+import com.devcity.retailos.iam.DeviceToken;
 import com.devcity.retailos.iam.IamApi;
 import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.Permission;
@@ -28,11 +29,17 @@ public class AccessService implements IamApi {
   private final UserRoleRepository userRoles;
   private final RoleLimitRepository limits;
   private final PinService pins;
+  private final AccessTokens accessTokens;
 
-  public AccessService(UserRoleRepository userRoles, RoleLimitRepository limits, PinService pins) {
+  public AccessService(
+      UserRoleRepository userRoles,
+      RoleLimitRepository limits,
+      PinService pins,
+      AccessTokens accessTokens) {
     this.userRoles = userRoles;
     this.limits = limits;
     this.pins = pins;
+    this.accessTokens = accessTokens;
   }
 
   @Override
@@ -72,6 +79,12 @@ public class AccessService implements IamApi {
     if (!mayActIn(approverId, branchId, permission.key())) {
       throw new DomainException(IamError.PERMISSION_DENIED, permission.key());
     }
+  }
+
+  @Override
+  public DeviceToken deviceToken(UUID tenantId, UUID branchId, UUID deviceId) {
+    AccessTokens.IssuedToken token = accessTokens.issueForDevice(tenantId, branchId, deviceId);
+    return new DeviceToken(token.value(), token.expiresAt());
   }
 
   @Override
