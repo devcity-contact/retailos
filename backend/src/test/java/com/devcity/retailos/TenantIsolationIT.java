@@ -7,6 +7,7 @@ import com.devcity.retailos.audit.internal.model.AuditFilter;
 import com.devcity.retailos.audit.internal.repository.AuditLogRepository;
 import com.devcity.retailos.audit.internal.service.AuditSearchService;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
+import com.devcity.retailos.devices.internal.repository.EnrollmentRepository;
 import com.devcity.retailos.iam.BranchScope;
 import com.devcity.retailos.iam.Permission;
 import com.devcity.retailos.iam.RoleLimits;
@@ -91,6 +92,7 @@ class TenantIsolationIT extends WebIntegrationTest {
           AuditLogRepository.class,
           BranchRepository.class,
           BrandRepository.class,
+          EnrollmentRepository.class,
           PinRepository.class,
           RefreshTokenRepository.class,
           RoleLimitRepository.class,
@@ -133,6 +135,9 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "POST /api/v1/branches/{id}/registers",
               "test: anotherShopsTokenReachesNoneOfThisShopsBranches (404)"),
+          Map.entry(
+              "POST /api/v1/registers/{id}/enrollment-codes",
+              "test: anotherShopsTokenCantMakeACodeForThisShopsRegister (404)"),
           Map.entry(
               "PUT /api/v1/registers/{id}",
               "test: anotherShopsTokenReachesNoneOfThisShopsBranches (404)"),
@@ -229,6 +234,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired TokenVersionRepository tokenVersions;
   @Autowired AccountLinkRepository accountLinks;
   @Autowired PinRepository pins;
+  @Autowired EnrollmentRepository enrollments;
   @Autowired BranchRepository branchRepository;
   @Autowired AuditLogRepository auditLog;
   @Autowired RoleRepository roles;
@@ -705,6 +711,47 @@ class TenantIsolationIT extends WebIntegrationTest {
   }
 
   // ---- Endpoints, with another shop's token --------------------------------------------------
+
+  @Test
+  void anotherShopsTokenCantMakeACodeForThisShopsRegister() throws Exception {
+    HttpResponse<String> made =
+        send(
+            "POST",
+            "/api/v1/registers/" + pharmacy.register() + "/enrollment-codes",
+            tokenWith(grocer, "device.manage"),
+            null,
+            null);
+
+    assertThat(made.statusCode()).as(made.body()).isEqualTo(404);
+    assertThat(
+            owner
+                .sql("select count(*) from device_enrollment where register_id = :r")
+                .param("r", pharmacy.register())
+                .query(Integer.class)
+                .single())
+        .isZero();
+  }
+
+  @Test
+  void enrollmentsAnotherShopNeitherSeesNorEndsThisShopsCodes() {
+    owner
+        .sql(
+            "insert into device_enrollment (tenant_id, register_id, code_hash, expires_at)"
+                + " values (:t, :r, :h, now() + interval '15 minutes')")
+        .param("t", pharmacy.tenant())
+        .param("r", pharmacy.register())
+        .param("h", "pharmacy-code-" + UUID.randomUUID())
+        .update();
+    Instant now = Instant.now();
+
+    int working = asApp(grocer, db -> enrollments.working(pharmacy.register(), now));
+    int ended = asApp(grocer, db -> enrollments.expireUnused(pharmacy.register(), now));
+
+    assertThat(working).isZero();
+    assertThat(ended).isZero();
+    int own = asApp(pharmacy.tenant(), db -> enrollments.working(pharmacy.register(), now));
+    assertThat(own).as("the pharmacy's own code still works").isEqualTo(1);
+  }
 
   @Test
   void anotherShopsTokenReachesNoneOfThisShopsBranches() throws Exception {

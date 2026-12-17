@@ -39,6 +39,17 @@ public class TenantRepository {
         .optional();
   }
 
+  /** The branch of the current shop's register, if it is active. */
+  public Optional<UUID> activeRegisterBranch(UUID registerId) {
+    return jdbc.sql(
+            "select branch_id from register where tenant_id = "
+                + CURRENT_SHOP
+                + " and id = :id and archived_at is null")
+        .param("id", registerId)
+        .query(UUID.class)
+        .optional();
+  }
+
   /** Whether the branch is the current shop's and not archived. */
   public boolean branchOpen(UUID branchId) {
     return jdbc.sql(

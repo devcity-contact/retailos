@@ -45,4 +45,9 @@ public class TenancyService implements TenancyApi {
   public boolean branchOpen(UUID branchId) {
     return tenants.branchOpen(branchId);
   }
+
+  @Override
+  public Optional<UUID> activeRegisterBranch(UUID registerId) {
+    return tenants.activeRegisterBranch(registerId);
+  }
 }

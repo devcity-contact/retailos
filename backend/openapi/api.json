@@ -779,6 +779,47 @@
         ]
       }
     },
+    "/api/v1/registers/{id}/enrollment-codes": {
+      "post": {
+        "operationId": "createEnrollmentCode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentCodeView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "enrollment-codes-controller"
+        ]
+      }
+    },
     "/api/v1/role-limits": {
       "get": {
         "operationId": "all",
@@ -1498,6 +1539,22 @@
           "newPassword",
           "token"
         ]
+      },
+      "EnrollmentCodeView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "registerId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "FieldError": {
         "type": "object",
