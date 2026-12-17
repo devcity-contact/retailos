@@ -238,7 +238,8 @@ class IamAuditIT extends IntegrationTest {
         jdbc.sql(
                 """
                 select hash = audit_entry_hash(prev_hash, tenant_id, seq, occurred_at, actor_id,
-                                               action, entity_id, after)
+                                               approver_id, device_id, action, entity, entity_id,
+                                               before, after, reason)
                        and prev_hash is not distinct from
                            lag(hash) over (partition by tenant_id order by seq)
                   from audit_log where tenant_id = :t order by seq
