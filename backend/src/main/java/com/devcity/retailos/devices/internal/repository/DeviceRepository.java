@@ -63,4 +63,30 @@ public class DeviceRepository {
         .query(String.class)
         .optional();
   }
+
+  /** What checking a device's signed request needs. */
+  public record Credential(UUID id, UUID registerId, String status, String publicKey) {}
+
+  /** The device's register, status and public key, if it is the current shop's. */
+  public java.util.Optional<Credential> credential(UUID deviceId) {
+    return jdbc.sql(
+            """
+            select id, register_id, status, public_key from device
+             where tenant_id = %s and id = :id
+            """
+                .formatted(CURRENT_SHOP))
+        .param("id", deviceId)
+        .query(Credential.class)
+        .optional();
+  }
+
+  /** Notes that the device was in touch now. */
+  public void seen(UUID deviceId, java.time.Instant at) {
+    jdbc.sql(
+            "update device set last_seen_at = :at where tenant_id = %s and id = :id"
+                .formatted(CURRENT_SHOP))
+        .param("at", java.time.OffsetDateTime.ofInstant(at, java.time.ZoneOffset.UTC))
+        .param("id", deviceId)
+        .update();
+  }
 }

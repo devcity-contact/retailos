@@ -138,6 +138,10 @@ class TenantIsolationIT extends WebIntegrationTest {
               "POST /api/v1/branches/{id}/registers",
               "test: anotherShopsTokenReachesNoneOfThisShopsBranches (404)"),
           Map.entry(
+              "POST /api/v1/devices/{id}/token",
+              "public: the assertion's shop is set, and the device and its key are found only"
+                  + " there (DeviceTokenIT, aBadReusedOrForeignAssertionGetsNoToken)"),
+          Map.entry(
               "POST /api/v1/devices/enroll",
               "public: the code's hash leads to its own shop only, where the rest runs (EnrollIT)"),
           Map.entry(
@@ -772,7 +776,17 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(working).isZero();
     assertThat(ended).isZero();
     assertThat(used).isFalse();
+    UUID pharmacyDevice =
+        owner
+            .sql("select id from device where register_id = :r")
+            .param("r", pharmacy.register())
+            .query(UUID.class)
+            .single();
+    boolean credential =
+        asApp(grocer, db -> deviceRepository.credential(pharmacyDevice).isPresent());
+
     assertThat(retired).isZero();
+    assertThat(credential).isFalse();
     assertThat(
             owner
                 .sql("select status from device where register_id = :r")

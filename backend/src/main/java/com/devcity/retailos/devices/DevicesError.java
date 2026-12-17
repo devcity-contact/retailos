@@ -10,7 +10,13 @@ public enum DevicesError implements ErrorCode {
    * An enrollment code that no register has, or that was used or expired (DEVC-03). The answer
    * never says which.
    */
-  ENROLLMENT_CODE_INVALID("DEV-001", HttpStatus.BAD_REQUEST);
+  ENROLLMENT_CODE_INVALID("DEV-001", HttpStatus.BAD_REQUEST),
+
+  /**
+   * The register's device is locked or retired, or the register was deactivated (DEVC-04): it can
+   * get no token and make no request until a manager enrolls it again or unlocks it.
+   */
+  DEVICE_NOT_ACTIVE("DEV-002", HttpStatus.FORBIDDEN);
 
   private final String code;
   private final HttpStatus status;

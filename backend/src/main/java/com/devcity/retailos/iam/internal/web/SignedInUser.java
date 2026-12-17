@@ -33,4 +33,12 @@ public record SignedInUser(
   public SignedInUser {
     roleIds = List.copyOf(roleIds);
   }
+
+  /**
+   * A register's own token, with no one signed in (DEVC-04): only {@code tid}, {@code bid} and
+   * {@code did}.
+   */
+  public boolean deviceOnly() {
+    return userId == null;
+  }
 }

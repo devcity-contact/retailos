@@ -53,6 +53,12 @@ public class AccessTokens {
   /** {@link #SCOPE_CLAIM}'s value on a token that only sets up two-step sign-in (AUTN-08). */
   public static final String TWO_STEP_SETUP_SCOPE = "two-step-setup";
 
+  /**
+   * The {@code scp} of a register's own token (DEVC-04): its shop, branch and device, no person
+   * ({@code sub}, {@code roles} and {@code ver} are left out).
+   */
+  public static final String DEVICE_SCOPE = "device";
+
   /** Signs a new access token for the user. */
   public IssuedToken issue(Subject subject) {
     Instant now = calendar.now();
@@ -87,6 +93,39 @@ public class AccessTokens {
       jwt.sign(new ECDSASigner(keys.signingKey()));
     } catch (JOSEException e) {
       throw new IllegalStateException("Can't sign an access token", e);
+    }
+    return new IssuedToken(jwt.serialize(), expiresAt);
+  }
+
+  /** A register's own token (DEVC-04): no person, only where it is and which device it is. */
+  public IssuedToken issueForDevice(UUID tenantId, UUID branchId, UUID deviceId) {
+    Objects.requireNonNull(tenantId, "tenantId");
+    Objects.requireNonNull(branchId, "branchId");
+    Objects.requireNonNull(deviceId, "deviceId");
+    Instant now = calendar.now();
+    Instant expiresAt = now.plus(lifetime);
+    JWTClaimsSet claims =
+        new JWTClaimsSet.Builder()
+            .issuer(ISSUER)
+            .jwtID(Ids.newId().toString())
+            .issueTime(Date.from(now))
+            .expirationTime(Date.from(expiresAt))
+            .claim("tid", tenantId.toString())
+            .claim("bid", branchId.toString())
+            .claim("did", deviceId.toString())
+            .claim(SCOPE_CLAIM, DEVICE_SCOPE)
+            .build();
+    SignedJWT jwt =
+        new SignedJWT(
+            new JWSHeader.Builder(JWSAlgorithm.ES256)
+                .keyID(keys.signingKey().getKeyID())
+                .type(JOSEObjectType.JWT)
+                .build(),
+            claims);
+    try {
+      jwt.sign(new ECDSASigner(keys.signingKey()));
+    } catch (JOSEException e) {
+      throw new IllegalStateException("Can't sign a device token", e);
     }
     return new IssuedToken(jwt.serialize(), expiresAt);
   }

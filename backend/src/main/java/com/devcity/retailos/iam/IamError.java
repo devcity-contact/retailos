@@ -60,7 +60,13 @@ public enum IamError implements ErrorCode {
    * A change would leave the shop with nobody who manages users in every branch, and so nobody who
    * could put it right (AUTZ-03).
    */
-  LAST_USER_MANAGER("AUTH-012", HttpStatus.CONFLICT);
+  LAST_USER_MANAGER("AUTH-012", HttpStatus.CONFLICT),
+
+  /**
+   * A register's own token, with no one signed in on it, where a person must be (DEVC-04): it is
+   * accepted only where a register works alone, PIN sign-in and sync.
+   */
+  PERSON_REQUIRED("AUTH-013", HttpStatus.FORBIDDEN);
 
   private final String code;
   private final HttpStatus status;
