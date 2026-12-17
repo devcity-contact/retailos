@@ -10,7 +10,48 @@
       "url": "/"
     }
   ],
-  "paths": {},
+  "paths": {
+    "/sync/v1/heartbeat": {
+      "post": {
+        "operationId": "heartbeat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeartbeatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartbeatAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "heartbeat-controller"
+        ]
+      }
+    }
+  },
   "components": {
     "schemas": {
       "FieldError": {
@@ -34,6 +75,78 @@
           "code",
           "field",
           "message"
+        ]
+      },
+      "HeartbeatAnswer": {
+        "type": "object",
+        "properties": {
+          "commands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeartbeatCommand"
+            }
+          },
+          "minimumAppVersion": {
+            "type": "string"
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HeartbeatCommand": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "HeartbeatRequest": {
+        "type": "object",
+        "properties": {
+          "blockedItems": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1000000,
+            "minimum": 0
+          },
+          "freeDiskMb": {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 1000000000,
+            "minimum": 0
+          },
+          "lastPullAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastPushAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "printerStatus": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "PAPER_LOW",
+              "OFFLINE"
+            ]
+          },
+          "queueDepth": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1000000,
+            "minimum": 0
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "queueDepth"
         ]
       },
       "Problem": {

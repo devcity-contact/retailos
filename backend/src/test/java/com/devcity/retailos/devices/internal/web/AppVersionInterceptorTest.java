@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import com.devcity.retailos.devices.DevicesError;
+import com.devcity.retailos.devices.internal.service.AppVersionPolicy;
 import com.devcity.retailos.platform.error.DomainException;
 import com.devcity.retailos.platform.web.RequestIdFilter;
 import java.util.UUID;
@@ -20,7 +21,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
  */
 class AppVersionInterceptorTest {
 
-  final AppVersionInterceptor check = new AppVersionInterceptor("1.6.0");
+  final AppVersionInterceptor check = new AppVersionInterceptor(new AppVersionPolicy("1.6.0"));
 
   @ParameterizedTest(name = "{0} {1} at {2}: refused {3}")
   @CsvSource({
@@ -82,12 +83,12 @@ class AppVersionInterceptorTest {
     request.addHeader("X-App-Version", "0.0.1");
     request.addHeader("X-Device-Id", UUID.randomUUID().toString());
 
-    assertThat(refusal(new AppVersionInterceptor(""), request)).isNull();
+    assertThat(refusal(new AppVersionInterceptor(new AppVersionPolicy("")), request)).isNull();
   }
 
   @Test
   void aMinimumThatIsntAVersionStopsTheApplicationStarting() {
-    assertThatIllegalArgumentException().isThrownBy(() -> new AppVersionInterceptor("1.6"));
+    assertThatIllegalArgumentException().isThrownBy(() -> new AppVersionPolicy("1.6"));
   }
 
   /** Runs the check as a request does: after RequestIdFilter has read the headers. */

@@ -99,6 +99,25 @@ public class DeviceRepository {
         == 1;
   }
 
+  /**
+   * Notes that the device was in touch now, with that app version if it said (DEVC-07).
+   *
+   * @return false if the device isn't the current shop's
+   */
+  public boolean seen(UUID deviceId, java.time.Instant at, String appVersion) {
+    return jdbc.sql(
+                """
+                update device set last_seen_at = :at, app_version = coalesce(:version, app_version)
+                 where tenant_id = %s and id = :id
+                """
+                    .formatted(CURRENT_SHOP))
+            .param("at", java.time.OffsetDateTime.ofInstant(at, java.time.ZoneOffset.UTC))
+            .param("version", appVersion)
+            .param("id", deviceId)
+            .update()
+        == 1;
+  }
+
   /** Notes that the device was in touch now. */
   public void seen(UUID deviceId, java.time.Instant at) {
     jdbc.sql(
