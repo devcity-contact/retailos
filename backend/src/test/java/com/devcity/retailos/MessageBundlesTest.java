@@ -8,6 +8,7 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -48,6 +49,23 @@ class MessageBundlesTest {
         assertThat(placeholders(text))
             .as("placeholders of %s in %s", key, file)
             .isEqualTo(placeholders(english.getOrDefault(key, ""))));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({"messages.properties", "messages_si.properties", "messages_ta.properties"})
+  void hasNoKeyTwice(String file) throws IOException {
+    // In a properties file the later of two equal keys wins, silently: a placeholder left below
+    // the real message replaced it.
+    try (InputStream in = MessageBundlesTest.class.getResourceAsStream("/i18n/" + file)) {
+      assertThat(in).as("src/main/resources/i18n/%s", file).isNotNull();
+      List<String> keys =
+          new String(in.readAllBytes(), StandardCharsets.UTF_8)
+              .lines()
+              .filter(line -> !line.isBlank() && !line.startsWith("#"))
+              .map(line -> line.substring(0, line.indexOf('=')).strip())
+              .toList();
+      assertThat(keys).as("keys in %s", file).doesNotHaveDuplicates();
+    }
   }
 
   @ParameterizedTest(name = "{0}")

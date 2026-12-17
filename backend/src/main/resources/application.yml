@@ -140,6 +140,11 @@ management:
 retailos:
   # Shops are in Sri Lanka: business dates follow this time zone (INV-15).
   time-zone: Asia/Colombo
+  devices:
+    # The oldest register app this server works with (DEVC-05): set it to the release before this
+    # one (N-1) when releasing. Older registers get 426 DEV-004 but can still push their sales.
+    # Empty: no minimum.
+    minimum-app-version: ${MINIMUM_APP_VERSION:}
   jobs:
     # Scheduled jobs with ShedLock (CORE-13, platform.job). false turns the scheduler off on this
     # instance, e.g. a second API instance when another instance runs the jobs.
