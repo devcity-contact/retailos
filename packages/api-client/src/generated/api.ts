@@ -148,6 +148,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pinSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -579,6 +595,19 @@ export interface components {
         };
         PinRequest: {
             pin: string;
+        };
+        PinSignInRequest: {
+            pin: string;
+            /** Format: uuid */
+            userId: string;
+        };
+        PinSignedInView: {
+            accessToken?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            fullName?: string;
+            /** Format: uuid */
+            userId?: string;
         };
         /** @description An error response: RFC 9457 Problem Details with a stable code. */
         Problem: {
@@ -1042,6 +1071,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pinSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinSignedInView"];
+                };
             };
             /** @description The request failed: Problem Details (RFC 9457). */
             default: {

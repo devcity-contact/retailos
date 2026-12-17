@@ -178,6 +178,10 @@ class TenantIsolationIT extends WebIntegrationTest {
               "GET /api/v1/test-isolation/brands",
               "test: anotherShopsTokenListsNoneOfThisShopsBrands"),
           Map.entry(
+              "POST /api/v1/auth/pin",
+              "device: the register's token sets the shop; another shop's person is AUTH-010"
+                  + " (PinSignInIT.someoneFromAnotherBranchOrShopCantSignInHere)"),
+          Map.entry(
               "POST /api/v1/auth/invitations/accept",
               "public: the link's token is found only in its own shop (InvitationIT)"),
           Map.entry(

@@ -66,7 +66,13 @@ public enum IamError implements ErrorCode {
    * A register's own token, with no one signed in on it, where a person must be (DEVC-04): it is
    * accepted only where a register works alone, PIN sign-in and sync.
    */
-  PERSON_REQUIRED("AUTH-013", HttpStatus.FORBIDDEN);
+  PERSON_REQUIRED("AUTH-013", HttpStatus.FORBIDDEN),
+
+  /**
+   * Signing in with a PIN on a register of a branch where the person holds no role (DEVC-04): one
+   * for that branch or for every branch is needed.
+   */
+  NOT_AT_THIS_BRANCH("AUTH-014", HttpStatus.FORBIDDEN);
 
   private final String code;
   private final HttpStatus status;

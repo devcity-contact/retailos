@@ -28,7 +28,12 @@ for _ in $(seq 1 30); do
   docker exec "$name-db" pg_isready -U retailos -d retailos >/dev/null 2>&1 && break
   sleep 1
 done
-docker exec "$name-db" pg_isready -U retailos -d retailos >/dev/null || fail "PostgreSQL didn't start."
+if ! docker exec "$name-db" pg_isready -U retailos -d retailos >/dev/null; then
+  echo "--- database container ---"
+  docker inspect --format '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} {{.State.Error}}' "$name-db" || true
+  docker logs "$name-db" 2>&1 | tail -40 || true
+  fail "PostgreSQL didn't start."
+fi
 
 # The migration step first (DEPL-03): the same image as the owner applies the migrations, gives
 # retailos_app its login, and must end by itself, successfully.

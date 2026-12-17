@@ -230,7 +230,8 @@ class ApiSecurityConfiguration {
 
     @Override
     public String getName() {
-      return user.userId().toString();
+      // A register's own token has no person: it is named by its device (DEVC-04).
+      return user.deviceOnly() ? "device:" + user.deviceId() : user.userId().toString();
     }
 
     @Override
