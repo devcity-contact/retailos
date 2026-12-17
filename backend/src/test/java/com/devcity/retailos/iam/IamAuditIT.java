@@ -107,14 +107,23 @@ class IamAuditIT extends IntegrationTest {
 
   @Test
   void aReusedRefreshTokenIsLogged() {
-    String token = signIns.signIn(email, PASSWORD, null, null).refreshToken();
+    // A cashier: an owner needs two-step sign-in, and without it gets no refresh token (AUTN-08).
+    UUID cashier = shop.user("Sachini Cashier");
+    shop.grant(cashier, shop.role("Till", "sale.create"), null);
+    String cashierEmail = "c." + UUID.randomUUID() + "@audit.test";
+    jdbc.sql("update app_user set email = :e, password_hash = :h where id = :id")
+        .param("e", cashierEmail)
+        .param("h", hasher.hash(PASSWORD))
+        .param("id", cashier)
+        .update();
+    String token = signIns.signIn(cashierEmail, PASSWORD, null, null).refreshToken();
     sessions.refresh(token);
 
     assertThatThrownBy(() -> sessions.refresh(token)).isInstanceOf(DomainException.class);
 
     Entry reused = committed().getLast();
     assertThat(reused.action()).isEqualTo("session.reused");
-    assertThat(reused.actor()).isEqualTo(owner);
+    assertThat(reused.actor()).isEqualTo(cashier);
   }
 
   @Test
