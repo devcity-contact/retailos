@@ -146,4 +146,31 @@ public class AuditLogRepository {
                 rs.getString("reason")))
         .list();
   }
+
+  /**
+   * Where the current shop's chain is broken (AUDT-05): the {@code seq} of each entry whose stored
+   * hash isn't the hash of its own fields (it was changed), or whose {@code prev_hash} isn't the
+   * previous entry's hash (one before it was removed or changed), oldest first, at most {@code
+   * limit}. Empty for a whole chain. Removing the newest entries leaves no break to find here.
+   */
+  public List<Long> chainBreaks(int limit) {
+    return jdbc.sql(
+            """
+            select seq from (
+              select seq,
+                     hash = audit_entry_hash(prev_hash, tenant_id, seq, occurred_at, actor_id,
+                                             action, entity_id, after) as hash_holds,
+                     prev_hash is not distinct from lag(hash) over (order by seq) as link_holds
+                from audit_log
+               where tenant_id = %s
+            ) checked
+             where not hash_holds or not link_holds
+             order by seq
+             limit :limit
+            """
+                .formatted(CURRENT_SHOP))
+        .param("limit", limit)
+        .query(Long.class)
+        .list();
+  }
 }

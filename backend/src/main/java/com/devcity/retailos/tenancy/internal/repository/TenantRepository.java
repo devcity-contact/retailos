@@ -50,6 +50,14 @@ public class TenantRepository {
         .single();
   }
 
+  /**
+   * Every shop a scheduled job runs for: those that aren't suspended, in a stable order. Read
+   * through {@code active_tenant_ids()} (V13), the one query here that sees past the current shop.
+   */
+  public List<UUID> activeIds() {
+    return jdbc.sql("select id from active_tenant_ids() as id").query(UUID.class).list();
+  }
+
   /** The keys of the current shop's switched-on modules, in order. */
   public List<String> enabledModules() {
     return jdbc.sql(
