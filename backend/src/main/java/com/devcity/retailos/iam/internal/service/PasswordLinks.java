@@ -1,5 +1,7 @@
 package com.devcity.retailos.iam.internal.service;
 
+import com.devcity.retailos.audit.AuditApi;
+import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.internal.model.AccountLink;
 import com.devcity.retailos.iam.internal.repository.AccountLinkRepository;
@@ -62,6 +64,8 @@ public class PasswordLinks {
   private final TransactionTemplate transactions;
   private final String adminApp;
 
+  private final AuditApi audit;
+
   public PasswordLinks(
       SignInRepository accounts,
       AccountLinkRepository links,
@@ -73,7 +77,8 @@ public class PasswordLinks {
       @Qualifier("applicationTaskExecutor") TaskExecutor background,
       BusinessCalendar calendar,
       PlatformTransactionManager transactionManager,
-      RetailOsProperties properties) {
+      RetailOsProperties properties,
+      AuditApi audit) {
     this.accounts = accounts;
     this.links = links;
     this.refreshTokens = refreshTokens;
@@ -85,6 +90,7 @@ public class PasswordLinks {
     this.calendar = calendar;
     this.transactions = new TransactionTemplate(transactionManager);
     this.adminApp = properties.web().allowedOrigins().getFirst().toString().replaceAll("/$", "");
+    this.audit = audit;
   }
 
   /**
@@ -124,6 +130,11 @@ public class PasswordLinks {
               links.replaceUnused(userId, purpose, now);
               String token = OpaqueTokens.newToken(tenantId);
               links.add(userId, purpose, OpaqueTokens.hash(token), now.plus(lifetime));
+              audit.record(
+                  AuditEntry.of(
+                      purpose == Purpose.INVITATION ? "invitation.sent" : "password_reset.sent",
+                      "app_user",
+                      userId));
               return new Made(token, mailFor.get());
             });
     if (made == null) {
@@ -175,6 +186,12 @@ public class PasswordLinks {
               accounts.replacePasswordHash(link.userId(), passwords.hash(password));
               tokenVersions.raise(tenantId, link.userId());
               refreshTokens.revokeAllOf(link.userId(), now);
+              audit.record(
+                  AuditEntry.of(
+                          purpose == Purpose.INVITATION ? "invitation.accepted" : "password.reset",
+                          "app_user",
+                          link.userId())
+                      .by(link.userId()));
               return link.userId();
             });
     if (userId == null) {

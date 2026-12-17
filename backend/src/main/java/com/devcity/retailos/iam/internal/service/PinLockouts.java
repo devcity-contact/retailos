@@ -38,15 +38,24 @@ public class PinLockouts {
     return Duration.between(now, state.lockedUntil());
   }
 
-  /** A wrong PIN on the register; the fifth in a row locks it. */
-  public void failed(UUID deviceId) {
+  /**
+   * A wrong PIN on the register; the fifth in a row locks it.
+   *
+   * @return whether this one locked it
+   */
+  public boolean failed(UUID deviceId) {
     Instant now = calendar.now();
-    devices.compute(
-        deviceId,
-        (id, state) -> {
-          int failures = state == null || state.lockedUntil() != null ? 1 : state.failures() + 1;
-          return failures >= FAILURES ? new State(0, now.plus(LOCKOUT)) : new State(failures, null);
-        });
+    State after =
+        devices.compute(
+            deviceId,
+            (id, state) -> {
+              int failures =
+                  state == null || state.lockedUntil() != null ? 1 : state.failures() + 1;
+              return failures >= FAILURES
+                  ? new State(0, now.plus(LOCKOUT))
+                  : new State(failures, null);
+            });
+    return after.lockedUntil() != null;
   }
 
   /** A right PIN on the register clears its count. */

@@ -1,5 +1,7 @@
 package com.devcity.retailos.iam.internal.service;
 
+import com.devcity.retailos.audit.AuditApi;
+import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.iam.IamError;
 import com.devcity.retailos.iam.internal.model.SignInAccount;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
@@ -10,6 +12,7 @@ import com.devcity.retailos.platform.web.RequestContext;
 import com.devcity.retailos.tenancy.TenancyApi;
 import com.devcity.retailos.tenancy.TenancyError;
 import com.devcity.retailos.tenancy.TenantStatus;
+import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -74,6 +77,7 @@ public class SignInService {
   private final TwoStepService twoStep;
   private final SessionService sessions;
   private final TransactionTemplate transactions;
+  private final AuditApi audit;
 
   public SignInService(
       SignInRepository accounts,
@@ -83,7 +87,8 @@ public class SignInService {
       TenancyApi tenancy,
       TwoStepService twoStep,
       SessionService sessions,
-      PlatformTransactionManager transactionManager) {
+      PlatformTransactionManager transactionManager,
+      AuditApi audit) {
     this.accounts = accounts;
     this.passwords = passwords;
     this.tokens = tokens;
@@ -92,6 +97,7 @@ public class SignInService {
     this.twoStep = twoStep;
     this.sessions = sessions;
     this.transactions = new TransactionTemplate(transactionManager);
+    this.audit = audit;
   }
 
   /**
@@ -115,6 +121,7 @@ public class SignInService {
     SignInAccount account = found.get();
     PasswordHasher.Check check = passwords.check(password, account.passwordHash());
     if (!check.matches()) {
+      auditFailure(account, "wrong password");
       return failed(email, "wrong password for user " + account.userId());
     }
     if (account.twoStep() && blank(twoStepCode) && blank(recoveryCode)) {
@@ -138,6 +145,9 @@ public class SignInService {
               boolean setupOnly = false;
               if (account.twoStep()) {
                 if (!twoStep.passesAtSignIn(account.userId(), twoStepCode, recoveryCode)) {
+                  audit.record(
+                      AuditEntry.of("sign_in.failed", "app_user", account.userId())
+                          .reason("wrong two-step code"));
                   return new Outcome(stored, false, false, null);
                 }
               } else {
@@ -149,10 +159,14 @@ public class SignInService {
               // A setup-only token gets no refresh token: it must sign in again (AUTN-08, AUTN-09).
               String refresh =
                   setupOnly ? null : sessions.start(account.tenantId(), account.userId());
+              audit.record(
+                  AuditEntry.of("sign_in.succeeded", "app_user", account.userId())
+                      .after(setupOnly ? Map.of("twoStepSetupOnly", true) : null));
               return new Outcome(stored, true, setupOnly, refresh);
             }));
     if (outcome.profile() == null) {
       // Turned off or archived between the two reads.
+      auditFailure(account, "turned off");
       return failed(email, "user " + account.userId() + " is no longer active");
     }
     if (!outcome.passed()) {
@@ -186,6 +200,19 @@ public class SignInService {
 
   private static boolean blank(String value) {
     return value == null || value.isBlank();
+  }
+
+  /**
+   * A failed sign-in of a known account, in its shop's audit log (AUDT-03); one for an unknown
+   * e-mail has no shop to go to, and is only logged.
+   */
+  private void auditFailure(SignInAccount account, String reason) {
+    RequestContext.current()
+        .orElseGet(() -> RequestContext.forBackgroundWork(account.tenantId()))
+        .signedIn(account.tenantId(), account.userId(), null)
+        .run(() ->
+            audit.recordRegardless(
+                AuditEntry.of("sign_in.failed", "app_user", account.userId()).reason(reason)));
   }
 
   private SignedIn failed(String email, String why) {

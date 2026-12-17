@@ -23,4 +23,14 @@ public interface AuditApi {
    * @throws IllegalStateException outside a shop
    */
   void record(AuditEntry entry);
+
+  /**
+   * Adds the entry once the caller's transaction has ended, committed or rolled back, in a
+   * transaction of its own: for refusals and failures whose action throws, such as a wrong PIN or a
+   * failed sign-in. Outside a transaction it is written at once. Its actor, device and time are
+   * taken now. A failure to write it is logged, never thrown: the caller has already answered.
+   *
+   * @throws IllegalStateException outside a shop
+   */
+  void recordRegardless(AuditEntry entry);
 }
