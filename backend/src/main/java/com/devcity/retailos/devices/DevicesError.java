@@ -19,6 +19,12 @@ public enum DevicesError implements ErrorCode {
   DEVICE_NOT_ACTIVE("DEV-002", HttpStatus.FORBIDDEN),
 
   /**
+   * Unlocking a device that was retired (DEVC-06): a retired device stays retired, so the register
+   * is enrolled again instead.
+   */
+  DEVICE_RETIRED("DEV-003", HttpStatus.CONFLICT),
+
+  /**
    * The register's app is older than this server supports (DEVC-05): it must update before it pulls
    * or signs anyone in. It can still get its token and push its sales, so none is stranded.
    */

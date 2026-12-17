@@ -142,6 +142,12 @@ class TenantIsolationIT extends WebIntegrationTest {
               "public: the assertion's shop is set, and the device and its key are found only"
                   + " there (DeviceTokenIT, aBadReusedOrForeignAssertionGetsNoToken)"),
           Map.entry(
+              "POST /api/v1/devices/{id}/lock",
+              "test: anotherShopsTokenCantLockOrUnlockThisShopsDevice (404)"),
+          Map.entry(
+              "POST /api/v1/devices/{id}/unlock",
+              "test: anotherShopsTokenCantLockOrUnlockThisShopsDevice (404)"),
+          Map.entry(
               "POST /api/v1/devices/enroll",
               "public: the code's hash leads to its own shop only, where the rest runs (EnrollIT)"),
           Map.entry(
@@ -744,6 +750,36 @@ class TenantIsolationIT extends WebIntegrationTest {
                 .query(Integer.class)
                 .single())
         .isZero();
+  }
+
+  @Test
+  void anotherShopsTokenCantLockOrUnlockThisShopsDevice() throws Exception {
+    UUID device =
+        owner
+            .sql(
+                "insert into device (tenant_id, register_id, platform, public_key, status)"
+                    + " values (:t, :r, 'WINDOWS', 'key', 'LOCKED') returning id")
+            .param("t", pharmacy.tenant())
+            .param("r", pharmacy.register())
+            .query(UUID.class)
+            .single();
+    String grocerDevices = tokenWith(grocer, "device.manage");
+    String why = "{\"reason\":\"Not yours\"}";
+
+    HttpResponse<String> unlocked =
+        send("POST", "/api/v1/devices/" + device + "/unlock", grocerDevices, why, null);
+    HttpResponse<String> locked =
+        send("POST", "/api/v1/devices/" + device + "/lock", grocerDevices, why, null);
+
+    assertThat(unlocked.statusCode()).as(unlocked.body()).isEqualTo(404);
+    assertThat(locked.statusCode()).as(locked.body()).isEqualTo(404);
+    assertThat(
+            owner
+                .sql("select status from device where id = :id")
+                .param("id", device)
+                .query(String.class)
+                .single())
+        .isEqualTo("LOCKED");
   }
 
   @Test
