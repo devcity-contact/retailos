@@ -10,6 +10,12 @@ public enum TenancyError implements ErrorCode {
   TENANT_SUSPENDED("TEN-001", HttpStatus.FORBIDDEN),
 
   /**
+   * The shop is locked after its grace period (BIZ-07): read-only until it is paid, and its
+   * registers can't open a new shift.
+   */
+  TENANT_LOCKED("TEN-002", HttpStatus.FORBIDDEN),
+
+  /**
    * Not included in the shop's plan, or over one of its limits (BIZ-06). Its detail takes which, as
    * {@code 0} branches, {@code 1} registers, {@code 2} users or {@code 3} products, with the number
    * the plan allows; or a feature, as {@code 4} industry modules, {@code 5} custom roles and branch

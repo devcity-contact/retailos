@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -35,6 +36,22 @@ class ClientCheckFilter extends OncePerRequestFilter {
   static boolean deviceWorksAlone(String method, String path) {
     return ("POST".equals(method) && "/api/v1/auth/pin".equals(path)) || path.startsWith("/sync/");
   }
+
+  /**
+   * Whether a request would change something a shop locked after its grace period may not (BIZ-07):
+   * any write but signing in and out, register sync (sales already rung up always sync) and a
+   * register's device token. Reads always work.
+   */
+  static boolean changesLockedShop(String method, String path) {
+    if ("GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method)) {
+      return false;
+    }
+    return !(path.startsWith("/api/v1/auth/")
+        || path.startsWith("/sync/")
+        || DEVICE_TOKEN.matcher(path).matches());
+  }
+
+  private static final Pattern DEVICE_TOKEN = Pattern.compile("/api/v1/devices/[^/]+/token");
 
   private final ClientCheckService checks;
   private final ProblemWriter problems;
@@ -71,14 +88,18 @@ class ClientCheckFilter extends OncePerRequestFilter {
         return;
       }
       ClientCheckService.Outcome outcome =
-          checks.check(user.tenantId(), user.userId(), user.tokenVersion());
+          checks.check(
+              user.tenantId(),
+              user.userId(),
+              user.tokenVersion(),
+              changesLockedShop(request.getMethod(), path));
       switch (outcome) {
         case NO_SUCH_SHOP, STALE_TOKEN -> {
           response.setHeader("WWW-Authenticate", "Bearer error=\"invalid_token\"");
           problems.write(request, response, IamError.SIGN_IN_REQUIRED);
           return;
         }
-        case SHOP_SUSPENDED -> {
+        case SHOP_SUSPENDED, SHOP_LOCKED -> {
           problems.write(request, response, outcome.error());
           return;
         }

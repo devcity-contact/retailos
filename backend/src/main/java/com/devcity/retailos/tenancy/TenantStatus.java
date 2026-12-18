@@ -1,9 +1,10 @@
 package com.devcity.retailos.tenancy;
 
 /**
- * Where a shop's account stands (dd:tenant.status). Only {@link #SUSPENDED} stops its requests
- * (TNT-04): a LOCKED shop's admin app is read-only and its registers can't open a shift, but those
- * checks belong to the actions they limit.
+ * Where a shop's account stands (dd:tenant.status). {@link #SUSPENDED} stops every request
+ * (TNT-04); {@link #LOCKED} stops every change but signing in, register sync and device tokens,
+ * with {@code TEN-002}, and a register opening a shift (BIZ-07). A job moves TRIAL, ACTIVE, GRACE
+ * and LOCKED by {@code paid_until}.
  */
 public enum TenantStatus {
   /** Trying RetailOS until {@code paid_until}. */

@@ -2991,6 +2991,10 @@
               "type": "string"
             }
           },
+          "graceEndsOn": {
+            "type": "string",
+            "format": "date"
+          },
           "limits": {
             "$ref": "#/components/schemas/Limits"
           },
@@ -3010,6 +3014,10 @@
           },
           "status": {
             "type": "string"
+          },
+          "trialEndsOn": {
+            "type": "string",
+            "format": "date"
           }
         }
       },

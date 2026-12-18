@@ -3,7 +3,9 @@ package com.devcity.retailos.tenancy.internal.service;
 import com.devcity.retailos.audit.AuditApi;
 import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.platform.id.Ids;
+import com.devcity.retailos.platform.time.BusinessCalendar;
 import com.devcity.retailos.platform.web.RequestContext;
+import com.devcity.retailos.tenancy.internal.model.Billing;
 import com.devcity.retailos.tenancy.internal.repository.BranchRepository;
 import com.devcity.retailos.tenancy.internal.repository.TenantRepository;
 import com.devcity.retailos.tenancy.spi.ShopOwners;
@@ -34,6 +36,7 @@ public class SignUpService {
   private final BranchRepository branches;
   private final ShopOwners owners;
   private final AuditApi audit;
+  private final BusinessCalendar calendar;
   private final TransactionTemplate transactions;
 
   public SignUpService(
@@ -41,7 +44,9 @@ public class SignUpService {
       BranchRepository branches,
       ShopOwners owners,
       AuditApi audit,
+      BusinessCalendar calendar,
       PlatformTransactionManager transactionManager) {
+    this.calendar = calendar;
     this.tenants = tenants;
     this.branches = branches;
     this.owners = owners;
@@ -85,7 +90,8 @@ public class SignUpService {
     UUID ownerId =
         asNewShop.call(() ->
             transactions.execute(status -> {
-              tenants.create(form.businessName().strip());
+              // The trial ends 30 days from today, in the business time zone, the new shop's own.
+              tenants.create(form.businessName().strip(), Billing.trialEnd(calendar.today()));
               tenants.seedReferenceData();
               UUID branchId =
                   branches.createBranch(code, form.branchName().strip(), null, null, null);

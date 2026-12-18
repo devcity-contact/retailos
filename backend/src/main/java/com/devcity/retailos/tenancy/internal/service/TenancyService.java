@@ -1,10 +1,12 @@
 package com.devcity.retailos.tenancy.internal.service;
 
+import com.devcity.retailos.platform.error.DomainException;
 import com.devcity.retailos.platform.plan.PlanGate;
 import com.devcity.retailos.tenancy.PlanFeature;
 import com.devcity.retailos.tenancy.PlanLimit;
 import com.devcity.retailos.tenancy.RegisterSummary;
 import com.devcity.retailos.tenancy.TenancyApi;
+import com.devcity.retailos.tenancy.TenancyError;
 import com.devcity.retailos.tenancy.TenantStatus;
 import com.devcity.retailos.tenancy.internal.repository.TenantRepository;
 import java.util.LinkedHashSet;
@@ -30,6 +32,13 @@ public class TenancyService implements TenancyApi, PlanGate {
   @Override
   public Optional<TenantStatus> status() {
     return tenants.status().map(TenantStatus::valueOf);
+  }
+
+  @Override
+  public void requireCanOpenShift() {
+    if (status().orElse(null) == TenantStatus.LOCKED) {
+      throw new DomainException(TenancyError.TENANT_LOCKED);
+    }
   }
 
   @Override

@@ -104,6 +104,15 @@ class SignUpIT extends WebIntegrationTest {
             .singleRow();
     assertThat(shop).containsEntry("name", business).containsEntry("status", "TRIAL");
     assertThat(shop).containsEntry("plan", "LITE");
+    java.time.LocalDate trialEnd =
+        owner
+            .sql("select paid_until from tenant where id = :t")
+            .param("t", tenant)
+            .query(java.time.LocalDate.class)
+            .single();
+    assertThat(trialEnd)
+        .as("the trial ends in 30 days (BIZ-07)")
+        .isEqualTo(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Colombo")).plusDays(30));
     List<String> branches =
         owner
             .sql("select code || ' ' || name from branch where tenant_id = :t")

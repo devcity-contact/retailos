@@ -15,6 +15,15 @@ public interface TenancyApi {
   /** The current shop's status (TNT-04); empty without a shop, or for a shop that doesn't exist. */
   Optional<TenantStatus> status();
 
+  /**
+   * Checks a register of the current shop may open a new shift (BIZ-07): not while the shop is
+   * locked after its grace period. A shift already open is never stopped.
+   *
+   * @throws com.devcity.retailos.platform.error.DomainException {@code 403 TEN-002} for a locked
+   *     shop
+   */
+  void requireCanOpenShift();
+
   /** The current shop's legal name, as on its tax documents; empty without a shop. */
   Optional<String> name();
 
