@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { Form, FormError, FormSubmit, FormTextField, useZodForm } from "./form";
+import { errorReference, Form, FormError, FormSubmit, FormTextField, useZodForm } from "./form";
 
 const schema = z.object({
   name: z.string().trim().min(1).max(10),
@@ -104,11 +104,40 @@ describe("errors from the server", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Permission deniedAUTH-003");
   });
 
+  it("shows the request id to quote to support", async () => {
+    const save = vi.fn().mockRejectedValue(
+      apiError({
+        code: "SYS-001",
+        title: "Something went wrong",
+        status: 500,
+        requestId: "0193f6c2-0000-7000-8000-000000000042",
+      }),
+    );
+    render(<SupplierForm save={save} />);
+    await fillAndSave("Lanka");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Something went wrongSYS-001Reference: 0193f6c2-0000-7000-8000-000000000042",
+    );
+  });
+
   it("keeps the values when the network is down", async () => {
     const save = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     render(<SupplierForm save={save} />);
     await fillAndSave("Lanka");
     expect(screen.getByRole("alert")).toHaveTextContent(/Can't reach the server/);
     expect(screen.getByLabelText("Name")).toHaveValue("Lanka");
+  });
+});
+
+describe("errorReference", () => {
+  it("is the request id of an API error", () => {
+    expect(errorReference(apiError({ code: "AUTH-003", title: "x", requestId: "r-1" }))).toBe(
+      "r-1",
+    );
+  });
+
+  it("is undefined for any other error", () => {
+    expect(errorReference(new TypeError("Failed to fetch"))).toBeUndefined();
+    expect(errorReference(apiError({ code: "AUTH-003", title: "x" }))).toBeUndefined();
   });
 });

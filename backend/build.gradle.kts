@@ -67,6 +67,14 @@ dependencies {
     // data removed first (OBS-01, operations.html#errors). Does nothing without SENTRY_DSN.
     implementation(libs.sentry.spring.boot.starter)
     implementation(libs.sentry.logback)
+    // Tracing with OpenTelemetry (OBS-02, operations.html#tracing): a span for every request, which
+    // continues the caller's traceparent; spans go out over OTLP only when an endpoint is set.
+    implementation(libs.spring.boot.micrometer.tracing.opentelemetry)
+    implementation(libs.micrometer.tracing.bridge.otel)
+    implementation(libs.opentelemetry.exporter.otlp) {
+        exclude(group = "io.opentelemetry", module = "opentelemetry-exporter-sender-okhttp")
+    }
+    runtimeOnly(libs.opentelemetry.exporter.sender.jdk)
     // OpenAPI document per API group, and Swagger UI in local and staging (CORE-10).
     implementation(libs.springdoc.openapi.webmvc.ui)
     // Compile-time too: the migration step sets the application role's password with PGConnection

@@ -1,11 +1,14 @@
 package com.devcity.retailos.platform.error;
 
 import com.devcity.retailos.platform.web.RequestIds;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.filter.ServerHttpObservationFilter;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 /**
@@ -39,9 +43,12 @@ public class ApiExceptionHandler {
   private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
   private final ProblemWriter problems;
+  private final ObservationRegistry observations;
 
-  public ApiExceptionHandler(ProblemWriter problems) {
+  public ApiExceptionHandler(
+      ProblemWriter problems, ObjectProvider<ObservationRegistry> observations) {
     this.problems = problems;
+    this.observations = observations.getIfAvailable(() -> ObservationRegistry.NOOP);
   }
 
   @ExceptionHandler(DomainException.class)
@@ -138,6 +145,7 @@ public class ApiExceptionHandler {
       CommonError error = CommonError.forStatus(refusal.getStatusCode().value());
       if (error.status().is5xxServerError()) {
         log.error("Request {} failed", RequestIds.of(request), e);
+        onTheSpan(request, e);
       } else {
         log.debug("Request {} refused: {}", RequestIds.of(request), e.getClass().getSimpleName());
       }
@@ -147,6 +155,18 @@ public class ApiExceptionHandler {
           .body(problems.problem(request, error));
     }
     log.error("Request {} failed", RequestIds.of(request), e);
+    onTheSpan(request, e);
     return problems.response(request, CommonError.UNEXPECTED);
+  }
+
+  /**
+   * A failure handled here would leave the request's span looking fine: the error goes on it
+   * (OBS-02), cleaned like the rest of the span before it leaves (platform.tracing.PrivateSpans).
+   */
+  private void onTheSpan(HttpServletRequest request, Exception e) {
+    Observation current = observations.getCurrentObservation();
+    ServerHttpObservationFilter.findObservationContext(request)
+        .filter(context -> current != null && current.getContext() == context)
+        .ifPresent(context -> current.error(e));
   }
 }

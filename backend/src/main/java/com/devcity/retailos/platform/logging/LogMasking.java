@@ -63,6 +63,12 @@ public final class LogMasking {
           "(?<![\\w.+/-])(?:(?:(?:\\+|00)94[ -]?|0)\\d{2}[ -]?\\d{3}[ -]?\\d{4}"
               + "|\\+\\d{1,3}(?:[ -]?\\d){6,13})(?![\\w-]|\\.\\d)");
 
+  /**
+   * A database error's row values: {@code Key (col)=(value)} and {@code Failing row contains (…)}.
+   */
+  private static final Pattern ROW_VALUES =
+      Pattern.compile("(?i)(\\)=|failing row contains )\\((?:[^()]|\\([^()]*\\))*\\)");
+
   private LogMasking() {}
 
   /** The text with secrets and personal data hidden; {@code null} stays {@code null}. */
@@ -76,6 +82,17 @@ public final class LogMasking {
     masked = SECRET_NUMBER.matcher(masked).replaceAll("$1 " + HIDDEN);
     masked = EMAIL.matcher(masked).replaceAll(HIDDEN + "@$1");
     return PHONE.matcher(masked).replaceAll(LogMasking::lastDigits);
+  }
+
+  /**
+   * Text that leaves the server, in an error report (OBS-01) or a trace (OBS-02): masked as by
+   * {@link #mask}, and a database error's row values are hidden too.
+   */
+  public static String maskOutgoing(String text) {
+    if (text == null) {
+      return null;
+    }
+    return mask(ROW_VALUES.matcher(text).replaceAll("$1(" + HIDDEN + ")"));
   }
 
   private static String hideValue(MatchResult field) {

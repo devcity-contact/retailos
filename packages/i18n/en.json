@@ -68,7 +68,8 @@
     "invalidEmail": "Enter an e-mail address like name@example.lk",
     "invalid": "Check this value",
     "networkError": "Can't reach the server. What you entered is still here; try again when you're online.",
-    "unexpected": "Something went wrong. Try again."
+    "unexpected": "Something went wrong. Try again.",
+    "reference": "Reference: {{id}}"
   },
   "register": {
     "start": {
