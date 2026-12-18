@@ -49,9 +49,16 @@ class MeIT extends WebIntegrationTest {
     return user;
   }
 
+  /** A token with the person's current token version: giving them a role raised it (AUTN-12). */
   String tokenFor(UUID user) {
+    int version =
+        owner
+            .sql("select token_version from app_user where id = :id")
+            .param("id", user)
+            .query(Integer.class)
+            .single();
     return tokens
-        .issue(new AccessTokens.Subject(user, shop.tenant(), null, null, List.of(), 0))
+        .issue(new AccessTokens.Subject(user, shop.tenant(), null, null, List.of(), version))
         .value();
   }
 
