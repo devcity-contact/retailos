@@ -468,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProfile"];
+        put: operations["changeProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -577,6 +593,20 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        BusinessProfileView: {
+            address?: string;
+            enabledModules?: string[];
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            phone?: string;
+            plan?: string;
+            status?: string;
+            timeZone?: string;
+            vatNumber?: string;
+            /** Format: int64 */
+            version?: number;
         };
         ChangeUserRequest: {
             fullName: string;
@@ -777,6 +807,12 @@ export interface components {
              * @example urn:retailos:error:VAL-001
              */
             type: string;
+        };
+        ProfileChange: {
+            address?: string;
+            name: string;
+            phone?: string;
+            vatNumber?: string;
         };
         RecoveryCodesView: {
             recoveryCodes?: string[];
@@ -1979,6 +2015,70 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessProfileView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BusinessProfileView"];
+                };
             };
             /** @description The request failed: Problem Details (RFC 9457). */
             default: {

@@ -1,6 +1,7 @@
 package com.devcity.retailos.tenancy.internal.repository;
 
 import com.devcity.retailos.tenancy.RegisterSummary;
+import com.devcity.retailos.tenancy.internal.model.BusinessProfile;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -43,6 +44,44 @@ public class TenantRepository {
    */
   public void seedReferenceData() {
     jdbc.sql("select seed_tenant_reference_data(" + CURRENT_SHOP + ")").query().listOfRows();
+  }
+
+  /** The current shop's business details; empty without a shop. */
+  public Optional<BusinessProfile> profile() {
+    return jdbc.sql(
+            """
+            select id, name, address, phone, vat_number, timezone as time_zone, status, plan, version
+              from tenant
+             where id = %s
+            """
+                .formatted(CURRENT_SHOP))
+        .query(BusinessProfile.class)
+        .optional();
+  }
+
+  /**
+   * Changes the current shop's business details if they are still at the version the caller read.
+   *
+   * @return false if they changed meanwhile
+   */
+  public boolean changeProfile(
+      long version, String name, String address, String phone, String vatNumber, UUID by) {
+    return jdbc.sql(
+                """
+                update tenant
+                   set name = :name, address = :address, phone = :phone, vat_number = :vat,
+                       version = version + 1, updated_at = now(), updated_by = :by
+                 where id = %s and version = :version
+                """
+                    .formatted(CURRENT_SHOP))
+            .param("name", name)
+            .param("address", address)
+            .param("phone", phone)
+            .param("vat", vatNumber)
+            .param("by", by)
+            .param("version", version)
+            .update()
+        > 0;
   }
 
   /** The current shop's name; empty without a shop. */
