@@ -105,6 +105,33 @@ public class SignInRepository {
             branches));
   }
 
+  /** Whether the person is a new shop's owner who hasn't confirmed their e-mail yet (BIZ-01). */
+  public boolean emailUnverified(UUID userId) {
+    return jdbc.sql(
+            "select email_unverified from app_user where tenant_id = "
+                + CURRENT_SHOP
+                + " and id = :user")
+        .param("user", userId)
+        .query(Boolean.class)
+        .optional()
+        .orElse(false);
+  }
+
+  /**
+   * Records that the person has proved they read their e-mail (BIZ-01).
+   *
+   * @return whether they hadn't before, in the current shop
+   */
+  public boolean confirmEmail(UUID userId) {
+    return jdbc.sql(
+                "update app_user set email_unverified = false where tenant_id = "
+                    + CURRENT_SHOP
+                    + " and id = :user and email_unverified")
+            .param("user", userId)
+            .update()
+        == 1;
+  }
+
   /** Stores a new hash of the person's password, made with today's settings (AUTN-01). */
   public void replacePasswordHash(UUID userId, String hash) {
     jdbc.sql(

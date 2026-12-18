@@ -35,9 +35,15 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 public abstract class IntegrationTest {
 
+  /**
+   * Room for every application the test run keeps: Spring caches each distinct test configuration's
+   * application, each with a pool of up to 10 connections, and the default of 100 runs out once
+   * there are about ten of them. fsync stays off, as Testcontainers sets it.
+   */
   @ServiceConnection
   protected static final PostgreSQLContainer POSTGRES =
-      new PostgreSQLContainer("postgres:18-alpine");
+      new PostgreSQLContainer("postgres:18-alpine")
+          .withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=400");
 
   static {
     POSTGRES.start();

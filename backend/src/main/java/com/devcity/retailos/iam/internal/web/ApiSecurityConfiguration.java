@@ -71,7 +71,10 @@ class ApiSecurityConfiguration {
     "/api/v1/devices/*/token",
     "/api/v1/auth/password-reset",
     "/api/v1/auth/password-reset/confirm",
-    "/api/v1/auth/invitations/accept"
+    "/api/v1/auth/invitations/accept",
+    // Sign-up and confirming the new owner's e-mail (BIZ-01).
+    "/api/v1/signup",
+    "/api/v1/signup/verify"
   };
 
   @Bean

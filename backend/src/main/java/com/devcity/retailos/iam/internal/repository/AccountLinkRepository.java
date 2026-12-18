@@ -20,7 +20,9 @@ public class AccountLinkRepository {
   /** What a link is for (account_link.purpose). */
   public enum Purpose {
     PASSWORD_RESET,
-    INVITATION
+    INVITATION,
+    /** Confirms a new shop's owner's e-mail address (BIZ-01). */
+    EMAIL_VERIFICATION
   }
 
   private static final String CURRENT_SHOP =

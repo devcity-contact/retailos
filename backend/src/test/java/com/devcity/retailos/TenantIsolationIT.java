@@ -202,6 +202,12 @@ class TenantIsolationIT extends WebIntegrationTest {
               "POST /api/v1/auth/invitations/accept",
               "public: the link's token is found only in its own shop (InvitationIT)"),
           Map.entry(
+              "POST /api/v1/signup",
+              "public: makes a new shop, as that shop, and reads no other (SignUpIT)"),
+          Map.entry(
+              "POST /api/v1/signup/verify",
+              "public: the link's token is found only in its own shop (SignUpIT)"),
+          Map.entry(
               "POST /api/v1/auth/login",
               "public: answers with a shop's data only to its account's password (SignInIT)"),
           Map.entry(
@@ -446,6 +452,26 @@ class TenantIsolationIT extends WebIntegrationTest {
 
     // The account lookup by e-mail reads every shop on purpose (V7); the rest is per shop.
     assertThat(seen).isEmpty();
+  }
+
+  @Test
+  void signInAnotherShopCantConfirmThisShopsOwnersEmail() {
+    owner
+        .sql("update app_user set email_unverified = true where id = :id")
+        .param("id", pharmacyManager)
+        .update();
+
+    boolean seenByTheGrocer = asApp(grocer, db -> signIns.emailUnverified(pharmacyManager));
+    boolean confirmedByTheGrocer = asApp(grocer, db -> signIns.confirmEmail(pharmacyManager));
+    boolean seenByItsShop =
+        asApp(pharmacy.tenant(), db -> signIns.emailUnverified(pharmacyManager));
+    boolean confirmedByItsShop =
+        asApp(pharmacy.tenant(), db -> signIns.confirmEmail(pharmacyManager));
+
+    assertThat(seenByTheGrocer).isFalse();
+    assertThat(confirmedByTheGrocer).isFalse();
+    assertThat(seenByItsShop).isTrue();
+    assertThat(confirmedByItsShop).isTrue();
   }
 
   @Test
@@ -740,6 +766,23 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(found).isFalse();
     assertThat(taken).isFalse();
     assertThat(changed).isFalse();
+  }
+
+  @Test
+  void rolesRepositoryFindsOnlyItsOwnShopsBuiltInRoles() {
+    // The grocer gets the built-in roles, as sign-up gives a new shop (BIZ-01); the pharmacy
+    // doesn't. Seeding needs the shop set (TNT-02), and asApp rolls it back afterwards.
+    Optional<UUID> own =
+        asApp(
+            grocer,
+            db -> {
+              tenants.seedReferenceData();
+              return roles.builtIn("Owner");
+            });
+    Optional<UUID> foreign = asApp(pharmacy.tenant(), db -> roles.builtIn("Owner"));
+
+    assertThat(own).isPresent();
+    assertThat(foreign).isEmpty();
   }
 
   // ---- Endpoints, with another shop's token --------------------------------------------------

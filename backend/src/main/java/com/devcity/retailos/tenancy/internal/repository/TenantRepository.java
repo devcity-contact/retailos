@@ -26,6 +26,25 @@ public class TenantRepository {
     this.jdbc = jdbc;
   }
 
+  /**
+   * Creates the shop the transaction is set to (BIZ-01): its id is the one in {@code
+   * app.tenant_id}, so a transaction can only ever create its own shop, and row-level security
+   * checks it again. A new shop is on trial, on the Lite plan.
+   */
+  public void create(String name) {
+    jdbc.sql("insert into tenant (id, name) values (" + CURRENT_SHOP + ", :name)")
+        .param("name", name)
+        .update();
+  }
+
+  /**
+   * Gives the current shop its reference data (DB-11): the six built-in roles with their
+   * permissions, payment types, common units and VAT rates.
+   */
+  public void seedReferenceData() {
+    jdbc.sql("select seed_tenant_reference_data(" + CURRENT_SHOP + ")").query().listOfRows();
+  }
+
   /** The current shop's name; empty without a shop. */
   public Optional<String> name() {
     return jdbc.sql("select name from tenant where id = " + CURRENT_SHOP)

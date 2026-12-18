@@ -33,7 +33,10 @@ class RateLimitFilter extends OncePerRequestFilter {
           // Password reset (AUTN-14): the same limit, so it can't be used to flood an inbox.
           "/api/v1/auth/password-reset",
           "/api/v1/auth/password-reset/confirm",
-          "/api/v1/auth/invitations/accept");
+          "/api/v1/auth/invitations/accept",
+          // Sign-up (BIZ-01): the same limit, so it can't make shops or send e-mails in bulk.
+          "/api/v1/signup",
+          "/api/v1/signup/verify");
 
   /** A register asking for a device token (DEVC-04): the same limit as sign-in. */
   static final java.util.regex.Pattern DEVICE_TOKEN =

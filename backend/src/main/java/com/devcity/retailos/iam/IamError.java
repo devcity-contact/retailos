@@ -72,7 +72,13 @@ public enum IamError implements ErrorCode {
    * Signing in with a PIN on a register of a branch where the person holds no role (DEVC-04): one
    * for that branch or for every branch is needed.
    */
-  NOT_AT_THIS_BRANCH("AUTH-014", HttpStatus.FORBIDDEN);
+  NOT_AT_THIS_BRANCH("AUTH-014", HttpStatus.FORBIDDEN),
+
+  /**
+   * A new shop's owner signing in before confirming their e-mail address (BIZ-01): the password was
+   * right, so a new link is sent, at most one a minute.
+   */
+  EMAIL_UNCONFIRMED("AUTH-015", HttpStatus.FORBIDDEN);
 
   private final String code;
   private final HttpStatus status;
