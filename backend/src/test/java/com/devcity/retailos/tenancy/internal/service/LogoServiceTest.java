@@ -12,8 +12,9 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
 /**
- * BIZ-03: a logo is a PNG or JPEG by its first bytes and its header, at most 4000 pixels a side;
- * anything else, an SVG above all, is refused without being decoded.
+ * BIZ-03: a logo is a PNG or JPEG by its first bytes and its header, at most 2000 pixels a side;
+ * anything else, an SVG above all, is refused without being decoded. What is kept is the image
+ * re-encoded: only its pixels.
  */
 class LogoServiceTest {
 
@@ -70,11 +71,52 @@ class LogoServiceTest {
   }
 
   @Test
-  void anImageOverFourThousandPixelsASideIsTooBig() throws Exception {
-    byte[] wide = image("png", 4001, 1);
+  void anImageOverTwoThousandPixelsASideIsTooBig() throws Exception {
+    byte[] wide = image("png", 2001, 1);
 
     assertThat(codeOf(() -> LogoService.checkSize(wide, "image/png"))).isEqualTo("file TOO_BIG");
     assertThatThrownBy(() -> LogoService.checkSize(wide, "image/png"))
         .isInstanceOf(InvalidRequestException.class);
+  }
+
+  @Test
+  void reEncodingKeepsThePixelsAndDropsAnythingHiddenAfterThem() throws Exception {
+    BufferedImage drawn = new BufferedImage(40, 20, BufferedImage.TYPE_INT_ARGB);
+    drawn.setRGB(3, 4, 0x80ff0000);
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    ImageIO.write(drawn, "png", out);
+    byte[] payload = "<script>alert(1)</script>".getBytes(StandardCharsets.UTF_8);
+    byte[] png = concat(out.toByteArray(), payload);
+    byte[] jpeg = concat(image("jpg", 40, 20), payload);
+
+    byte[] cleanPng = LogoService.reencode(png, "image/png");
+    byte[] cleanJpeg = LogoService.reencode(jpeg, "image/jpeg");
+
+    assertThat(new String(cleanPng, StandardCharsets.ISO_8859_1)).doesNotContain("<script>");
+    assertThat(new String(cleanJpeg, StandardCharsets.ISO_8859_1)).doesNotContain("<script>");
+    assertThat(LogoService.typeOf(cleanPng)).isEqualTo("image/png");
+    assertThat(LogoService.typeOf(cleanJpeg)).isEqualTo("image/jpeg");
+    BufferedImage back = ImageIO.read(new java.io.ByteArrayInputStream(cleanPng));
+    assertThat(back.getWidth()).isEqualTo(40);
+    assertThat(back.getRGB(3, 4)).as("PNG is lossless, transparency too").isEqualTo(0x80ff0000);
+    assertThat(ImageIO.read(new java.io.ByteArrayInputStream(cleanJpeg)).getHeight()).isEqualTo(20);
+  }
+
+  @Test
+  void aTransparentImageSentAsJpegIsDrawnOnWhite() throws Exception {
+    BufferedImage drawn = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB);
+
+    // A PNG decoder gives an alpha channel; re-encoding it as a JPEG must still work.
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    ImageIO.write(drawn, "png", out);
+    byte[] asJpeg = LogoService.reencode(out.toByteArray(), "image/jpeg");
+
+    assertThat(LogoService.typeOf(asJpeg)).isEqualTo("image/jpeg");
+  }
+
+  static byte[] concat(byte[] first, byte[] second) {
+    byte[] both = Arrays.copyOf(first, first.length + second.length);
+    System.arraycopy(second, 0, both, first.length, second.length);
+    return both;
   }
 }
