@@ -436,6 +436,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["signUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/signup/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -867,6 +899,15 @@ export interface components {
             recoveryCode?: string;
             totpCode?: string;
         };
+        SignUpRequest: {
+            branchCode?: string;
+            branchName: string;
+            businessName: string;
+            /** Format: email */
+            email: string;
+            ownerName: string;
+            password: string;
+        };
         SignedInView: {
             accessToken?: string;
             branches?: components["schemas"]["BranchView"][];
@@ -877,6 +918,10 @@ export interface components {
             tokenType?: string;
             twoStepSetupRequired?: boolean;
             user?: components["schemas"]["UserView"];
+        };
+        SignedUpView: {
+            /** Format: uuid */
+            tenantId?: string;
         };
         UserAccountView: {
             email?: string;
@@ -895,6 +940,9 @@ export interface components {
             fullName?: string;
             /** Format: uuid */
             id?: string;
+        };
+        VerifyRequest: {
+            token: string;
         };
     };
     responses: never;
@@ -1867,6 +1915,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RoleView"];
                 };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    signUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedUpView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed: Problem Details (RFC 9457). */
             default: {

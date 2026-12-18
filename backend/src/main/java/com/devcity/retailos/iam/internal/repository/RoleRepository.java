@@ -94,6 +94,19 @@ public class RoleRepository {
             new Role(row.id(), row.name(), row.builtin(), permissionsOf(row.id()), row.version()));
   }
 
+  /** The shop's built-in role with this name, such as {@code Owner}, as sign-up seeds it. */
+  public Optional<UUID> builtIn(String name) {
+    return jdbc.sql(
+            """
+            select id from role
+             where tenant_id = %s and builtin and name = :name and archived_at is null
+            """
+                .formatted(CURRENT_SHOP))
+        .param("name", name)
+        .query(UUID.class)
+        .optional();
+  }
+
   private List<Permission> permissionsOf(UUID roleId) {
     return jdbc
         .sql(

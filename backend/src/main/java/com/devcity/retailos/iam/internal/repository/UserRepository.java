@@ -149,6 +149,28 @@ public class UserRepository {
   }
 
   /**
+   * A new shop's owner (BIZ-01), with their password, who can't sign in until they confirm their
+   * e-mail address; their id.
+   *
+   * @throws org.springframework.dao.DuplicateKeyException another account, in any shop, has the
+   *     e-mail address (V7)
+   */
+  public UUID createOwner(String fullName, String email, String passwordHash) {
+    return jdbc.sql(
+            """
+            insert into app_user (tenant_id, full_name, email, password_hash, email_unverified)
+            values (%s, :name, :email, :hash, true)
+            returning id
+            """
+                .formatted(CURRENT_SHOP))
+        .param("name", fullName)
+        .param("email", email)
+        .param("hash", passwordHash)
+        .query(UUID.class)
+        .single();
+  }
+
+  /**
    * Renames the person if they are still at the version the caller read.
    *
    * @return false if they changed meanwhile, or aren't the shop's

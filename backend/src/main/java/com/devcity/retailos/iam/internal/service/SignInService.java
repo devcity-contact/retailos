@@ -8,6 +8,7 @@ import com.devcity.retailos.iam.internal.model.SignedInProfile;
 import com.devcity.retailos.iam.internal.repository.SignInRepository;
 import com.devcity.retailos.platform.error.DomainException;
 import com.devcity.retailos.platform.error.TooManyRequestsException;
+import com.devcity.retailos.platform.i18n.Messages;
 import com.devcity.retailos.platform.web.RequestContext;
 import com.devcity.retailos.tenancy.TenancyApi;
 import com.devcity.retailos.tenancy.TenancyError;
@@ -33,8 +34,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       the same answer, counted as a failure. Someone whose role requires two-step sign-in and who
  *       hasn't set it up gets a token for setting it up only.
  *   <li>The rest runs as the account's shop, under row-level security: a suspended shop gets {@code
- *       403 TEN-001}; the person's roles, token version and branches are read; a password hashed
- *       with older settings is hashed again (AUTN-01).
+ *       403 TEN-001}; a new shop's owner who hasn't confirmed their e-mail address gets {@code 403
+ *       AUTH-015}, and a new link (BIZ-01), which isn't a failure; the person's roles, token
+ *       version and branches are read; a password hashed with older settings is hashed again
+ *       (AUTN-01).
  *   <li>The answer is a 10-minute access token (AUTN-04) and the first refresh token of a new
  *       family (AUTN-09), except with a setup-only token.
  * </ol>
@@ -78,6 +81,7 @@ public class SignInService {
   private final SessionService sessions;
   private final TransactionTemplate transactions;
   private final AuditApi audit;
+  private final OwnerAccountService owners;
 
   public SignInService(
       SignInRepository accounts,
@@ -88,7 +92,8 @@ public class SignInService {
       TwoStepService twoStep,
       SessionService sessions,
       PlatformTransactionManager transactionManager,
-      AuditApi audit) {
+      AuditApi audit,
+      OwnerAccountService owners) {
     this.accounts = accounts;
     this.passwords = passwords;
     this.tokens = tokens;
@@ -98,6 +103,7 @@ public class SignInService {
     this.sessions = sessions;
     this.transactions = new TransactionTemplate(transactionManager);
     this.audit = audit;
+    this.owners = owners;
   }
 
   /**
@@ -106,7 +112,7 @@ public class SignInService {
    * @param twoStepCode the code from their authenticator app, or {@code null}
    * @param recoveryCode one of their recovery codes instead, or {@code null}
    * @throws TooManyRequestsException the account is locked after failed sign-ins
-   * @throws DomainException {@code AUTH-002}, {@code AUTH-004} or {@code TEN-001}
+   * @throws DomainException {@code AUTH-002}, {@code AUTH-004}, {@code AUTH-015} or {@code TEN-001}
    */
   public SignedIn signIn(String email, String password, String twoStepCode, String recoveryCode) {
     RateLimiter.Decision lock = limits.account(email);
@@ -140,7 +146,10 @@ public class SignInService {
               }
               SignedInProfile stored = accounts.profile(account.userId()).orElse(null);
               if (stored == null) {
-                return new Outcome(null, false, false, null);
+                return new Outcome(null, false, false, null, false);
+              }
+              if (accounts.emailUnverified(account.userId())) {
+                return new Outcome(stored, false, false, null, true);
               }
               boolean setupOnly = false;
               if (account.twoStep()) {
@@ -148,7 +157,7 @@ public class SignInService {
                   audit.record(
                       AuditEntry.of("sign_in.failed", "app_user", account.userId())
                           .reason("wrong two-step code"));
-                  return new Outcome(stored, false, false, null);
+                  return new Outcome(stored, false, false, null, false);
                 }
               } else {
                 setupOnly = twoStep.required(account.userId());
@@ -162,12 +171,20 @@ public class SignInService {
               audit.record(
                   AuditEntry.of("sign_in.succeeded", "app_user", account.userId())
                       .after(setupOnly ? Map.of("twoStepSetupOnly", true) : null));
-              return new Outcome(stored, true, setupOnly, refresh);
+              return new Outcome(stored, true, setupOnly, refresh, false);
             }));
     if (outcome.profile() == null) {
       // Turned off or archived between the two reads.
       auditFailure(account, "turned off");
       return failed(email, "user " + account.userId() + " is no longer active");
+    }
+    if (outcome.emailUnconfirmed()) {
+      // The password was right: not a failure. A new link, unless one went within a minute.
+      owners.sendEmailConfirmation(
+          account.tenantId(), account.userId(), Messages.currentLanguage());
+      auditFailure(account, "e-mail not confirmed");
+      log.info("Sign-in refused: user {} hasn't confirmed their e-mail", account.userId());
+      throw new DomainException(IamError.EMAIL_UNCONFIRMED);
     }
     if (!outcome.passed()) {
       limits.accountFailed(email);
@@ -194,9 +211,16 @@ public class SignInService {
     return new SignedIn(token, profile, outcome.setupOnly(), outcome.refreshToken());
   }
 
-  /** What the shop's transaction found: who, whether two-step passed, a setup-only token. */
+  /**
+   * What the shop's transaction found: who, whether two-step passed, a setup-only token, an e-mail
+   * address not yet confirmed.
+   */
   private record Outcome(
-      SignedInProfile profile, boolean passed, boolean setupOnly, String refreshToken) {}
+      SignedInProfile profile,
+      boolean passed,
+      boolean setupOnly,
+      String refreshToken,
+      boolean emailUnconfirmed) {}
 
   private static boolean blank(String value) {
     return value == null || value.isBlank();

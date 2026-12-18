@@ -31,8 +31,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * One-time e-mail links that set a password (dd:account_link): a password reset (AUTN-14) and an
- * invitation (AUTN-15) work the same way, apart from their purpose, lifetime and e-mail.
+ * One-time e-mail links (dd:account_link): a password reset (AUTN-14) and an invitation (AUTN-15)
+ * set a password, and work the same way apart from their purpose, lifetime and e-mail; a link that
+ * confirms a new shop's e-mail address (BIZ-01) sets nothing but that.
  *
  * <ul>
  *   <li>{@link #send}: a new link replaces the person's unused one of the same purpose, unless one
@@ -41,7 +42,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  *       mail server or show whether it was sent; a failed send is logged.
  *   <li>{@link #setPassword}: a password the policy (AUTN-02) accepts, and a link of that purpose
  *       that is unused and unexpired, which is then used up. The password is set and the person
- *       signed out everywhere: token version raised (AUTN-12), every refresh token revoked.
+ *       signed out everywhere: token version raised (AUTN-12), every refresh token revoked. Opening
+ *       the link proves the person reads the address, so a new owner's address is confirmed too.
+ *   <li>{@link #confirmEmail}: a link that confirms the address, unused and unexpired, which is
+ *       then used up.
  * </ul>
  */
 @Component
@@ -132,7 +136,11 @@ public class PasswordLinks {
               links.add(userId, purpose, OpaqueTokens.hash(token), now.plus(lifetime));
               audit.record(
                   AuditEntry.of(
-                      purpose == Purpose.INVITATION ? "invitation.sent" : "password_reset.sent",
+                      switch (purpose) {
+                        case INVITATION -> "invitation.sent";
+                        case PASSWORD_RESET -> "password_reset.sent";
+                        case EMAIL_VERIFICATION -> "email_confirmation.sent";
+                      },
                       "app_user",
                       userId));
               return new Made(token, mailFor.get());
@@ -176,14 +184,12 @@ public class PasswordLinks {
             tenantId,
             () -> {
               Instant now = calendar.now();
-              AccountLink link = links.find(OpaqueTokens.hash(token), purpose).orElse(null);
-              if (link == null
-                  || link.usedAt() != null
-                  || !link.expiresAt().isAfter(now)
-                  || !links.use(link.id(), now)) {
+              AccountLink link = use(token, purpose, now);
+              if (link == null) {
                 return null;
               }
               accounts.replacePasswordHash(link.userId(), passwords.hash(password));
+              accounts.confirmEmail(link.userId());
               tokenVersions.raise(tenantId, link.userId());
               refreshTokens.revokeAllOf(link.userId(), now);
               audit.record(
@@ -199,6 +205,54 @@ public class PasswordLinks {
     }
     log.info("User {} set a password with a {} link: signed out everywhere", userId, purpose);
     return userId;
+  }
+
+  /**
+   * Confirms a new shop's owner's e-mail address with a link of that purpose (BIZ-01): they can
+   * sign in from now on.
+   *
+   * @return the person's id
+   * @throws DomainException {@code AUTH-009} for a link that is unknown, used, replaced or expired
+   */
+  public UUID confirmEmail(String token) {
+    UUID tenantId = OpaqueTokens.tenantOf(token);
+    if (tenantId == null) {
+      throw new DomainException(IamError.LINK_INVALID);
+    }
+    UUID userId =
+        inShop(
+            tenantId,
+            () -> {
+              AccountLink link = use(token, Purpose.EMAIL_VERIFICATION, calendar.now());
+              if (link == null) {
+                return null;
+              }
+              accounts.confirmEmail(link.userId());
+              audit.record(
+                  AuditEntry.of("email.confirmed", "app_user", link.userId()).by(link.userId()));
+              return link.userId();
+            });
+    if (userId == null) {
+      throw new DomainException(IamError.LINK_INVALID);
+    }
+    log.info("User {} confirmed their e-mail address", userId);
+    return userId;
+  }
+
+  /**
+   * Uses up the current shop's link of this purpose with this token, if it is unused and unexpired.
+   *
+   * @return the link, or {@code null} for one that is unknown, used, replaced or expired
+   */
+  private AccountLink use(String token, Purpose purpose, Instant now) {
+    AccountLink link = links.find(OpaqueTokens.hash(token), purpose).orElse(null);
+    if (link == null
+        || link.usedAt() != null
+        || !link.expiresAt().isAfter(now)
+        || !links.use(link.id(), now)) {
+      return null;
+    }
+    return link;
   }
 
   /** Runs the work in a transaction as the shop. */
