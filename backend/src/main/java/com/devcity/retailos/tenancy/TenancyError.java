@@ -7,7 +7,14 @@ import org.springframework.http.HttpStatus;
 public enum TenancyError implements ErrorCode {
 
   /** The shop is suspended by DevCity support; none of its users can do anything (TNT-04). */
-  TENANT_SUSPENDED("TEN-001", HttpStatus.FORBIDDEN);
+  TENANT_SUSPENDED("TEN-001", HttpStatus.FORBIDDEN),
+
+  /**
+   * Not included in the shop's plan, or over one of its limits (BIZ-06). Its detail takes which, as
+   * {@code 0} branches, {@code 1} registers, {@code 2} users, {@code 3} products or {@code 4}
+   * industry modules, and the number the plan allows.
+   */
+  NOT_IN_PLAN("PLAN-001", HttpStatus.FORBIDDEN);
 
   private final String code;
   private final HttpStatus status;

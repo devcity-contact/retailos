@@ -22,6 +22,8 @@ import com.devcity.retailos.platform.paging.Sorting;
 import com.devcity.retailos.platform.time.BusinessCalendar;
 import com.devcity.retailos.platform.web.ExpectedVersion;
 import com.devcity.retailos.platform.web.RequestContext;
+import com.devcity.retailos.tenancy.PlanLimit;
+import com.devcity.retailos.tenancy.TenancyApi;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -70,6 +72,7 @@ public class UserService {
   private final TokenVersions tokenVersions;
   private final RefreshTokenRepository refreshTokens;
   private final BusinessCalendar calendar;
+  private final TenancyApi tenancy;
 
   private final AuditApi audit;
 
@@ -83,6 +86,7 @@ public class UserService {
       TokenVersions tokenVersions,
       RefreshTokenRepository refreshTokens,
       BusinessCalendar calendar,
+      TenancyApi tenancy,
       AuditApi audit) {
     this.users = users;
     this.userRoles = userRoles;
@@ -93,6 +97,7 @@ public class UserService {
     this.tokenVersions = tokenVersions;
     this.refreshTokens = refreshTokens;
     this.calendar = calendar;
+    this.tenancy = tenancy;
     this.audit = audit;
   }
 
@@ -133,10 +138,12 @@ public class UserService {
    * #invite}); one without signs in on registers with a PIN only.
    *
    * @throws InvalidRequestException {@code EMAIL_TAKEN} on {@code email}; the roles' field errors
-   * @throws DomainException {@code 403 AUTH-003} for roles the asker may not give
+   * @throws DomainException {@code 403 AUTH-003} for roles the asker may not give; {@code 403
+   *     PLAN-001} over the plan's users (BIZ-06)
    */
   @Transactional
   public Person create(UUID by, String fullName, String email, List<RoleAssignment> roles) {
+    tenancy.requireRoomFor(PlanLimit.USERS);
     String address = email == null || email.isBlank() ? null : email.strip();
     UUID id;
     try {

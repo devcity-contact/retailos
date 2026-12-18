@@ -30,6 +30,18 @@ public interface TenancyApi {
   Set<String> enabledModules();
 
   /**
+   * Checks there is room in the current shop's plan for one more of {@code limit} (BIZ-06), before
+   * adding it. Joins the caller's transaction, which must be able to write: it holds the shop until
+   * that transaction ends, so two people adding at the same moment can't both take the last place.
+   *
+   * @param limit {@link PlanLimit#USERS} or {@link PlanLimit#PRODUCTS}: the module adding one
+   *     counts them through {@link com.devcity.retailos.tenancy.spi.UsageCounter}
+   * @throws com.devcity.retailos.platform.error.DomainException {@code 403 PLAN-001} when the plan
+   *     allows no more
+   */
+  void requireRoomFor(PlanLimit limit);
+
+  /**
    * Whether the branch is one of the current shop's, and not archived: a role can be given for it
    * (AUTZ-03). {@code false} without a shop, and for another shop's branch.
    */

@@ -209,6 +209,7 @@ class TenantIsolationIT extends WebIntegrationTest {
               "public: the link's token is found only in its own shop (InvitationIT)"),
           Map.entry(
               "GET /api/v1/tenant", "test: anotherShopsTokenReadsAndChangesOnlyItsOwnProfile"),
+          Map.entry("GET /api/v1/tenant/plan", "test: anotherShopCountsOnlyItsOwnPlanUsage"),
           Map.entry(
               "PUT /api/v1/tenant/modules/{key}",
               "test: anotherShopsTokenSwitchesOnlyItsOwnModules"),
@@ -951,6 +952,41 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(detailsSeen).isFalse();
     assertThat(grocersOwnLogos).as("the grocer sees only the logo it stored").isEqualTo(1);
     assertThat(ownSeen).isTrue();
+  }
+
+  @Test
+  void anotherShopCountsOnlyItsOwnPlanUsage() throws Exception {
+    owner
+        .sql("update tenant set plan = 'ENTERPRISE', status = 'ACTIVE' where id = :t")
+        .param("t", pharmacy.tenant())
+        .update();
+    String grocers = tokenWith(grocer, "tenant.settings");
+
+    HttpResponse<String> plan = send("GET", "/api/v1/tenant/plan", grocers, null, null);
+
+    assertThat(plan.statusCode()).as(plan.body()).isEqualTo(200);
+    assertThat(plan.body()).contains("\"plan\":\"LITE\"").doesNotContain("ENTERPRISE");
+    int grocersBranches = asApp(grocer, db -> branchRepository.openBranches());
+    Map<UUID, Integer> grocersRegisters =
+        asApp(grocer, db -> branchRepository.activeRegistersByBranch());
+    long grocersUsers = asApp(grocer, db -> users.activeCount());
+    String grocersPlan = asApp(grocer, db -> tenants.planState(false).orElseThrow().plan());
+    long ownBranches =
+        owner
+            .sql("select count(*) from branch where tenant_id = :t")
+            .param("t", grocer)
+            .query(Long.class)
+            .single();
+    long ownUsers =
+        owner
+            .sql("select count(*) from app_user where tenant_id = :t and active")
+            .param("t", grocer)
+            .query(Long.class)
+            .single();
+    assertThat(grocersBranches).isEqualTo(ownBranches);
+    assertThat(grocersRegisters).doesNotContainKey(pharmacy.branch());
+    assertThat(grocersUsers).isEqualTo(ownUsers);
+    assertThat(grocersPlan).isEqualTo("LITE");
   }
 
   @Test
