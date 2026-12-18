@@ -24,11 +24,14 @@ docker network create "$name" >/dev/null
 docker run -d --name "$name-db" --network "$name" \
   -e POSTGRES_DB=retailos -e POSTGRES_USER=retailos -e POSTGRES_PASSWORD=smoke-test \
   "$POSTGRES_IMAGE" >/dev/null
+# Over TCP: on its first start the image runs a temporary server that listens only on the Unix
+# socket while it creates the database, then stops it and starts the real one. Asking over the
+# socket could catch the temporary server just before it stops.
 for _ in $(seq 1 30); do
-  docker exec "$name-db" pg_isready -U retailos -d retailos >/dev/null 2>&1 && break
+  docker exec "$name-db" pg_isready -h 127.0.0.1 -U retailos -d retailos >/dev/null 2>&1 && break
   sleep 1
 done
-if ! docker exec "$name-db" pg_isready -U retailos -d retailos >/dev/null; then
+if ! docker exec "$name-db" pg_isready -h 127.0.0.1 -U retailos -d retailos >/dev/null; then
   echo "--- database container ---"
   docker inspect --format '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} {{.State.Error}}' "$name-db" || true
   docker logs "$name-db" 2>&1 | tail -40 || true
