@@ -158,6 +158,30 @@ public class TenantRepository {
     return jdbc.sql("select id from active_tenant_ids() as id").query(UUID.class).list();
   }
 
+  /**
+   * Switches a module on or off for the current shop (BIZ-05).
+   *
+   * @return whether that changed it: {@code false} if it already was, e.g. after someone else
+   *     switched it at the same moment
+   */
+  public boolean switchModule(String moduleKey, boolean enabled, UUID by) {
+    return jdbc.sql(
+                """
+                insert into tenant_module (tenant_id, module_key, enabled, created_by)
+                values (%s, :key, :enabled, :by)
+                on conflict (tenant_id, module_key) do update
+                   set enabled = excluded.enabled, version = tenant_module.version + 1,
+                       updated_at = now(), updated_by = :by
+                 where tenant_module.enabled <> excluded.enabled
+                """
+                    .formatted(CURRENT_SHOP))
+            .param("key", moduleKey)
+            .param("enabled", enabled)
+            .param("by", by)
+            .update()
+        == 1;
+  }
+
   /** The keys of the current shop's switched-on modules, in order. */
   public List<String> enabledModules() {
     return jdbc.sql(

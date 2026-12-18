@@ -210,6 +210,9 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "GET /api/v1/tenant", "test: anotherShopsTokenReadsAndChangesOnlyItsOwnProfile"),
           Map.entry(
+              "PUT /api/v1/tenant/modules/{key}",
+              "test: anotherShopsTokenSwitchesOnlyItsOwnModules"),
+          Map.entry(
               "GET /api/v1/onboarding",
               "test: anotherShopsTokenSeesAndRecordsOnlyItsOwnOnboarding"),
           Map.entry(
@@ -948,6 +951,32 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(detailsSeen).isFalse();
     assertThat(grocersOwnLogos).as("the grocer sees only the logo it stored").isEqualTo(1);
     assertThat(ownSeen).isTrue();
+  }
+
+  @Test
+  void anotherShopsTokenSwitchesOnlyItsOwnModules() throws Exception {
+    String grocers = tokenWith(grocer, "tenant.modules");
+
+    HttpResponse<String> off =
+        send("PUT", "/api/v1/tenant/modules/PHARMACY", grocers, "{\"enabled\":false}", null);
+    HttpResponse<String> on =
+        send("PUT", "/api/v1/tenant/modules/GROCERY", grocers, "{\"enabled\":true}", null);
+
+    assertThat(off.statusCode()).as(off.body()).isEqualTo(200);
+    assertThat(on.statusCode()).as(on.body()).isEqualTo(200);
+    List<String> pharmacyModules =
+        owner
+            .sql(
+                "select module_key || ' ' || enabled from tenant_module where tenant_id = :t"
+                    + " order by module_key")
+            .param("t", pharmacy.tenant())
+            .query(String.class)
+            .list();
+    assertThat(pharmacyModules).containsExactly("PHARMACY true");
+    List<String> grocersOwn = asApp(grocer, db -> tenants.enabledModules());
+    assertThat(grocersOwn).containsExactly("GROCERY");
+    boolean switchedAgain = asApp(grocer, db -> tenants.switchModule("GROCERY", true, null));
+    assertThat(switchedAgain).as("already on: nothing changes").isFalse();
   }
 
   @Test

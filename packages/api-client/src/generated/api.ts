@@ -532,6 +532,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenant/modules/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changeModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenant/settings": {
         parameters: {
             query?: never;
@@ -800,6 +816,13 @@ export interface components {
             logoUrl?: string;
             /** Format: int32 */
             sizeBytes?: number;
+        };
+        ModuleChange: {
+            enabled: boolean;
+        };
+        ModuleView: {
+            enabled?: boolean;
+            key?: string;
         };
         NewBranch: {
             address?: string;
@@ -2325,6 +2348,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogoView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: "PHARMACY" | "GROCERY";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleView"];
                 };
             };
             /** @description The request failed: Problem Details (RFC 9457). */
