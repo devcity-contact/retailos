@@ -977,6 +977,94 @@
         ]
       }
     },
+    "/api/v1/onboarding": {
+      "get": {
+        "operationId": "getOnboarding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "onboarding-controller"
+        ]
+      }
+    },
+    "/api/v1/onboarding/{step}": {
+      "put": {
+        "operationId": "recordStep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "BUSINESS",
+                "TAX",
+                "BRANCH",
+                "REGISTER",
+                "PRODUCTS",
+                "STAFF"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "onboarding-controller"
+        ]
+      }
+    },
     "/api/v1/permissions": {
       "get": {
         "operationId": "permissions",
@@ -2593,6 +2681,23 @@
           "roles"
         ]
       },
+      "OnboardingView": {
+        "type": "object",
+        "properties": {
+          "finished": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StepView"
+            }
+          }
+        }
+      },
       "PageAuditEntryView": {
         "type": "object",
         "properties": {
@@ -3358,6 +3463,33 @@
           "tenantId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "StepChange": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "pattern": "DONE|SKIPPED"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "StepView": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "step": {
+            "type": "string"
           }
         }
       },
