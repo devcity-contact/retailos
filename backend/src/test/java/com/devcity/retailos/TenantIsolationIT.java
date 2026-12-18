@@ -36,6 +36,7 @@ import com.devcity.retailos.platform.money.Quantity;
 import com.devcity.retailos.platform.paging.PageParams;
 import com.devcity.retailos.tenancy.internal.repository.BranchRepository;
 import com.devcity.retailos.tenancy.internal.repository.LogoRepository;
+import com.devcity.retailos.tenancy.internal.repository.OnboardingRepository;
 import com.devcity.retailos.tenancy.internal.repository.ReceiptSettingsRepository;
 import com.devcity.retailos.tenancy.internal.repository.TenantRepository;
 import com.devcity.retailos.testdata.TestShop;
@@ -101,6 +102,7 @@ class TenantIsolationIT extends WebIntegrationTest {
           EnrollmentRepository.class,
           HeartbeatRepository.class,
           LogoRepository.class,
+          OnboardingRepository.class,
           PinRepository.class,
           ReceiptSettingsRepository.class,
           RefreshTokenRepository.class,
@@ -208,6 +210,12 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "GET /api/v1/tenant", "test: anotherShopsTokenReadsAndChangesOnlyItsOwnProfile"),
           Map.entry(
+              "GET /api/v1/onboarding",
+              "test: anotherShopsTokenSeesAndRecordsOnlyItsOwnOnboarding"),
+          Map.entry(
+              "PUT /api/v1/onboarding/{step}",
+              "test: anotherShopsTokenSeesAndRecordsOnlyItsOwnOnboarding"),
+          Map.entry(
               "GET /api/v1/tenant/settings",
               "test: anotherShopsTokenGetsNeitherThisShopsReceiptSettingsNorItsLogo"),
           Map.entry(
@@ -300,6 +308,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired RoleLimitRepository roleLimits;
   @Autowired ReceiptSettingsRepository receiptSettings;
   @Autowired LogoRepository logos;
+  @Autowired OnboardingRepository onboarding;
 
   TestShop pharmacy;
   UUID pharmacyBatch;
@@ -939,6 +948,35 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(detailsSeen).isFalse();
     assertThat(grocersOwnLogos).as("the grocer sees only the logo it stored").isEqualTo(1);
     assertThat(ownSeen).isTrue();
+  }
+
+  @Test
+  void anotherShopsTokenSeesAndRecordsOnlyItsOwnOnboarding() throws Exception {
+    owner
+        .sql(
+            "insert into onboarding_step (tenant_id, step, status) values (:t, 'BUSINESS', 'DONE')")
+        .param("t", pharmacy.tenant())
+        .update();
+    String grocers = tokenWith(grocer, "tenant.settings");
+
+    HttpResponse<String> read = send("GET", "/api/v1/onboarding", grocers, null, null);
+    HttpResponse<String> recorded =
+        send("PUT", "/api/v1/onboarding/TAX", grocers, "{\"status\":\"SKIPPED\"}", null);
+
+    assertThat(read.statusCode()).isEqualTo(200);
+    assertThat(read.body()).contains("\"next\":\"BUSINESS\"");
+    assertThat(recorded.statusCode()).as(recorded.body()).isEqualTo(200);
+    List<String> pharmacySteps =
+        owner
+            .sql("select step || ' ' || status from onboarding_step where tenant_id = :t")
+            .param("t", pharmacy.tenant())
+            .query(String.class)
+            .list();
+    assertThat(pharmacySteps).containsExactly("BUSINESS DONE");
+    int seenByTheGrocer = asApp(grocer, db -> onboarding.recorded().size());
+    int seenByItsShop = asApp(pharmacy.tenant(), db -> onboarding.recorded().size());
+    assertThat(seenByTheGrocer).as("only its own TAX step").isEqualTo(1);
+    assertThat(seenByItsShop).isEqualTo(1);
   }
 
   @Test
