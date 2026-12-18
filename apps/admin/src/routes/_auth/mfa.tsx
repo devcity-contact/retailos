@@ -6,7 +6,7 @@ import { ApiError } from "@retailos/api-client";
 import { useTranslation } from "@retailos/i18n";
 import { Button, Form, FormError, FormSubmit, FormTextField, useZodForm } from "@retailos/ui";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
@@ -18,19 +18,16 @@ import { QrCode } from "../../auth/QrCode";
 const WRONG_CODE = "AUTH-005";
 
 export const Route = createFileRoute("/_auth/mfa")({
-  // Only right after a sign-in that asked for it; the token is in memory, so a reload starts over.
-  beforeLoad: ({ context }) => {
-    if (!context.auth.pendingSetup || context.auth.pendingSetup.done) {
-      throw redirect({ to: "/login" });
-    }
-  },
   component: SetupPage,
 });
 
 function SetupPage() {
   const { pendingSetup } = useAuth();
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
-  if (!pendingSetup) return null;
+  // Only right after a sign-in that asked for it; the token is in memory, so a reload starts over.
+  // Checked here, not in beforeLoad: sign-in sets it and moves here in one go, before the router's
+  // context has caught up.
+  if (!pendingSetup) return <Navigate to="/login" />;
   return recoveryCodes ? (
     <RecoveryCodes codes={recoveryCodes} setup={pendingSetup} />
   ) : (
@@ -142,7 +139,7 @@ function ScanAndConfirm({
 
 function RecoveryCodes({ codes, setup }: { codes: string[]; setup: PendingSetup }) {
   const { t } = useTranslation();
-  const { setPendingSetup } = useAuth();
+  const { setPendingSetup, setNotice } = useAuth();
   const navigate = useNavigate();
   const [saved, setSaved] = useState(false);
 
@@ -159,7 +156,8 @@ function RecoveryCodes({ codes, setup }: { codes: string[]; setup: PendingSetup 
 
   async function finish() {
     // The setup-only token is no use any more; sign-in asks again, with a code this time.
-    setPendingSetup({ token: "", email: setup.email, done: true });
+    setNotice({ kind: "twoStepOn", email: setup.email });
+    setPendingSetup(null);
     await navigate({ to: "/login" });
   }
 

@@ -25,6 +25,8 @@ export function fakeAuth(
     signOut: () => Promise.resolve(),
     pendingSetup: null,
     setPendingSetup: () => undefined,
+    notice: null,
+    setNotice: () => undefined,
     ...overrides,
   };
 }
