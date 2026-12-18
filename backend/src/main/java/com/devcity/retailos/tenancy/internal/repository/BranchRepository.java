@@ -3,8 +3,10 @@ package com.devcity.retailos.tenancy.internal.repository;
 import com.devcity.retailos.tenancy.internal.model.Branch;
 import com.devcity.retailos.tenancy.internal.model.Register;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -104,6 +106,36 @@ public class BranchRepository {
             .param("version", version)
             .update()
         > 0;
+  }
+
+  /** How many branches the shop has that aren't archived (BIZ-06). */
+  public int openBranches() {
+    return jdbc.sql(
+            "select count(*) from branch where tenant_id = %s and archived_at is null"
+                .formatted(CURRENT_SHOP))
+        .query(Integer.class)
+        .single();
+  }
+
+  /**
+   * How many active registers each of the shop's branches has (BIZ-06); none for a branch without.
+   */
+  public Map<UUID, Integer> activeRegistersByBranch() {
+    return jdbc
+        .sql(
+            """
+            select r.branch_id, count(*) as registers
+              from register r
+              join branch b on b.id = r.branch_id and b.archived_at is null
+             where r.tenant_id = %s and r.archived_at is null
+             group by r.branch_id
+            """
+                .formatted(CURRENT_SHOP))
+        .query(
+            (row, n) -> Map.entry(row.getObject("branch_id", UUID.class), row.getInt("registers")))
+        .list()
+        .stream()
+        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   /** The branch's registers, active or not, by code. */

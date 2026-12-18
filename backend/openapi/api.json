@@ -1720,6 +1720,36 @@
         ]
       }
     },
+    "/api/v1/tenant/plan": {
+      "get": {
+        "operationId": "getPlan",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "plan-controller"
+        ]
+      }
+    },
     "/api/v1/tenant/settings": {
       "get": {
         "operationId": "getSettings",
@@ -2641,6 +2671,36 @@
           }
         }
       },
+      "LimitView": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "used": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Limits": {
+        "type": "object",
+        "properties": {
+          "branches": {
+            "$ref": "#/components/schemas/LimitView"
+          },
+          "products": {
+            "$ref": "#/components/schemas/LimitView"
+          },
+          "registers": {
+            "$ref": "#/components/schemas/LimitView"
+          },
+          "users": {
+            "$ref": "#/components/schemas/LimitView"
+          }
+        }
+      },
       "LogoView": {
         "type": "object",
         "properties": {
@@ -2906,6 +2966,50 @@
           "userId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "PlanView": {
+        "type": "object",
+        "properties": {
+          "addOns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectivePlan": {
+            "type": "string"
+          },
+          "extraRegisters": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "modules": {
+            "type": "string"
+          },
+          "paidUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "registersPerBranch": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
           }
         }
       },

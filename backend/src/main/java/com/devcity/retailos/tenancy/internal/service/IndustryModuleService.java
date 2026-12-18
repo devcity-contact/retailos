@@ -20,10 +20,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class IndustryModuleService {
 
   private final TenantRepository tenants;
+  private final PlanService plans;
   private final AuditApi audit;
 
-  public IndustryModuleService(TenantRepository tenants, AuditApi audit) {
+  public IndustryModuleService(TenantRepository tenants, PlanService plans, AuditApi audit) {
     this.tenants = tenants;
+    this.plans = plans;
     this.audit = audit;
   }
 
@@ -32,13 +34,17 @@ public class IndustryModuleService {
    * state it already has changes nothing and records nothing.
    *
    * @return whether the module is now on
-   * @throws DomainException {@code 404 REQ-001} without a shop
+   * @throws DomainException {@code 404 REQ-001} without a shop; {@code 403 PLAN-001} switching one
+   *     on, on a plan without industry modules (Lite). Switching one off is always allowed.
    */
   @Transactional
   public boolean change(UUID by, IndustryModule module, boolean enabled) {
     UUID shop =
         tenants.profile().orElseThrow(() -> new DomainException(CommonError.NOT_FOUND)).id();
     boolean was = tenants.enabledModules().contains(module.name());
+    if (enabled && !was) {
+      plans.requireModules();
+    }
     if (was != enabled && tenants.switchModule(module.name(), enabled, by)) {
       audit.record(
           AuditEntry.of(

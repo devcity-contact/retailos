@@ -1,5 +1,6 @@
 package com.devcity.retailos.tenancy.internal.service;
 
+import com.devcity.retailos.tenancy.PlanLimit;
 import com.devcity.retailos.tenancy.RegisterSummary;
 import com.devcity.retailos.tenancy.TenancyApi;
 import com.devcity.retailos.tenancy.TenantStatus;
@@ -17,9 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class TenancyService implements TenancyApi {
 
   private final TenantRepository tenants;
+  private final PlanService plans;
 
-  public TenancyService(TenantRepository tenants) {
+  public TenancyService(TenantRepository tenants, PlanService plans) {
     this.tenants = tenants;
+    this.plans = plans;
   }
 
   @Override
@@ -40,6 +43,12 @@ public class TenancyService implements TenancyApi {
   @Override
   public Set<String> enabledModules() {
     return Set.copyOf(new LinkedHashSet<>(tenants.enabledModules()));
+  }
+
+  @Override
+  @Transactional
+  public void requireRoomFor(PlanLimit limit) {
+    plans.requireRoomFor(limit);
   }
 
   @Override

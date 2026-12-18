@@ -2,6 +2,7 @@ package com.devcity.retailos.tenancy.internal.repository;
 
 import com.devcity.retailos.tenancy.RegisterSummary;
 import com.devcity.retailos.tenancy.internal.model.BusinessProfile;
+import com.devcity.retailos.tenancy.internal.model.PlanState;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,6 +45,26 @@ public class TenantRepository {
    */
   public void seedReferenceData() {
     jdbc.sql("select seed_tenant_reference_data(" + CURRENT_SHOP + ")").query().listOfRows();
+  }
+
+  /**
+   * The current shop's plan (BIZ-06); empty without a shop.
+   *
+   * @param hold whether to hold the shop's row until the transaction ends, so two transactions
+   *     checking a limit at the same moment take turns. It takes the weaker lock that still lets
+   *     other rows refer to the shop, so sales and the rest carry on.
+   */
+  public Optional<PlanState> planState(boolean hold) {
+    return jdbc.sql(
+            """
+            select plan, status, paid_until, extra_registers
+              from tenant
+             where id = %s
+            """
+                    .formatted(CURRENT_SHOP)
+                + (hold ? " for no key update" : ""))
+        .query(PlanState.class)
+        .optional();
   }
 
   /** The current shop's business details; empty without a shop. */

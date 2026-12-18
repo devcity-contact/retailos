@@ -132,6 +132,15 @@ public class UserRepository {
     return held;
   }
 
+  /** How many of the current shop's people have their accounts on (BIZ-06's user limit). */
+  public long activeCount() {
+    return jdbc.sql(
+            "select count(*) from app_user where tenant_id = %s and active and archived_at is null"
+                .formatted(CURRENT_SHOP))
+        .query(Long.class)
+        .single();
+  }
+
   /** A new person of the current shop; their id. */
   public UUID create(String fullName, String email, UUID by) {
     return jdbc.sql(
