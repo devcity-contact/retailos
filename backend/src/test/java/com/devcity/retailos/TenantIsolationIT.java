@@ -202,6 +202,10 @@ class TenantIsolationIT extends WebIntegrationTest {
               "POST /api/v1/auth/invitations/accept",
               "public: the link's token is found only in its own shop (InvitationIT)"),
           Map.entry(
+              "GET /api/v1/tenant", "test: anotherShopsTokenReadsAndChangesOnlyItsOwnProfile"),
+          Map.entry(
+              "PUT /api/v1/tenant", "test: anotherShopsTokenReadsAndChangesOnlyItsOwnProfile"),
+          Map.entry(
               "POST /api/v1/signup",
               "public: makes a new shop, as that shop, and reads no other (SignUpIT)"),
           Map.entry(
@@ -805,6 +809,29 @@ class TenantIsolationIT extends WebIntegrationTest {
                 .query(Integer.class)
                 .single())
         .isZero();
+  }
+
+  @Test
+  void anotherShopsTokenReadsAndChangesOnlyItsOwnProfile() throws Exception {
+    String grocers = tokenWith(grocer, "tenant.settings");
+
+    HttpResponse<String> read = send("GET", "/api/v1/tenant", grocers, null, null);
+    HttpResponse<String> changed =
+        send("PUT", "/api/v1/tenant", grocers, "{\"name\":\"Hill Grocers Ltd\"}", "\"0\"");
+
+    assertThat(read.statusCode()).isEqualTo(200);
+    assertThat(read.body()).contains("Hill Grocers").doesNotContain("City Pharmacy");
+    assertThat(changed.statusCode()).as(changed.body()).isEqualTo(200);
+    String pharmacyName =
+        owner
+            .sql("select name from tenant where id = :t")
+            .param("t", pharmacy.tenant())
+            .query(String.class)
+            .single();
+    assertThat(pharmacyName).isEqualTo("City Pharmacy & Mart");
+    Optional<String> seenByTheGrocer =
+        asApp(grocer, db -> tenants.profile().map(profile -> profile.name()));
+    assertThat(seenByTheGrocer).hasValue("Hill Grocers Ltd");
   }
 
   @Test
