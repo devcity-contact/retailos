@@ -159,6 +159,39 @@ management:
         # while the database doesn't answer. The object storage check joins it with CATL-07.
         readiness:
           include: readinessState,db
+  # Tracing with OpenTelemetry (OBS-02, operations.html#tracing): a span for every request and for
+  # every scheduled job run, one per shop inside a job. The request's trace and span ids are the ones
+  # in its log lines. Spans leave the server over OTLP only when OTEL_EXPORTER_OTLP_ENDPOINT is set
+  # (OTEL_EXPORTER_OTLP_HEADERS for the backend's key), always cleaned first by
+  # platform.tracing.PrivateSpans: text masked like log lines, no query strings, headers or bodies.
+  tracing:
+    sampling:
+      # Every trace unless OTEL_TRACES_SAMPLER_ARG says less (0.0 to 1.0). A caller's traceparent
+      # decides for its own trace: a register's sampled sale is always kept.
+      probability: ${OTEL_TRACES_SAMPLER_ARG:1.0}
+    propagation:
+      # Only the W3C traceparent header that api.html lists; no B3 headers.
+      consume: W3C
+      produce: W3C
+    baggage:
+      # A caller's baggage header is ignored: nothing a client sends lands in a span.
+      enabled: false
+  observations:
+    enable:
+      # Spring Security's own spans (filter chain, sign-in, each permission check) would add a dozen
+      # spans to every request; the request's span already shows a refusal by its status.
+      "[spring.security]": false
+  opentelemetry:
+    resource-attributes:
+      # service.name is spring.application.name.
+      "[service.version]": ${RETAILOS_RELEASE:dev}
+      "[deployment.environment.name]": ${spring.profiles.active:none}
+  logging:
+    export:
+      otlp:
+        # Log lines go to stdout as JSON (CORE-09) and are collected from there, masked; never a
+        # second way out over OTLP.
+        enabled: false
 
 retailos:
   # Shops are in Sri Lanka: business dates follow this time zone (INV-15).

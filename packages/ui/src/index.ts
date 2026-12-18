@@ -21,6 +21,7 @@ export {
   type TableRowProps,
 } from "./table";
 export {
+  errorReference,
   Form,
   FormError,
   FormSubmit,

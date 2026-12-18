@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.devcity.retailos.platform.job.TenantJobRunner.JobRun;
 import com.devcity.retailos.platform.web.LogFields;
 import com.devcity.retailos.platform.web.RequestContext;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationHandler;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -95,7 +98,11 @@ class TenantJobRunnerTest {
   @Test
   void withoutTenancyThereAreNoShopsToRunFor() {
     var factory = new DefaultListableBeanFactory();
-    var runner = new TenantJobRunner(factory.getBeanProvider(ActiveTenants.class), transactions);
+    var runner =
+        new TenantJobRunner(
+            factory.getBeanProvider(ActiveTenants.class),
+            transactions,
+            factory.getBeanProvider(ObservationRegistry.class));
 
     JobRun run = runner.forEachTenant("test.job", tenantId -> {});
 
@@ -103,10 +110,61 @@ class TenantJobRunnerTest {
     assertThat(transactions.begunFor).isEmpty();
   }
 
+  @Test
+  void eachShopsWorkIsASpanOfItsOwn() {
+    List<String> spans = new ArrayList<>();
+    ObservationRegistry observations = ObservationRegistry.create();
+    observations
+        .observationConfig()
+        .observationHandler(
+            new ObservationHandler<>() {
+              @Override
+              public boolean supportsContext(Observation.Context context) {
+                return true;
+              }
+
+              @Override
+              public void onStop(Observation.Context context) {
+                spans.add(
+                    context.getName()
+                        + " "
+                        + context.getLowCardinalityKeyValue(LogFields.JOB).getValue()
+                        + " "
+                        + context.getHighCardinalityKeyValue(LogFields.TENANT_ID).getValue()
+                        + " "
+                        + (context.getError() == null ? "ok" : "failed"));
+              }
+            });
+    var factory = new DefaultListableBeanFactory();
+    factory.registerSingleton("activeTenants", (ActiveTenants) () -> List.of(SHOP_A, SHOP_B));
+    factory.registerSingleton("observations", observations);
+    var runner =
+        new TenantJobRunner(
+            factory.getBeanProvider(ActiveTenants.class),
+            transactions,
+            factory.getBeanProvider(ObservationRegistry.class));
+
+    runner.forEachTenant(
+        "test.job",
+        tenantId -> {
+          if (tenantId.equals(SHOP_B)) {
+            throw new IllegalStateException("shop B fails");
+          }
+        });
+
+    assertThat(spans)
+        .containsExactly(
+            TenantJobRunner.SPAN_NAME + " test.job " + SHOP_A + " ok",
+            TenantJobRunner.SPAN_NAME + " test.job " + SHOP_B + " failed");
+  }
+
   TenantJobRunner runner(UUID... shops) {
     var factory = new DefaultListableBeanFactory();
     factory.registerSingleton("activeTenants", (ActiveTenants) () -> List.of(shops));
-    return new TenantJobRunner(factory.getBeanProvider(ActiveTenants.class), transactions);
+    return new TenantJobRunner(
+        factory.getBeanProvider(ActiveTenants.class),
+        transactions,
+        factory.getBeanProvider(ObservationRegistry.class));
   }
 
   /** Records which tenant was in the context when each transaction began, and how it ended. */

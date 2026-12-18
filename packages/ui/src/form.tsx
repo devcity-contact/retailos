@@ -54,6 +54,8 @@ interface ProblemLike {
   code: string;
   title: string;
   detail?: string | undefined;
+  /** The server's id for the request (X-Request-Id), which support finds the logs and trace by. */
+  requestId?: string | undefined;
   errors: readonly ServerFieldError[];
 }
 
@@ -69,6 +71,17 @@ function problemOf(error: unknown): ProblemLike | null {
 
 /** The key of the form-level error in React Hook Form's errors. */
 const SERVER = "root.server";
+
+/** Where the form-level error keeps the request id, beside its message. */
+const REFERENCE = "reference";
+
+/**
+ * The request id of an API error (ApiError's `problem.requestId`), to show with its message so the
+ * user can quote it to support (OBS-02); undefined for any other error, e.g. a lost connection.
+ */
+export function errorReference(error: unknown): string | undefined {
+  return problemOf(error)?.requestId || undefined;
+}
 
 export interface FormProps<Values extends FieldValues, Output> extends Omit<
   ComponentProps<"form">,
@@ -112,7 +125,13 @@ export function Form<Values extends FieldValues, Output>({
           elsewhere.length > 0
             ? elsewhere.join(" ")
             : [problem.title, problem.detail].filter(Boolean).join(": ");
-        form.setError(SERVER, { type: problem.code, message });
+        // The request id goes with every server error the user sees (OBS-02): it is what they
+        // quote to support, who find the request's log lines and trace by it.
+        form.setError(SERVER, {
+          type: problem.code,
+          message,
+          ...(problem.requestId ? { types: { [REFERENCE]: problem.requestId } } : {}),
+        });
       }
     }
   });
@@ -150,12 +169,15 @@ export function FormTextField<Values extends FieldValues = FieldValues>({
 
 /** The form-level error: an API error that isn't about one field, or a lost connection. */
 export function FormError({ className }: { className?: string }) {
+  const { t } = useTranslation();
   const { formState } = useFormContext();
   const error = formState.errors.root?.["server"];
   if (!error?.message) {
     return null;
   }
   const code = error.type !== "client" ? error.type : undefined;
+  // Root errors are typed without `types`, but React Hook Form keeps what setError was given.
+  const reference = (error as { types?: Record<string, unknown> }).types?.[REFERENCE];
   return (
     <div
       role="alert"
@@ -166,6 +188,11 @@ export function FormError({ className }: { className?: string }) {
     >
       <span>{error.message}</span>
       {code && <span className="font-mono text-xs font-medium">{code}</span>}
+      {typeof reference === "string" && (
+        <span className="font-mono text-xs font-medium">
+          {t("form.reference", { id: reference })}
+        </span>
+      )}
     </div>
   );
 }

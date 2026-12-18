@@ -2,6 +2,8 @@ package com.devcity.retailos.platform.job;
 
 import com.devcity.retailos.platform.web.LogFields;
 import com.devcity.retailos.platform.web.RequestContext;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -20,19 +22,30 @@ import org.springframework.transaction.support.TransactionTemplate;
  * set before any data is touched (INV-01; the transaction set-up reads it from the context,
  * TNT-02). Each shop has its own transaction: a failure rolls back that shop's work, is logged with
  * the tenant id, and the next shop goes ahead.
+ *
+ * <p>Each shop's work is a span of its own (OBS-02), {@code retailos.job.tenant}, inside the span
+ * Spring starts for the job's run, so a trace shows every shop's part and which one failed; its log
+ * lines carry the same trace and span ids.
  */
 @Component
 public class TenantJobRunner {
 
   private static final Logger log = LoggerFactory.getLogger(TenantJobRunner.class);
 
+  /** The span of one shop's work in a job run (OBS-02). */
+  static final String SPAN_NAME = "retailos.job.tenant";
+
   private final ObjectProvider<ActiveTenants> tenants;
   private final TransactionTemplate transactions;
+  private final ObservationRegistry observations;
 
   public TenantJobRunner(
-      ObjectProvider<ActiveTenants> tenants, PlatformTransactionManager transactionManager) {
+      ObjectProvider<ActiveTenants> tenants,
+      PlatformTransactionManager transactionManager,
+      ObjectProvider<ObservationRegistry> observations) {
     this.tenants = tenants;
     this.transactions = new TransactionTemplate(transactionManager);
+    this.observations = observations.getIfAvailable(() -> ObservationRegistry.NOOP);
   }
 
   /**
@@ -51,15 +64,22 @@ public class TenantJobRunner {
     MDC.put(LogFields.JOB, job);
     try {
       for (UUID tenantId : ids) {
-        RequestContext.forBackgroundWork(tenantId)
-            .run(() -> {
-              try {
-                transactions.executeWithoutResult(status -> work.accept(tenantId));
-              } catch (RuntimeException e) {
-                failed.add(tenantId);
-                log.error("Job failed for this tenant; the other tenants go ahead", e);
-              }
-            });
+        Observation span =
+            Observation.createNotStarted(SPAN_NAME, observations)
+                .contextualName(job)
+                .lowCardinalityKeyValue(LogFields.JOB, job)
+                .highCardinalityKeyValue(LogFields.TENANT_ID, tenantId.toString());
+        span.observe(() ->
+            RequestContext.forBackgroundWork(tenantId)
+                .run(() -> {
+                  try {
+                    transactions.executeWithoutResult(status -> work.accept(tenantId));
+                  } catch (RuntimeException e) {
+                    failed.add(tenantId);
+                    span.error(e);
+                    log.error("Job failed for this tenant; the other tenants go ahead", e);
+                  }
+                }));
       }
       log.info("Job ran for {} tenants, {} failed", ids.size(), failed.size());
       return new JobRun(job, ids, failed);

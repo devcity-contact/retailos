@@ -10,12 +10,16 @@ import org.springframework.core.Ordered;
 @Configuration(proxyBeanMethods = false)
 public class WebConfiguration {
 
-  /** Filter 2: first of ours, before Spring Security, so even its refusals carry the id. */
+  /**
+   * Filter 2: first of ours, before Spring Security, so even its refusals carry the id. Right after
+   * Spring's observation filter (order HIGHEST_PRECEDENCE + 1), whose server span gives the request
+   * its trace and span ids (OBS-02).
+   */
   @Bean
   public FilterRegistrationBean<RequestIdFilter> requestIdFilter() {
     FilterRegistrationBean<RequestIdFilter> registration =
         new FilterRegistrationBean<>(new RequestIdFilter());
-    registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+    registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 2);
     registration.setDispatcherTypes(
         DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR);
     return registration;

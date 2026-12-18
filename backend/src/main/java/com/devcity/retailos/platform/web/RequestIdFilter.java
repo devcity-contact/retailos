@@ -17,7 +17,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <ul>
  *   <li>{@code X-Request-Id}: kept if plain, otherwise a new UUIDv7; always returned.
- *   <li>{@code traceparent}: the caller's trace continues; otherwise a new trace starts.
+ *   <li>{@code traceparent}: the caller's trace continues; otherwise a new trace starts. The trace
+ *       and span are those of the server span OpenTelemetry started for the request (OBS-02), so
+ *       they run after Spring's observation filter.
  *   <li>{@code X-App-Version}, {@code X-Device-Id}: kept only if they are a version number and a
  *       UUID. Header text that isn't, never reaches a log line.
  * </ul>
@@ -76,16 +78,22 @@ public class RequestIdFilter extends OncePerRequestFilter {
   static RequestContext contextFrom(HttpServletRequest request) {
     String sentId = request.getHeader(RequestIds.HEADER);
     String requestId = RequestIds.isAcceptable(sentId) ? sentId : Ids.newId().toString();
-    String traceId =
-        TraceParent.parse(request.getHeader(TraceParent.HEADER))
-            .map(TraceParent::traceId)
-            .orElseGet(TraceParent::newTraceId);
+    // The server span Spring started for this request, which already continues the caller's trace
+    // (OBS-02). Without one (tracing off), the caller's trace id with a span of our own.
+    TraceIds trace =
+        TraceIds.current()
+            .orElseGet(() ->
+                new TraceIds(
+                    TraceParent.parse(request.getHeader(TraceParent.HEADER))
+                        .map(TraceParent::traceId)
+                        .orElseGet(TraceParent::newTraceId),
+                    TraceParent.newSpanId()));
     String version = request.getHeader(APP_VERSION);
     String device = request.getHeader(DEVICE_ID);
     return new RequestContext(
         requestId,
-        traceId,
-        TraceParent.newSpanId(),
+        trace.traceId(),
+        trace.spanId(),
         version != null && VERSION.matcher(version).matches() ? version : null,
         device != null && UUID_TEXT.matcher(device).matches() ? UUID.fromString(device) : null,
         null,

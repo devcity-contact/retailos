@@ -1,6 +1,8 @@
 package com.devcity.retailos.platform.web;
 
 import com.devcity.retailos.platform.id.Ids;
+import io.micrometer.common.KeyValue;
+import io.micrometer.observation.Observation;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
@@ -8,6 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.MDC;
+import org.springframework.web.filter.ServerHttpObservationFilter;
 
 /**
  * Who and what a request is about (CORE-08, ../Doc/security.html#request-context): read-only, built
@@ -66,19 +69,14 @@ public record RequestContext(
 
   /**
    * A context for work no request started, such as a scheduled job (CORE-13), for one shop or for
-   * none ({@code tenantId} null). It gets its own request id and a new trace, so its log lines can
-   * be found together; there is no user, device or branch.
+   * none ({@code tenantId} null). It gets its own request id, so its log lines can be found
+   * together, and the trace and span open on the thread, such as the job's span for this shop
+   * (OBS-02), or a new trace; there is no user, device or branch.
    */
   public static RequestContext forBackgroundWork(UUID tenantId) {
+    TraceIds trace = TraceIds.currentOrNew();
     return new RequestContext(
-        Ids.newId().toString(),
-        TraceParent.newTraceId(),
-        TraceParent.newSpanId(),
-        null,
-        null,
-        tenantId,
-        null,
-        null);
+        Ids.newId().toString(), trace.traceId(), trace.spanId(), null, null, tenantId, null, null);
   }
 
   /**
@@ -129,6 +127,28 @@ public record RequestContext(
     }
   }
 
+  /**
+   * Puts the request's ids on its server span (OBS-02), so a trace can be found by the request id
+   * from a support ticket, or by shop or register. Ids only: never a name, e-mail or phone number.
+   * The signed-in copy adds the shop and branch.
+   */
+  private void tagServerSpan(HttpServletRequest request) {
+    ServerHttpObservationFilter.findObservationContext(request)
+        .ifPresent(span -> {
+          tag(span, LogFields.REQUEST_ID, requestId);
+          tag(span, LogFields.APP_VERSION, appVersion);
+          tag(span, LogFields.DEVICE_ID, deviceId);
+          tag(span, LogFields.TENANT_ID, tenantId);
+          tag(span, LogFields.BRANCH_ID, branchId);
+        });
+  }
+
+  private static void tag(Observation.Context span, String name, Object value) {
+    if (value != null) {
+      span.addHighCardinalityKeyValue(KeyValue.of(name, value.toString()));
+    }
+  }
+
   /** Work that a servlet filter does with the context in place, usually {@code chain.doFilter}. */
   @FunctionalInterface
   public interface Work {
@@ -143,6 +163,7 @@ public record RequestContext(
   public void runFor(HttpServletRequest request, Work work) throws IOException, ServletException {
     Object previous = request.getAttribute(ATTRIBUTE);
     request.setAttribute(ATTRIBUTE, this);
+    tagServerSpan(request);
     LogFields.Scope fields = LogFields.of(this);
     try {
       ScopedValue.where(CURRENT, this)

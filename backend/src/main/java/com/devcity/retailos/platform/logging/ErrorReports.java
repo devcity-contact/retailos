@@ -12,7 +12,6 @@ import io.sentry.protocol.Message;
 import io.sentry.protocol.Request;
 import io.sentry.protocol.SentryException;
 import io.sentry.protocol.User;
-import java.util.regex.Pattern;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponse;
@@ -32,12 +31,6 @@ import org.springframework.web.ErrorResponse;
  */
 public final class ErrorReports
     implements SentryOptions.BeforeSendCallback, SentryOptions.BeforeBreadcrumbCallback {
-
-  /**
-   * A database error's row values: {@code Key (col)=(value)} and {@code Failing row contains (…)}.
-   */
-  private static final Pattern ROW_VALUES =
-      Pattern.compile("(?i)(\\)=|failing row contains )\\((?:[^()]|\\([^()]*\\))*\\)");
 
   @Override
   public SentryEvent execute(SentryEvent event, Hint hint) {
@@ -74,10 +67,7 @@ public final class ErrorReports
 
   /** The text masked like a log line, with a database error's row values hidden. */
   static String clean(String text) {
-    if (text == null) {
-      return null;
-    }
-    return LogMasking.mask(ROW_VALUES.matcher(text).replaceAll("$1(" + LogMasking.HIDDEN + ")"));
+    return LogMasking.maskOutgoing(text);
   }
 
   /** Whether the error is one the caller caused: a 4xx, or a refused sign-in or permission. */
