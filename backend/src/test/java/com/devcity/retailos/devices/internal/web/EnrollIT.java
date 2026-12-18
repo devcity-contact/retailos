@@ -163,7 +163,28 @@ class EnrollIT extends WebIntegrationTest {
   }
 
   /** Each from its own address, so the per-address limit doesn't interfere. */
+  @Test
+  void liteHasNoWindowsRegistersButTheCodeStillEnrollsAnAndroidOne() throws Exception {
+    WebIntegrationTest.owner
+        .sql("update tenant set status = 'ACTIVE', plan = 'LITE' where id = :t")
+        .param("t", shop.tenant())
+        .update();
+    String code = code("15 minutes");
+
+    HttpResponse<String> windows = enroll(code, publicKey, "WINDOWS");
+    HttpResponse<String> android = enroll(code, publicKey, "ANDROID");
+
+    assertThat(windows.statusCode()).as(windows.body()).isEqualTo(403);
+    assertThat(JSON.readTree(windows.body()).get("code").asString()).isEqualTo("PLAN-001");
+    assertThat(JSON.readTree(windows.body()).get("detail").asString()).contains("Windows");
+    assertThat(android.statusCode()).as(android.body()).isEqualTo(201);
+  }
+
   HttpResponse<String> enroll(String code, String key) throws Exception {
+    return enroll(code, key, "WINDOWS");
+  }
+
+  HttpResponse<String> enroll(String code, String key, String platform) throws Exception {
     int n = ADDRESSES.incrementAndGet();
     HttpRequest request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/devices/enroll"))
@@ -179,7 +200,7 @@ class EnrollIT extends WebIntegrationTest {
                             "publicKey",
                             key,
                             "platform",
-                            "WINDOWS",
+                            platform,
                             "appVersion",
                             "1.4.2"))))
             .build();

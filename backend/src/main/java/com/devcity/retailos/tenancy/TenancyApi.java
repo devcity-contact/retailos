@@ -42,6 +42,15 @@ public interface TenancyApi {
   void requireRoomFor(PlanLimit limit);
 
   /**
+   * Checks the current shop's plan includes the feature (BIZ-06), before using it: custom roles,
+   * the audit log viewer, Windows registers. A shop on trial has Business's features.
+   *
+   * @throws com.devcity.retailos.platform.error.DomainException {@code 403 PLAN-001} when it
+   *     doesn't
+   */
+  void requireFeature(PlanFeature feature);
+
+  /**
    * Whether the branch is one of the current shop's, and not archived: a role can be given for it
    * (AUTZ-03). {@code false} without a shop, and for another shop's branch.
    */

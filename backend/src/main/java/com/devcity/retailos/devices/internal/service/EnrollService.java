@@ -10,6 +10,7 @@ import com.devcity.retailos.platform.error.InvalidField;
 import com.devcity.retailos.platform.error.InvalidRequestException;
 import com.devcity.retailos.platform.time.BusinessCalendar;
 import com.devcity.retailos.platform.web.RequestContext;
+import com.devcity.retailos.tenancy.PlanFeature;
 import com.devcity.retailos.tenancy.RegisterSummary;
 import com.devcity.retailos.tenancy.TenancyApi;
 import java.time.Instant;
@@ -74,7 +75,8 @@ public class EnrollService {
    * @param platform WINDOWS or ANDROID
    * @throws InvalidRequestException {@code INVALID} on {@code publicKey} for anything but an EC
    *     P-256 public key
-   * @throws DomainException {@code 400 DEV-001} for a code that doesn't work
+   * @throws DomainException {@code 400 DEV-001} for a code that doesn't work; {@code 403 PLAN-001}
+   *     for a Windows register on a plan without them (Lite)
    */
   public Enrolled enroll(String code, String publicKey, String platform, String appVersion) {
     String key = DevicePublicKeys.normalized(publicKey);
@@ -116,7 +118,14 @@ public class EnrollService {
       EnrollmentRepository.Found found, String key, String platform, String appVersion) {
     Instant now = calendar.now();
     RegisterSummary register = tenancy.activeRegister(found.registerId()).orElse(null);
-    if (register == null || !enrollments.use(found.id(), now)) {
+    if (register == null) {
+      return null;
+    }
+    if ("WINDOWS".equals(platform)) {
+      // Refused before the code is used: it still enrolls an Android register (BIZ-06).
+      tenancy.requireFeature(PlanFeature.WINDOWS_REGISTER);
+    }
+    if (!enrollments.use(found.id(), now)) {
       return null;
     }
     int retired = devices.retireCurrent(register.id());

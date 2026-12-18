@@ -13,6 +13,7 @@ import com.devcity.retailos.platform.error.CommonError;
 import com.devcity.retailos.platform.error.DomainException;
 import com.devcity.retailos.platform.error.InvalidField;
 import com.devcity.retailos.platform.error.InvalidRequestException;
+import com.devcity.retailos.tenancy.PlanFeature;
 import com.devcity.retailos.tenancy.TenancyApi;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -84,8 +85,9 @@ public class RoleAssignmentService {
    *     roles[1].branchId}
    * @return what the user holds now
    * @throws DomainException {@code 404 REQ-001} for a user the shop doesn't have, {@code 403
-   *     AUTH-003} for a change the person may not make, {@code 409 AUTH-012} if nobody would be
-   *     left to manage users in every branch
+   *     AUTH-003} for a change the person may not make, {@code 403 PLAN-001} for a new role limited
+   *     to one branch on a plan without branch managers (BIZ-06), {@code 409 AUTH-012} if nobody
+   *     would be left to manage users in every branch
    * @throws InvalidRequestException {@code INVALID} on {@code roles[i].roleId} for a role the shop
    *     doesn't have, or on {@code roles[i].branchId} for a branch
    */
@@ -113,6 +115,11 @@ public class RoleAssignmentService {
           throw new DomainException(IamError.PERMISSION_DENIED, permission.key());
         }
       }
+    }
+
+    if (added.stream().anyMatch(change -> !change.everyBranch())) {
+      // Roles kept from a trial or a bigger plan stay; only new branch-only ones need the plan.
+      tenancy.requireFeature(PlanFeature.CUSTOM_ROLES);
     }
 
     int managersBefore = removed.isEmpty() ? 0 : userRoles.everyBranchUserManagers();

@@ -63,7 +63,7 @@ class PlanTest {
     MessageFormat detail =
         new MessageFormat(messages.getProperty("error.PLAN-001.detail"), Locale.ENGLISH);
 
-    for (int which = 0; which <= PlanLimit.values().length; which++) {
+    for (int which = 0; which <= PlanLimit.values().length + 4; which++) {
       String text = detail.format(new Object[] {which, 2_000});
       assertThat(text).doesNotContain("{").doesNotContain("|");
       if (which < PlanLimit.values().length) {

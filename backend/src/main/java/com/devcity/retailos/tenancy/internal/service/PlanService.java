@@ -2,6 +2,7 @@ package com.devcity.retailos.tenancy.internal.service;
 
 import com.devcity.retailos.platform.error.CommonError;
 import com.devcity.retailos.platform.error.DomainException;
+import com.devcity.retailos.tenancy.PlanFeature;
 import com.devcity.retailos.tenancy.PlanLimit;
 import com.devcity.retailos.tenancy.TenancyError;
 import com.devcity.retailos.tenancy.internal.model.Plan;
@@ -125,6 +126,25 @@ public class PlanService {
         registers.values().stream().mapToLong(count -> Math.max(0, count - perBranch)).sum();
     if (beyondIncluded > state.extraRegisters()) {
       throw new DomainException(TenancyError.NOT_IN_PLAN, PlanLimit.REGISTERS.ordinal(), perBranch);
+    }
+  }
+
+  /**
+   * Checks the plan includes the feature.
+   *
+   * @throws DomainException {@code 403 PLAN-001} when it doesn't, saying which
+   */
+  @Transactional(readOnly = true)
+  public void requireFeature(PlanFeature feature) {
+    if (!state(false).effective().includes(feature)) {
+      int which =
+          switch (feature) {
+            case CUSTOM_ROLES -> MODULES + 1;
+            case AUDIT_VIEWER -> MODULES + 2;
+            case WINDOWS_REGISTER -> MODULES + 3;
+            default -> MODULES + 4;
+          };
+      throw new DomainException(TenancyError.NOT_IN_PLAN, which, 0);
     }
   }
 
