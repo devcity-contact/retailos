@@ -52,6 +52,6 @@ export async function signIn(
     tenantId: data.tenantId,
     branches: data.branches,
   });
-  auth.signedIn(data.accessToken, data.expiresAt, profile);
+  await auth.signedIn(data.accessToken, data.expiresAt, profile);
   return "signedIn";
 }

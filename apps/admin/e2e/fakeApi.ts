@@ -37,15 +37,37 @@ export async function fakeApi(
   {
     signedIn = true,
     login,
-  }: { signedIn?: boolean; login?: (body: Record<string, string>) => Answer | undefined } = {},
+    setupDone = true,
+  }: {
+    signedIn?: boolean;
+    login?: (body: Record<string, string>) => Answer | undefined;
+    /** false: the shop's onboarding (ADMA-03) has every step still to do. */
+    setupDone?: boolean;
+  } = {},
 ) {
   let session = signedIn;
+  const STEPS = ["BUSINESS", "TAX", "BRANCH", "REGISTER", "PRODUCTS", "STAFF"];
+  const steps: Record<string, string> = Object.fromEntries(
+    STEPS.map((step) => [step, setupDone ? "DONE" : "PENDING"]),
+  );
+  const progress = () => {
+    const next = STEPS.find((step) => steps[step] === "PENDING");
+    return {
+      steps: STEPS.map((step) => ({ step, status: steps[step] })),
+      ...(next ? { next } : {}),
+      finished: !next,
+    };
+  };
+  let tenant = { name: "Galle Fort Books", enabledModules: [] as string[], version: 0 };
+  let branch = { id: "b-1", code: "GAL01", name: "Galle Fort", version: 0 };
+  const registers: object[] = [];
   const origin = new URL(page.url() === "about:blank" ? "http://localhost:4173" : page.url())
     .origin;
   const cors = {
     "access-control-allow-origin": origin,
     "access-control-allow-credentials": "true",
-    "access-control-allow-headers": "Authorization, Content-Type, Accept, Accept-Language",
+    "access-control-allow-headers":
+      "Authorization, Content-Type, Accept, Accept-Language, If-Match",
     "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE",
   };
   const answer = (route: Route, { status, body, problem }: Answer) =>
@@ -67,6 +89,17 @@ export async function fakeApi(
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const path = new URL(request.url()).pathname;
+    const module = /^\/api\/v1\/tenant\/modules\/(\w+)$/.exec(path)?.[1];
+    if (module) {
+      const { enabled } = request.postDataJSON() as { enabled: boolean };
+      tenant.enabledModules = enabled ? [module] : [];
+      return answer(route, { status: 200, body: { key: module, enabled } });
+    }
+    const step = /^\/api\/v1\/onboarding\/(\w+)$/.exec(path)?.[1];
+    if (step) {
+      steps[step] = (request.postDataJSON() as { status: string }).status;
+      return answer(route, { status: 200, body: progress() });
+    }
     switch (path) {
       case "/api/v1/auth/refresh":
         return answer(route, session ? { status: 200, body: token() } : refused);
@@ -75,6 +108,57 @@ export async function fakeApi(
       case "/api/v1/auth/logout":
         session = false;
         return answer(route, { status: 204 });
+      case "/api/v1/signup":
+        return answer(route, { status: 201, body: { tenantId: PROFILE.tenantId } });
+      case "/api/v1/signup/verify":
+        return answer(route, { status: 204 });
+      case "/api/v1/onboarding":
+        return answer(route, { status: 200, body: progress() });
+      case "/api/v1/tenant":
+        if (request.method() === "PUT") {
+          tenant = {
+            ...tenant,
+            ...(request.postDataJSON() as object),
+            version: tenant.version + 1,
+          };
+        }
+        return answer(route, { status: 200, body: tenant });
+      case "/api/v1/branches":
+        return answer(route, { status: 200, body: [branch] });
+      case "/api/v1/branches/b-1":
+        branch = { ...branch, ...(request.postDataJSON() as object), version: branch.version + 1 };
+        return answer(route, { status: 200, body: branch });
+      case "/api/v1/branches/b-1/registers":
+        if (request.method() === "POST") {
+          const register = {
+            id: "r-1",
+            active: true,
+            version: 0,
+            ...(request.postDataJSON() as object),
+          };
+          registers.push(register);
+          return answer(route, { status: 201, body: register });
+        }
+        return answer(route, { status: 200, body: registers });
+      case "/api/v1/registers/r-1/enrollment-codes":
+        return answer(route, {
+          status: 201,
+          body: {
+            registerId: "r-1",
+            code: "K7QM-3XZP-9WTB",
+            expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+          },
+        });
+      case "/api/v1/roles":
+        return answer(route, {
+          status: 200,
+          body: [
+            { id: "role-owner", name: "Owner" },
+            { id: "role-manager", name: "Manager" },
+          ],
+        });
+      case "/api/v1/users":
+        return answer(route, { status: 201, body: { id: "u-2" } });
       case "/api/v1/auth/mfa/setup":
         return answer(route, {
           status: 200,
