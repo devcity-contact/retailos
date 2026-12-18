@@ -268,8 +268,9 @@ class PlanIT extends WebIntegrationTest {
         "POST",
         "/api/v1/users",
         owner,
-        "{\"fullName\":\"%s\",\"language\":\"en\",\"roles\":[{\"roleId\":\"%s\",\"branchId\":\"%s\"}]}"
-            .formatted(name, role, shop.branch()),
+        // In every branch: a role limited to one is a feature of its own (branch managers).
+        "{\"fullName\":\"%s\",\"language\":\"en\",\"roles\":[{\"roleId\":\"%s\"}]}"
+            .formatted(name, role),
         null);
   }
 
