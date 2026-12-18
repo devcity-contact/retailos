@@ -1666,6 +1666,60 @@
         ]
       }
     },
+    "/api/v1/tenant/modules/{key}": {
+      "put": {
+        "operationId": "changeModule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PHARMACY",
+                "GROCERY"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModuleChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModuleView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "industry-modules-controller"
+        ]
+      }
+    },
     "/api/v1/tenant/settings": {
       "get": {
         "operationId": "getSettings",
@@ -2599,6 +2653,28 @@
           "sizeBytes": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ModuleChange": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "ModuleView": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
           }
         }
       },
