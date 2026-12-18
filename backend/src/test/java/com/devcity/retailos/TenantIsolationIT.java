@@ -771,10 +771,14 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Test
   void rolesRepositoryFindsOnlyItsOwnShopsBuiltInRoles() {
     // The grocer gets the built-in roles, as sign-up gives a new shop (BIZ-01); the pharmacy
-    // doesn't.
-    owner.sql("select seed_tenant_reference_data(:t)").param("t", grocer).query().listOfRows();
-
-    Optional<UUID> own = asApp(grocer, db -> roles.builtIn("Owner"));
+    // doesn't. Seeding needs the shop set (TNT-02), and asApp rolls it back afterwards.
+    Optional<UUID> own =
+        asApp(
+            grocer,
+            db -> {
+              tenants.seedReferenceData();
+              return roles.builtIn("Owner");
+            });
     Optional<UUID> foreign = asApp(pharmacy.tenant(), db -> roles.builtIn("Owner"));
 
     assertThat(own).isPresent();
