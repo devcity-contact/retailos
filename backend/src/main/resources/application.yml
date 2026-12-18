@@ -19,6 +19,12 @@ spring:
     encoding: UTF-8
     # A language without a bundle gets English, never the server's own language.
     fallback-to-system-locale: false
+  servlet:
+    multipart:
+      # The only upload is the business logo (BIZ-03): at most 500 KB, checked in LogoService, so a
+      # bigger file gets a field error up to 1 MB and 413 REQ-004 beyond.
+      max-file-size: 1MB
+      max-request-size: 1MB
   datasource:
     hikari:
       # Small on purpose: virtual threads wait for a connection cheaply.

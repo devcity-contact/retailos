@@ -35,6 +35,8 @@ import com.devcity.retailos.platform.money.Money;
 import com.devcity.retailos.platform.money.Quantity;
 import com.devcity.retailos.platform.paging.PageParams;
 import com.devcity.retailos.tenancy.internal.repository.BranchRepository;
+import com.devcity.retailos.tenancy.internal.repository.LogoRepository;
+import com.devcity.retailos.tenancy.internal.repository.ReceiptSettingsRepository;
 import com.devcity.retailos.tenancy.internal.repository.TenantRepository;
 import com.devcity.retailos.testdata.TestShop;
 import java.lang.reflect.Proxy;
@@ -98,7 +100,9 @@ class TenantIsolationIT extends WebIntegrationTest {
           DeviceRepository.class,
           EnrollmentRepository.class,
           HeartbeatRepository.class,
+          LogoRepository.class,
           PinRepository.class,
+          ReceiptSettingsRepository.class,
           RefreshTokenRepository.class,
           RoleLimitRepository.class,
           RoleRepository.class,
@@ -204,6 +208,18 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "GET /api/v1/tenant", "test: anotherShopsTokenReadsAndChangesOnlyItsOwnProfile"),
           Map.entry(
+              "GET /api/v1/tenant/settings",
+              "test: anotherShopsTokenGetsNeitherThisShopsReceiptSettingsNorItsLogo"),
+          Map.entry(
+              "PUT /api/v1/tenant/settings",
+              "test: anotherShopsTokenGetsNeitherThisShopsReceiptSettingsNorItsLogo"),
+          Map.entry(
+              "GET /api/v1/tenant/logo",
+              "test: anotherShopsTokenGetsNeitherThisShopsReceiptSettingsNorItsLogo"),
+          Map.entry(
+              "POST /api/v1/tenant/logo",
+              "own shop: stores the token's shop's logo only, as the repository case shows"),
+          Map.entry(
               "PUT /api/v1/tenant", "test: anotherShopsTokenReadsAndChangesOnlyItsOwnProfile"),
           Map.entry(
               "POST /api/v1/signup",
@@ -282,6 +298,8 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired RoleRepository roles;
   @Autowired UserRepository users;
   @Autowired RoleLimitRepository roleLimits;
+  @Autowired ReceiptSettingsRepository receiptSettings;
+  @Autowired LogoRepository logos;
 
   TestShop pharmacy;
   UUID pharmacyBatch;
@@ -832,6 +850,95 @@ class TenantIsolationIT extends WebIntegrationTest {
     Optional<String> seenByTheGrocer =
         asApp(grocer, db -> tenants.profile().map(profile -> profile.name()));
     assertThat(seenByTheGrocer).hasValue("Hill Grocers Ltd");
+  }
+
+  @Test
+  void anotherShopsTokenGetsNeitherThisShopsReceiptSettingsNorItsLogo() throws Exception {
+    owner
+        .sql("insert into receipt_settings (tenant_id, footer, version) values (:t, 'Pharmacy', 1)")
+        .param("t", pharmacy.tenant())
+        .update();
+    owner
+        .sql(
+            "insert into tenant_logo (tenant_id, content_type, content, size_bytes, sha256)"
+                + " values (:t, 'image/png', '\\x89504e47'::bytea, 4, repeat('a', 64))")
+        .param("t", pharmacy.tenant())
+        .update();
+    String grocers = tokenWith(grocer, "tenant.settings");
+
+    HttpResponse<String> settings = send("GET", "/api/v1/tenant/settings", grocers, null, null);
+    HttpResponse<String> logo;
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      logo =
+          client.send(
+              HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/tenant/logo"))
+                  .header("Accept", "image/png, image/jpeg")
+                  .header("Authorization", "Bearer " + grocers)
+                  .GET()
+                  .build(),
+              HttpResponse.BodyHandlers.ofString());
+    }
+    HttpResponse<String> saved =
+        send(
+            "PUT",
+            "/api/v1/tenant/settings",
+            grocers,
+            "{\"footer\":\"Grocer\",\"printLogo\":true,\"printCashier\":true,"
+                + "\"printVatBreakdown\":true,\"printBarcode\":true,\"printQr\":false,"
+                + "\"languages\":\"EN\",\"paperWidth\":\"80\",\"taxInvoicePaper\":\"A4\"}",
+            "\"0\"");
+
+    assertThat(settings.statusCode()).isEqualTo(200);
+    assertThat(settings.body()).doesNotContain("Pharmacy");
+    assertThat(settings.headers().firstValue("ETag")).hasValue("\"0\"");
+    assertThat(logo.statusCode()).isEqualTo(404);
+    assertThat(saved.statusCode()).as(saved.body()).isEqualTo(200);
+    String pharmacyFooter =
+        owner
+            .sql("select footer from receipt_settings where tenant_id = :t")
+            .param("t", pharmacy.tenant())
+            .query(String.class)
+            .single();
+    assertThat(pharmacyFooter).isEqualTo("Pharmacy");
+  }
+
+  @Test
+  void receiptSettingsAndLogoRepositoriesAnotherShopNeitherSeesNorChangesThisShops() {
+    owner
+        .sql("insert into receipt_settings (tenant_id, footer, version) values (:t, 'Pharmacy', 1)")
+        .param("t", pharmacy.tenant())
+        .update();
+    owner
+        .sql(
+            "insert into tenant_logo (tenant_id, content_type, content, size_bytes, sha256)"
+                + " values (:t, 'image/png', '\\x89504e47'::bytea, 4, repeat('a', 64))")
+        .param("t", pharmacy.tenant())
+        .update();
+
+    boolean settingsSeen = asApp(grocer, db -> receiptSettings.settings().isPresent());
+    boolean changed =
+        asApp(
+            grocer,
+            db ->
+                receiptSettings.change(
+                    1, com.devcity.retailos.tenancy.internal.model.ReceiptSettings.DEFAULTS, null));
+    boolean logoSeen = asApp(grocer, db -> logos.logo().isPresent());
+    boolean detailsSeen = asApp(grocer, db -> logos.details().isPresent());
+    int grocersOwnLogos =
+        asApp(
+            grocer,
+            db -> {
+              logos.save("image/png", new byte[] {1}, "b".repeat(64), null);
+              return db.sql("select count(*) from tenant_logo").query(Integer.class).single();
+            });
+    boolean ownSeen = asApp(pharmacy.tenant(), db -> receiptSettings.settings().isPresent());
+
+    assertThat(settingsSeen).isFalse();
+    assertThat(changed).isFalse();
+    assertThat(logoSeen).isFalse();
+    assertThat(detailsSeen).isFalse();
+    assertThat(grocersOwnLogos).as("the grocer sees only the logo it stored").isEqualTo(1);
+    assertThat(ownSeen).isTrue();
   }
 
   @Test

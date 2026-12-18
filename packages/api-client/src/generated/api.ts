@@ -484,6 +484,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tenant/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getLogo"];
+        put?: never;
+        post: operations["uploadLogo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tenant/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSettings"];
+        put: operations["changeSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -599,6 +631,7 @@ export interface components {
             enabledModules?: string[];
             /** Format: uuid */
             id?: string;
+            logoUrl?: string;
             name?: string;
             phone?: string;
             plan?: string;
@@ -730,6 +763,12 @@ export interface components {
             x?: string;
             y?: string;
         };
+        LogoView: {
+            contentType?: string;
+            logoUrl?: string;
+            /** Format: int32 */
+            sizeBytes?: number;
+        };
         NewBranch: {
             address?: string;
             code: string;
@@ -813,6 +852,23 @@ export interface components {
             name: string;
             phone?: string;
             vatNumber?: string;
+        };
+        ReceiptSettingsView: {
+            footer?: string;
+            headerLine1?: string;
+            headerLine2?: string;
+            languages?: string;
+            paperWidth?: string;
+            phone?: string;
+            printBarcode?: boolean;
+            printCashier?: boolean;
+            printLogo?: boolean;
+            printQr?: boolean;
+            printVatBreakdown?: boolean;
+            returnPolicy?: string;
+            taxInvoicePaper?: string;
+            /** Format: int64 */
+            version?: number;
         };
         RecoveryCodesView: {
             recoveryCodes?: string[];
@@ -913,6 +969,21 @@ export interface components {
             permissions?: ("sale.create" | "sale.discount.within_limit" | "sale.discount.override" | "sale.void_open" | "refund.create.within_limit" | "refund.create.above_limit" | "price.override_at_till" | "cash.drawer.no_sale" | "shift.open_close" | "shift.review_variance" | "exception.resolve" | "stock.receive" | "stock.adjust" | "batch.block" | "catalog.edit" | "price.edit" | "customer.edit" | "customer.credit.manage" | "report.view" | "report.view_profit" | "tax.documents.view" | "tax.documents.issue" | "user.manage" | "device.manage" | "tenant.settings" | "tenant.modules" | "audit.view")[];
             /** Format: int64 */
             version?: number;
+        };
+        SettingsChange: {
+            footer?: string;
+            headerLine1?: string;
+            headerLine2?: string;
+            languages: string;
+            paperWidth: string;
+            phone?: string;
+            printBarcode: boolean;
+            printCashier: boolean;
+            printLogo: boolean;
+            printQr: boolean;
+            printVatBreakdown: boolean;
+            returnPolicy?: string;
+            taxInvoicePaper: string;
         };
         SetupView: {
             otpauthUri?: string;
@@ -2078,6 +2149,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BusinessProfileView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    uploadLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptSettingsView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptSettingsView"];
                 };
             };
             /** @description The request failed: Problem Details (RFC 9457). */
