@@ -90,7 +90,11 @@ class DatabaseRolesIT extends IntegrationTest {
             db -> {
               db.sql("insert into shedlock values ('db-02', now(), now(), 'test')").update();
               db.sql("update shedlock set locked_by = 'test-2' where name = 'db-02'").update();
-              int count = db.sql("select count(*) from shedlock").query(Integer.class).single();
+              // Only this test's row: a scheduled job may take its own lock meanwhile.
+              int count =
+                  db.sql("select count(*) from shedlock where name = 'db-02'")
+                      .query(Integer.class)
+                      .single();
               db.sql("delete from shedlock where name = 'db-02'").update();
               db.sql("select count(*) from event_publication").query(Integer.class).single();
               return count;
