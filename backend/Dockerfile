@@ -42,6 +42,8 @@ COPY --from=layers /layers/extracted/application/ ./
 
 USER 10001:10001
 
+# Error reports name the release they came from (OBS-01).
+ENV RETAILOS_RELEASE="${VERSION}+${REVISION}"
 # Heap follows the container's memory limit; the JVM exits on OutOfMemoryError so the platform restarts it.
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+UseZGC -XX:+ExitOnOutOfMemoryError"
 EXPOSE 8080

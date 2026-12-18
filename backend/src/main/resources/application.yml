@@ -93,6 +93,23 @@ logging:
       #   ./gradlew bootRun | jq -rR 'fromjson? | "\(.ts) \(.level) \(.msg) \(.error.stack // "")"'
       console: com.devcity.retailos.platform.logging.JsonLogFormatter
 
+sentry:
+  # Error reporting to Sentry or GlitchTip (OBS-01, operations.html#errors). Off unless SENTRY_DSN is
+  # set (the environment variable becomes sentry.dsn). Only unexpected errors are sent: an exception
+  # no handler took (a 500) and ERROR log lines, such as a scheduled job failing for a shop. Every
+  # event goes through platform.logging.ErrorReports first: 4xx refusals are dropped, text is masked
+  # like log lines, the request keeps only its method and path, and people are ids.
+  environment: ${SENTRY_ENVIRONMENT:local}
+  # The image's version and commit (Dockerfile); "dev" when run from source.
+  release: retailos-backend@${RETAILOS_RELEASE:dev}
+  max-request-body-size: none
+  in-app-includes: com.devcity.retailos
+  # Tracing is OpenTelemetry's (OBS-02), not Sentry's.
+  enable-tracing: false
+  logging:
+    minimum-event-level: error
+    minimum-breadcrumb-level: info
+
 springdoc:
   # OpenAPI documents per API group: /v3/api-docs/api and /v3/api-docs/sync (CORE-10,
   # platform.openapi.OpenApiConfiguration). The TypeScript client is generated from them (CORE-11).

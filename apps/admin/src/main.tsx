@@ -5,10 +5,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { reportUncaughtError, startErrorReporting } from "./errorReporting";
 import "./i18n";
 import { sampleSession, SessionContext } from "./session";
 import { routeTree } from "./routeTree.gen";
 import "./styles.css";
+
+// Error reports first, so a failure while starting is reported too (OBS-01); off without a DSN.
+startErrorReporting();
 
 // The theme picked on this device, or the system's, before the first render.
 applyTheme();
@@ -39,7 +43,7 @@ if (!root) {
   throw new Error("index.html has no #root element");
 }
 
-createRoot(root).render(
+createRoot(root, { onUncaughtError: reportUncaughtError }).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <SessionContext value={sampleSession}>

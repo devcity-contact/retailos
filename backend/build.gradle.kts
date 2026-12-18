@@ -63,6 +63,10 @@ dependencies {
     // Scheduled jobs run on one instance at a time, locked in PostgreSQL (CORE-13).
     implementation(libs.shedlock.spring)
     implementation(libs.shedlock.jdbc)
+    // Unexpected errors (500s, failed jobs, ERROR log lines) to Sentry or GlitchTip, with personal
+    // data removed first (OBS-01, operations.html#errors). Does nothing without SENTRY_DSN.
+    implementation(libs.sentry.spring.boot.starter)
+    implementation(libs.sentry.logback)
     // OpenAPI document per API group, and Swagger UI in local and staging (CORE-10).
     implementation(libs.springdoc.openapi.webmvc.ui)
     // Compile-time too: the migration step sets the application role's password with PGConnection
@@ -84,8 +88,10 @@ dependencies {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     // -parameters: Spring reads parameter names for binding and @PreAuthorize expressions.
-    // -Xlint:all -Werror: every compiler warning fails the build (SET-09).
-    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:all", "-Werror"))
+    // -Xlint:all -Werror: every compiler warning fails the build (SET-09). Except "classfile": a
+    // library's class files naming annotations that aren't on the classpath (Sentry's JetBrains
+    // @ApiStatus, OBS-01) say nothing about this code.
+    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:all,-classfile", "-Werror"))
 }
 
 // Formatting (SET-09): google-java-format for Java, plain whitespace rules for the other files.

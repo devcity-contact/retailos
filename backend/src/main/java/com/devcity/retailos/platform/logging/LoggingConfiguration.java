@@ -15,4 +15,13 @@ public class LoggingConfiguration {
   public TaskDecorator copyLogFields() {
     return new CopyLogFields();
   }
+
+  /**
+   * Cleans every error report and breadcrumb before Sentry or GlitchTip gets it (OBS-01). Sentry's
+   * auto-configuration picks it up; without {@code SENTRY_DSN} nothing is sent at all.
+   */
+  @Bean
+  public ErrorReports errorReports() {
+    return new ErrorReports();
+  }
 }
