@@ -20,6 +20,7 @@ poi = "5.5.1"
 fastcsv = "4.4.1"
 spotless = "8.9.0"
 google-java-format = "2.0.0"
+sentry = "8.69.0"
 
 [libraries]
 # Platforms (BOMs)
@@ -40,6 +41,9 @@ aws-s3 = { module = "software.amazon.awssdk:s3" }
 poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
 fastcsv = { module = "de.siegmar:fastcsv", version.ref = "fastcsv" }
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
+# Error reporting to Sentry or GlitchTip (OBS-01); off without SENTRY_DSN.
+sentry-spring-boot-starter = { module = "io.sentry:sentry-spring-boot-4-starter", version.ref = "sentry" }
+sentry-logback = { module = "io.sentry:sentry-logback", version.ref = "sentry" }
 # CI tool, not on the application's classpath: finds breaking API changes (CORE-11).
 openapi-diff-cli = { module = "org.openapitools.openapidiff:openapi-diff-cli", version.ref = "openapi-diff" }
 

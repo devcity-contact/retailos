@@ -110,6 +110,9 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-RetailOS staging <no-reply@retailos.invalid>}
       MINIMUM_APP_VERSION: ${MINIMUM_APP_VERSION:-}
+      # Error reports to Sentry or GlitchTip (OBS-01). Optional: empty sends nothing.
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: staging
     tmpfs:
       - /tmp
     depends_on:
