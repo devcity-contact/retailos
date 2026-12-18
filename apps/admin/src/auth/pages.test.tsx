@@ -206,7 +206,7 @@ describe("A-02 two-step setup", () => {
     );
     const auth = fakeAuth(
       { status: "signedOut" },
-      { pendingSetup: pending, setPendingSetup: vi.fn() },
+      { pendingSetup: pending, setPendingSetup: vi.fn(), setNotice: vi.fn() },
     );
     await renderAt("/mfa", auth);
 
@@ -231,11 +231,180 @@ describe("A-02 two-step setup", () => {
     await userEvent.click(screen.getByLabelText("I have saved these codes"));
     await userEvent.click(finish);
 
-    expect(auth.setPendingSetup).toHaveBeenCalledWith({
-      token: "",
-      email: pending.email,
-      done: true,
+    expect(auth.setNotice).toHaveBeenCalledWith({ kind: "twoStepOn", email: pending.email });
+    expect(auth.setPendingSetup).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("sign-in notices", () => {
+  it("says two-step sign-in is on, with the e-mail filled in, once", async () => {
+    const auth = fakeAuth(
+      { status: "signedOut" },
+      { notice: { kind: "twoStepOn", email: "dilan@example.lk" }, setNotice: vi.fn() },
+    );
+    await renderAt("/login", auth);
+
+    expect(screen.getByRole("status")).toHaveTextContent(/Two-step sign-in is on/);
+    expect(screen.getByLabelText("Work e-mail")).toHaveValue("dilan@example.lk");
+    expect(auth.setNotice).toHaveBeenCalledWith(null);
+  });
+
+  it("leads to the reset page", async () => {
+    const router = await renderAt("/login", fakeAuth({ status: "signedOut" }));
+
+    await userEvent.click(screen.getByRole("link", { name: "Forgot password?" }));
+
+    await screen.findByRole("heading", { name: "Reset your password" });
+    expect(router.state.location.pathname).toBe("/forgot-password");
+  });
+});
+
+describe("A-03 forgot password", () => {
+  it("asks for a link and answers the same whether or not the e-mail has an account", async () => {
+    server.answers.set("/api/v1/auth/password-reset", () => new Response(null, { status: 202 }));
+    await renderAt("/forgot-password", fakeAuth({ status: "signedOut" }));
+
+    await userEvent.type(screen.getByLabelText("Work e-mail"), "nobody@example.lk");
+    await userEvent.click(screen.getByRole("button", { name: "Send reset link" }));
+
+    expect(await screen.findByRole("heading", { name: "Check your e-mail" })).toBeInTheDocument();
+    expect(screen.getByText(/If nobody@example.lk has an account/)).toBeInTheDocument();
+    expect(await server.sent[0]?.json()).toEqual({ email: "nobody@example.lk" });
+  });
+});
+
+async function typeNewPassword(password: string, again = password) {
+  await userEvent.type(screen.getByLabelText(/^(New password|Choose a password)$/), password);
+  await userEvent.type(screen.getByLabelText("Type it again"), again);
+}
+
+const noContent = () => new Response(null, { status: 204 });
+
+describe("A-03 reset password", () => {
+  const LINK = "/reset-password#token=reset-token-1";
+
+  it("sets the new password with the link's token, then asks to sign in again", async () => {
+    server.answers.set("/api/v1/auth/password-reset/confirm", noContent);
+    const auth = fakeAuth({ status: "signedOut" }, { setNotice: vi.fn() });
+    const router = await renderAt(LINK, auth);
+
+    await typeNewPassword("Tea leaves at 4 in Kandy");
+    await userEvent.click(screen.getByRole("button", { name: "Save new password" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(auth.setNotice).toHaveBeenCalledWith({ kind: "passwordChanged" });
+    expect(await server.sent[0]?.json()).toEqual({
+      token: "reset-token-1",
+      newPassword: "Tea leaves at 4 in Kandy",
     });
+  });
+
+  it("signs this browser out too when someone was signed in", async () => {
+    server.answers.set("/api/v1/auth/password-reset/confirm", noContent);
+    const auth = fakeAuth(undefined, { signOut: vi.fn(() => Promise.resolve()) });
+    await renderAt(LINK, auth);
+
+    await typeNewPassword("Tea leaves at 4 in Kandy");
+    await userEvent.click(screen.getByRole("button", { name: "Save new password" }));
+
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalled());
+  });
+
+  it("checks the two typings and the length before sending", async () => {
+    await renderAt(LINK, fakeAuth({ status: "signedOut" }));
+
+    await typeNewPassword("short", "shorter");
+    await userEvent.click(screen.getByRole("button", { name: "Save new password" }));
+
+    expect(await screen.findByText("Use at least 10 characters")).toBeInTheDocument();
+    expect(screen.getByText("The two passwords don't match")).toBeInTheDocument();
+    expect(server.sent).toHaveLength(0);
+  });
+
+  it("shows the server's refusal on the password field", async () => {
+    server.answers.set(
+      "/api/v1/auth/password-reset/confirm",
+      () =>
+        new Response(
+          JSON.stringify({
+            title: "Invalid request",
+            status: 400,
+            code: "VAL-001",
+            errors: [
+              {
+                field: "newPassword",
+                code: "BREACHED_PASSWORD",
+                message: "This password has appeared in a data breach. Choose another one.",
+              },
+            ],
+          }),
+          { status: 400, headers: { "content-type": "application/problem+json" } },
+        ),
+    );
+    await renderAt(LINK, fakeAuth({ status: "signedOut" }));
+
+    await typeNewPassword("password1234");
+    await userEvent.click(screen.getByRole("button", { name: "Save new password" }));
+
+    expect(await screen.findByText(/appeared in a data breach/)).toBeInTheDocument();
+    expect(screen.getByLabelText("New password")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("offers a new link when this one no longer works", async () => {
+    server.answers.set("/api/v1/auth/password-reset/confirm", () =>
+      problem("AUTH-009", 400, "Link invalid or expired"),
+    );
+    await renderAt(LINK, fakeAuth({ status: "signedOut" }));
+
+    await typeNewPassword("Tea leaves at 4 in Kandy");
+    await userEvent.click(screen.getByRole("button", { name: "Save new password" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "This link no longer works" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Ask for a new link" }));
+    await screen.findByRole("heading", { name: "Reset your password" });
+  });
+
+  it("knows at once that a link without a token won't work", async () => {
+    await renderAt("/reset-password", fakeAuth({ status: "signedOut" }));
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "This link no longer works",
+    );
+  });
+});
+
+describe("A-03 accept an invitation", () => {
+  it("sets the first password, then asks to sign in", async () => {
+    server.answers.set("/api/v1/auth/invitations/accept", noContent);
+    const auth = fakeAuth({ status: "signedOut" }, { setNotice: vi.fn() });
+    const router = await renderAt("/accept-invitation#token=invite-1", auth);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Join your shop on RetailOS",
+    );
+    await typeNewPassword("Galle fort at sunset 99");
+    await userEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(auth.setNotice).toHaveBeenCalledWith({ kind: "invitationAccepted" });
+    expect(await server.sent[0]?.json()).toEqual({
+      token: "invite-1",
+      password: "Galle fort at sunset 99",
+    });
+  });
+
+  it("says to ask for a new invitation when this one no longer works", async () => {
+    server.answers.set("/api/v1/auth/invitations/accept", () =>
+      problem("AUTH-009", 400, "Link invalid or expired"),
+    );
+    await renderAt("/accept-invitation#token=old", fakeAuth({ status: "signedOut" }));
+
+    await typeNewPassword("Galle fort at sunset 99");
+    await userEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
+
+    expect(await screen.findByText(/Ask the person who invited you/)).toBeInTheDocument();
   });
 });
 

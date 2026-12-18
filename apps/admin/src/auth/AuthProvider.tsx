@@ -24,8 +24,13 @@ export interface PendingSetup {
   /** Works only for /api/v1/auth/mfa/setup and /confirm; in memory only. */
   token: string;
   email: string;
-  /** Set up: sign-in asks again, with the e-mail filled in. */
-  done?: boolean;
+}
+
+/** What sign-in says first, after another page sent the person there (ADMA-01, ADMA-02). */
+export interface LoginNotice {
+  kind: "twoStepOn" | "passwordChanged" | "invitationAccepted";
+  /** Filled in for them, when known. */
+  email?: string;
 }
 
 export interface Auth {
@@ -36,6 +41,9 @@ export interface Auth {
   signOut: () => Promise<void>;
   pendingSetup: PendingSetup | null;
   setPendingSetup: (setup: PendingSetup | null) => void;
+  /** Read once by the sign-in page, then cleared. */
+  notice: LoginNotice | null;
+  setNotice: (notice: LoginNotice | null) => void;
 }
 
 /** Exported for tests, which give a made-up Auth (testing.ts). */
@@ -61,6 +69,7 @@ export function AuthProvider({
 }: AuthProviderProps) {
   const [state, setState] = useState<AuthState>({ status: "starting" });
   const [pendingSetup, setPendingSetup] = useState<PendingSetup | null>(null);
+  const [notice, setNotice] = useState<LoginNotice | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,8 +112,8 @@ export function AuthProvider({
   }, [session]);
 
   const auth = useMemo<Auth>(
-    () => ({ state, signedIn, signOut, pendingSetup, setPendingSetup }),
-    [state, signedIn, signOut, pendingSetup],
+    () => ({ state, signedIn, signOut, pendingSetup, setPendingSetup, notice, setNotice }),
+    [state, signedIn, signOut, pendingSetup, notice],
   );
   return <AuthContext value={auth}>{children}</AuthContext>;
 }

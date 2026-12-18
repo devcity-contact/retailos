@@ -5,11 +5,11 @@ import { applyTheme, ToastProvider } from "@retailos/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { useTranslation } from "@retailos/i18n";
-import { StrictMode, useEffect, useMemo } from "react";
+import { StrictMode, useEffect, useMemo, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { reportUncaughtError, startErrorReporting } from "./errorReporting";
 import "./i18n";
-import { AuthProvider, useAuth, type Auth } from "./auth/AuthProvider";
+import { AuthProvider, useAuth, type Auth, type AuthState } from "./auth/AuthProvider";
 import { sessionFrom, SessionContext } from "./session";
 import { routeTree } from "./routeTree.gen";
 import "./styles.css";
@@ -53,11 +53,16 @@ function App() {
   const { t } = useTranslation();
   const { state, signOut } = auth;
 
-  // Pages and redirects follow who is signed in. Not while starting: the router isn't shown yet,
-  // and has no `auth` in its context until it is.
+  // Pages and redirects follow who is signed in: when that changes, the router checks the current
+  // page again (its guards read context.auth.state). Not when it is first shown, which loads with
+  // the right context already, and where a reload could undo the first click.
+  const shownFor = useRef<AuthState["status"] | null>(null);
+  const { status } = state;
   useEffect(() => {
-    if (auth.state.status !== "starting") void router.invalidate();
-  }, [auth]);
+    if (status === "starting") return;
+    if (shownFor.current !== null && shownFor.current !== status) void router.invalidate();
+    shownFor.current = status;
+  }, [status]);
 
   const session = useMemo(
     () => (state.status === "signedIn" ? sessionFrom(state.profile, () => void signOut()) : null),

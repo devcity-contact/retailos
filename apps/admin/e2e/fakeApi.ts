@@ -75,6 +75,21 @@ export async function fakeApi(
       case "/api/v1/auth/logout":
         session = false;
         return answer(route, { status: 204 });
+      case "/api/v1/auth/mfa/setup":
+        return answer(route, {
+          status: 200,
+          body: {
+            otpauthUri: "otpauth://totp/RetailOS:e2e?secret=JBSWY3DPEHPK3PXP&issuer=RetailOS",
+            secret: "JBSWY3DPEHPK3PXP",
+          },
+        });
+      case "/api/v1/auth/mfa/confirm":
+        return answer(route, { status: 200, body: { recoveryCodes: ["aaaa-bbbb", "cccc-dddd"] } });
+      case "/api/v1/auth/password-reset":
+        return answer(route, { status: 202 });
+      case "/api/v1/auth/password-reset/confirm":
+      case "/api/v1/auth/invitations/accept":
+        return answer(route, { status: 204 });
       case "/api/v1/auth/login": {
         const result = login?.(request.postDataJSON() as Record<string, string>) ?? {
           status: 200,

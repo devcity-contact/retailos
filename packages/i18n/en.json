@@ -84,7 +84,41 @@
       "download": "Download",
       "saved": "I have saved these codes",
       "finish": "Finish and sign in",
-      "loading": "Loading…"
+      "loading": "Loading…",
+      "forgot": "Forgot password?",
+      "passwordChanged": "Your password is changed, and you're signed out everywhere. Sign in with the new one.",
+      "invitationAccepted": "Welcome! Sign in with your work e-mail and the password you chose. If your role needs it, you'll set up two-step sign-in next."
+    },
+    "password": {
+      "new": "New password",
+      "choose": "Choose a password",
+      "repeat": "Type it again",
+      "hint": "At least {{min}} characters. A short sentence you'll remember works well.",
+      "show": "Show passwords",
+      "mismatch": "The two passwords don't match"
+    },
+    "forgot": {
+      "title": "Reset your password",
+      "lead": "Enter your work e-mail. We'll send you a link to choose a new password.",
+      "send": "Send reset link",
+      "sentTitle": "Check your e-mail",
+      "sentLead": "If {{email}} has an account, a link to choose a new password is on its way. It works for 30 minutes.",
+      "sameAnswer": "For your safety, we say the same whether or not the address has an account.",
+      "back": "Back to sign-in"
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "lead": "After this you're signed out everywhere, and sign in with the new password.",
+      "save": "Save new password",
+      "expiredTitle": "This link no longer works",
+      "expiredLead": "It has been used, replaced by a newer one, or has expired: reset links work for 30 minutes.",
+      "askAgain": "Ask for a new link"
+    },
+    "invite": {
+      "title": "Join your shop on RetailOS",
+      "lead": "Choose a password for your account. You'll sign in with your work e-mail and this password.",
+      "accept": "Accept invitation",
+      "expiredLead": "It has been used, replaced by a newer invitation, or is more than 7 days old. Ask the person who invited you to send it again."
     }
   },
   "form": {

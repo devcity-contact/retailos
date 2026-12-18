@@ -1,15 +1,15 @@
 // A-01 Login and the code step of A-02 (ADMA-01, ../Doc/ui-screens.html; prototype #login): e-mail
 // and password, then the 6-digit code from the authenticator app, or a recovery code, for an
 // account with two-step sign-in. The password stays in this page's memory only, for the code step.
-// Reset password and invitations come with ADMA-02.
+// "Forgot password?" leads to reset (ADMA-02, routes/_auth/forgot-password).
 import { useTranslation } from "@retailos/i18n";
 import { Button, Form, FormError, FormSubmit, FormTextField, useZodForm } from "@retailos/ui";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { Info } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { publicApi } from "../../auth/api";
-import { useAuth } from "../../auth/AuthProvider";
+import { useAuth, type LoginNotice } from "../../auth/AuthProvider";
+import { Notice } from "../../auth/parts";
 import { signIn, type Credentials } from "../../auth/signIn";
 
 /** Only a path of this app: never another site (an open redirect). */
@@ -34,12 +34,14 @@ function LoginPage() {
   const auth = useAuth();
   const [codeFor, setCodeFor] = useState<Credentials | null>(null);
   const [lastEmail, setLastEmail] = useState<string | null>(null);
-  // Two-step sign-in has just been turned on (/mfa): sign in again, with the e-mail filled in.
-  const [setUp] = useState(() => (auth.pendingSetup?.done ? auth.pendingSetup.email : null));
-  const { setPendingSetup } = auth;
+  // Another page sent them here (two-step sign-in turned on, a new password, an accepted
+  // invitation): say so once, with the e-mail filled in when known.
+  const [arrived] = useState(() => auth.notice);
+  const { setNotice } = auth;
   useEffect(() => {
-    if (setUp) setPendingSetup(null);
-  }, [setUp, setPendingSetup]);
+    if (arrived) setNotice(null);
+  }, [arrived, setNotice]);
+  const ended = auth.state.status === "signedOut" && auth.state.ended;
 
   return codeFor ? (
     <CodeStep
@@ -51,23 +53,19 @@ function LoginPage() {
     />
   ) : (
     <PasswordStep
-      email={lastEmail ?? setUp ?? ""}
-      notice={
-        setUp ? "setUp" : auth.state.status === "signedOut" && auth.state.ended ? "ended" : null
-      }
+      email={lastEmail ?? arrived?.email ?? ""}
+      notice={arrived ? arrived.kind : ended ? "ended" : null}
       onCodeNeeded={setCodeFor}
     />
   );
 }
 
-function Notice({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex items-start gap-2 rounded-control bg-primary-tint px-4 py-3 text-sm text-primary-text">
-      <Info size={18} aria-hidden className="mt-px flex-none" />
-      <span>{children}</span>
-    </div>
-  );
-}
+const NOTICES = {
+  twoStepOn: "admin.signIn.setUpDone",
+  passwordChanged: "admin.signIn.passwordChanged",
+  invitationAccepted: "admin.signIn.invitationAccepted",
+  ended: "admin.signIn.ended",
+} as const;
 
 function PasswordStep({
   email,
@@ -75,7 +73,7 @@ function PasswordStep({
   onCodeNeeded,
 }: {
   email: string;
-  notice: "setUp" | "ended" | null;
+  notice: LoginNotice["kind"] | "ended" | null;
   onCodeNeeded: (credentials: Credentials) => void;
 }) {
   const { t } = useTranslation();
@@ -86,7 +84,9 @@ function PasswordStep({
       email: z.string().trim().pipe(z.email()),
       password: z.string().min(1),
     }),
-    { defaultValues: { email, password: "" } },
+    // Checked on Continue, not on leaving a field: an error appearing under the e-mail as it loses
+    // focus would move "Forgot password?" away from a click that has already started.
+    { defaultValues: { email, password: "" }, mode: "onSubmit" },
   );
 
   async function submit(values: { email: string; password: string }) {
@@ -101,9 +101,7 @@ function PasswordStep({
         <h1 className="text-2xl font-semibold text-fg">{t("admin.signIn.title")}</h1>
         <p className="text-sm text-fg-muted">{t("admin.signIn.lead")}</p>
       </div>
-      {notice && (
-        <Notice>{t(notice === "setUp" ? "admin.signIn.setUpDone" : "admin.signIn.ended")}</Notice>
-      )}
+      {notice && <Notice>{t(NOTICES[notice])}</Notice>}
       <Form form={form} onSubmit={submit}>
         <FormTextField
           name="email"
@@ -120,6 +118,12 @@ function PasswordStep({
           autoComplete="current-password"
           autoFocus={Boolean(email)}
         />
+        <Link
+          to="/forgot-password"
+          className="-mt-2 self-start text-sm font-semibold text-primary-text hover:underline"
+        >
+          {t("admin.signIn.forgot")}
+        </Link>
         <FormError />
         <FormSubmit size="lg">{t("admin.signIn.continue")}</FormSubmit>
       </Form>
