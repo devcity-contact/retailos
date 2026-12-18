@@ -42,7 +42,9 @@ class BusinessProfileController {
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<BusinessProfileView> getProfile() {
     BusinessProfile profile = profiles.profile();
-    return ETags.ok(BusinessProfileView.of(profile, profiles.enabledModules()), profile.version());
+    return ETags.ok(
+        BusinessProfileView.of(profile, profiles.enabledModules(), profiles.logoUrl().orElse(null)),
+        profile.version());
   }
 
   @PutMapping(
@@ -61,7 +63,9 @@ class BusinessProfileController {
             request.address(),
             request.phone(),
             request.vatNumber());
-    return ETags.ok(BusinessProfileView.of(changed, profiles.enabledModules()), changed.version());
+    return ETags.ok(
+        BusinessProfileView.of(changed, profiles.enabledModules(), profiles.logoUrl().orElse(null)),
+        changed.version());
   }
 
   /**
@@ -87,6 +91,7 @@ class BusinessProfileController {
    * @param status TRIAL, ACTIVE, GRACE, LOCKED or SUSPENDED
    * @param plan LITE, STARTER, BUSINESS or ENTERPRISE
    * @param enabledModules the optional modules switched on, e.g. PHARMACY
+   * @param logoUrl where to fetch the logo (BIZ-03); absent without one
    * @param version the ETag, sent back as If-Match to change it
    */
   record BusinessProfileView(
@@ -99,9 +104,11 @@ class BusinessProfileController {
       String status,
       String plan,
       List<String> enabledModules,
+      String logoUrl,
       long version) {
 
-    static BusinessProfileView of(BusinessProfile profile, List<String> enabledModules) {
+    static BusinessProfileView of(
+        BusinessProfile profile, List<String> enabledModules, String logoUrl) {
       return new BusinessProfileView(
           profile.id(),
           profile.name(),
@@ -112,6 +119,7 @@ class BusinessProfileController {
           profile.status(),
           profile.plan(),
           enabledModules,
+          logoUrl,
           profile.version());
     }
   }

@@ -1495,6 +1495,170 @@
         ]
       }
     },
+    "/api/v1/tenant/logo": {
+      "get": {
+        "operationId": "getLogo",
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "logo-controller"
+        ]
+      },
+      "post": {
+        "operationId": "uploadLogo",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "logo-controller"
+        ]
+      }
+    },
+    "/api/v1/tenant/settings": {
+      "get": {
+        "operationId": "getSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptSettingsView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "receipt-settings-controller"
+        ]
+      },
+      "put": {
+        "operationId": "changeSettings",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The ETag of the version the change was made from (CORE-07): a mismatch is 412 REQ-006, none 428 REQ-007.",
+              "example": "\"3\"",
+              "pattern": "^\"\\d{1,18}\"$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptSettingsView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "receipt-settings-controller"
+        ]
+      }
+    },
     "/api/v1/users": {
       "get": {
         "operationId": "listUsers",
@@ -1949,6 +2113,9 @@
             "type": "string",
             "format": "uuid"
           },
+          "logoUrl": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -2332,6 +2499,21 @@
           }
         }
       },
+      "LogoView": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string"
+          },
+          "logoUrl": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "NewBranch": {
         "type": "object",
         "properties": {
@@ -2622,6 +2804,54 @@
         "required": [
           "name"
         ]
+      },
+      "ReceiptSettingsView": {
+        "type": "object",
+        "properties": {
+          "footer": {
+            "type": "string"
+          },
+          "headerLine1": {
+            "type": "string"
+          },
+          "headerLine2": {
+            "type": "string"
+          },
+          "languages": {
+            "type": "string"
+          },
+          "paperWidth": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "printBarcode": {
+            "type": "boolean"
+          },
+          "printCashier": {
+            "type": "boolean"
+          },
+          "printLogo": {
+            "type": "boolean"
+          },
+          "printQr": {
+            "type": "boolean"
+          },
+          "printVatBreakdown": {
+            "type": "boolean"
+          },
+          "returnPolicy": {
+            "type": "string"
+          },
+          "taxInvoicePaper": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "RecoveryCodesView": {
         "type": "object",
@@ -2914,6 +3144,73 @@
             "format": "int64"
           }
         }
+      },
+      "SettingsChange": {
+        "type": "object",
+        "properties": {
+          "footer": {
+            "type": "string",
+            "maxLength": 42,
+            "minLength": 0
+          },
+          "headerLine1": {
+            "type": "string",
+            "maxLength": 42,
+            "minLength": 0
+          },
+          "headerLine2": {
+            "type": "string",
+            "maxLength": 42,
+            "minLength": 0
+          },
+          "languages": {
+            "type": "string",
+            "pattern": "EN|EN_SI|EN_TA|ALL"
+          },
+          "paperWidth": {
+            "type": "string",
+            "pattern": "80|58"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 42,
+            "minLength": 0
+          },
+          "printBarcode": {
+            "type": "boolean"
+          },
+          "printCashier": {
+            "type": "boolean"
+          },
+          "printLogo": {
+            "type": "boolean"
+          },
+          "printQr": {
+            "type": "boolean"
+          },
+          "printVatBreakdown": {
+            "type": "boolean"
+          },
+          "returnPolicy": {
+            "type": "string",
+            "maxLength": 42,
+            "minLength": 0
+          },
+          "taxInvoicePaper": {
+            "type": "string",
+            "pattern": "A4|80"
+          }
+        },
+        "required": [
+          "languages",
+          "paperWidth",
+          "printBarcode",
+          "printCashier",
+          "printLogo",
+          "printQr",
+          "printVatBreakdown",
+          "taxInvoicePaper"
+        ]
       },
       "SetupView": {
         "type": "object",

@@ -3,7 +3,8 @@
  *
  * <p>Sets app.tenant_id for row-level security; plans and limits (PLAN-001).
  *
- * <p>Owns tables: {@code tenant}, {@code tenant_module}, {@code branch}, {@code register}.
+ * <p>Owns tables: {@code tenant}, {@code tenant_module}, {@code branch}, {@code register}, {@code
+ * receipt_settings}, {@code tenant_logo}.
  *
  * <p>Other modules use it only through {@code TenancyApi} in this package (INV-08). Everything
  * under {@code internal} is private.

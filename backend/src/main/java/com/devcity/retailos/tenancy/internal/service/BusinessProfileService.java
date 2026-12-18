@@ -6,10 +6,13 @@ import com.devcity.retailos.platform.error.CommonError;
 import com.devcity.retailos.platform.error.DomainException;
 import com.devcity.retailos.platform.web.ExpectedVersion;
 import com.devcity.retailos.tenancy.internal.model.BusinessProfile;
+import com.devcity.retailos.tenancy.internal.model.StoredLogo;
+import com.devcity.retailos.tenancy.internal.repository.LogoRepository;
 import com.devcity.retailos.tenancy.internal.repository.TenantRepository;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,10 +25,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class BusinessProfileService {
 
   private final TenantRepository tenants;
+  private final LogoRepository logos;
   private final AuditApi audit;
 
-  public BusinessProfileService(TenantRepository tenants, AuditApi audit) {
+  public BusinessProfileService(TenantRepository tenants, LogoRepository logos, AuditApi audit) {
     this.tenants = tenants;
+    this.logos = logos;
     this.audit = audit;
   }
 
@@ -37,6 +42,12 @@ public class BusinessProfileService {
   @Transactional(readOnly = true)
   public BusinessProfile profile() {
     return tenants.profile().orElseThrow(() -> new DomainException(CommonError.NOT_FOUND));
+  }
+
+  /** Where to fetch the current shop's logo (BIZ-03); empty if it has none. */
+  @Transactional(readOnly = true)
+  public Optional<String> logoUrl() {
+    return logos.details().map(StoredLogo::url);
   }
 
   /** The optional modules the current shop has switched on, e.g. {@code [PHARMACY]}, by key. */

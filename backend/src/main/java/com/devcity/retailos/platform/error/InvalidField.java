@@ -49,6 +49,9 @@ public record InvalidField(String field, String code, List<Object> args) {
   /** A code another branch, or another register of the branch, already has (DEVC-01). */
   public static final String CODE_TAKEN = "CODE_TAKEN";
 
+  /** A file that isn't a PNG or JPEG image, by its first bytes and header (BIZ-03). */
+  public static final String IMAGE_TYPE = "IMAGE_TYPE";
+
   /** Every code; {@code ErrorCatalogTest} checks each has its message. */
   public static final List<String> CODES =
       List.of(
@@ -69,7 +72,8 @@ public record InvalidField(String field, String code, List<Object> args) {
           PIN_TOO_SIMPLE,
           NAME_TAKEN,
           EMAIL_TAKEN,
-          CODE_TAKEN);
+          CODE_TAKEN,
+          IMAGE_TYPE);
 
   public InvalidField {
     Objects.requireNonNull(field, "field");
