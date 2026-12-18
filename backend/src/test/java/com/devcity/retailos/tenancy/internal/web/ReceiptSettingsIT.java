@@ -7,6 +7,7 @@ import com.devcity.retailos.iam.Permission;
 import com.devcity.retailos.iam.internal.service.AccessTokens;
 import com.devcity.retailos.testdata.TestShop;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -25,9 +26,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * BIZ-03 over HTTP, with the application logged in as {@code retailos_app}: receipt settings with
- * their defaults until an owner saves, and the business logo, a PNG or JPEG of at most 500 KB kept
- * in the database. Anyone signed in to the shop reads both; only someone with {@code
- * tenant.settings} in every branch changes them, audited.
+ * their defaults until an owner saves, and the business logo, a PNG or JPEG of at most 500 KB,
+ * re-encoded and kept in the database. Anyone signed in to the shop reads both; only someone with
+ * {@code tenant.settings} in every branch changes them, audited.
  */
 class ReceiptSettingsIT extends WebIntegrationTest {
 
@@ -122,7 +123,8 @@ class ReceiptSettingsIT extends WebIntegrationTest {
     assertThat(fetch("/api/v1/tenant/logo", cashier, null).statusCode())
         .as("no logo yet")
         .isEqualTo(404);
-    byte[] png = image("png", 240, 80);
+    // Something hidden after the image: re-encoding keeps only the pixels.
+    byte[] png = withTrailer(image("png", 240, 80));
 
     JsonNode uploaded = json(upload(owner, "logo.png", png), 200);
 
@@ -131,7 +133,8 @@ class ReceiptSettingsIT extends WebIntegrationTest {
     assertThat(uploaded.get("contentType").asString()).isEqualTo("image/png");
     HttpResponse<byte[]> fetched = fetch(url, cashier, null);
     assertThat(fetched.statusCode()).isEqualTo(200);
-    assertThat(fetched.body()).isEqualTo(png);
+    assertThat(new String(fetched.body(), StandardCharsets.ISO_8859_1)).doesNotContain("hidden");
+    assertThat(ImageIO.read(new ByteArrayInputStream(fetched.body())).getWidth()).isEqualTo(240);
     assertThat(fetched.headers().firstValue("Content-Type")).hasValue("image/png");
     assertThat(fetched.headers().firstValue("X-Content-Type-Options")).hasValue("nosniff");
     String etag = fetched.headers().firstValue("ETag").orElseThrow();
@@ -139,12 +142,13 @@ class ReceiptSettingsIT extends WebIntegrationTest {
     JsonNode profile = json(send("GET", "/api/v1/tenant", cashier, null, null), 200);
     assertThat(profile.get("logoUrl").asString()).isEqualTo(url);
 
-    byte[] jpeg = image("jpg", 240, 80);
+    byte[] jpeg = withTrailer(image("jpg", 240, 80));
     JsonNode replaced = json(upload(owner, "logo.jpg", jpeg), 200);
     assertThat(replaced.get("logoUrl").asString()).isNotEqualTo(url);
     HttpResponse<byte[]> now = fetch("/api/v1/tenant/logo", cashier, null);
     assertThat(now.headers().firstValue("Content-Type")).hasValue("image/jpeg");
-    assertThat(now.body()).isEqualTo(jpeg);
+    assertThat(new String(now.body(), StandardCharsets.ISO_8859_1)).doesNotContain("hidden");
+    assertThat(ImageIO.read(new ByteArrayInputStream(now.body())).getHeight()).isEqualTo(80);
     assertThat(audited("tenant.logo_changed")).isEqualTo(2);
   }
 
@@ -172,6 +176,13 @@ class ReceiptSettingsIT extends WebIntegrationTest {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     ImageIO.write(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), format, out);
     return out.toByteArray();
+  }
+
+  static byte[] withTrailer(byte[] image) {
+    byte[] trailer = "hidden after the image".getBytes(StandardCharsets.UTF_8);
+    byte[] both = Arrays.copyOf(image, image.length + trailer.length);
+    System.arraycopy(trailer, 0, both, image.length, trailer.length);
+    return both;
   }
 
   int audited(String action) {
