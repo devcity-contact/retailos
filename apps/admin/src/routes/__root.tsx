@@ -3,9 +3,12 @@
 import { useTranslation } from "@retailos/i18n";
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
+import type { Auth } from "../auth/AuthProvider";
 
 export interface RouterContext {
   queryClient: QueryClient;
+  /** Who is signed in (ADMA-01): the pages inside the shell need someone. */
+  auth: Auth;
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({

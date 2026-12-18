@@ -977,6 +977,36 @@
         ]
       }
     },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "me-controller"
+        ]
+      }
+    },
     "/api/v1/onboarding": {
       "get": {
         "operationId": "getOnboarding",
@@ -2713,6 +2743,31 @@
           "sizeBytes": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "MeView": {
+        "type": "object",
+        "properties": {
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchView"
+            }
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },

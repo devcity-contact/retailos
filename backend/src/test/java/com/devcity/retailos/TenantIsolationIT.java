@@ -250,6 +250,7 @@ class TenantIsolationIT extends WebIntegrationTest {
               "own account: the token's user in the token's shop, as setup"),
           Map.entry(
               "POST /api/v1/auth/mfa/setup", "own account: the token's user in the token's shop"),
+          Map.entry("GET /api/v1/me", "meAnotherShopsTokenSeesNothingOfThisShopsPerson"),
           Map.entry(
               "POST /api/v1/auth/password-reset",
               "public: always 202; the link goes only to the e-mail's own account"
@@ -545,6 +546,29 @@ class TenantIsolationIT extends WebIntegrationTest {
                 .query(Boolean.class)
                 .single())
         .isTrue();
+  }
+
+  @Test
+  void meAnotherShopsTokenSeesNothingOfThisShopsPerson() throws Exception {
+    // A token from the grocer naming the pharmacy's manager: the grocer has no such person, so it
+    // is refused, and nothing of the pharmacy's person comes back (ADMA-01).
+    String token =
+        tokens
+            .issue(new AccessTokens.Subject(pharmacyManager, grocer, null, null, List.of(), 0))
+            .value();
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/me"))
+            .header("Accept", "application/json")
+            .header("Authorization", "Bearer " + token)
+            .GET()
+            .build();
+    HttpResponse<String> response;
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      response = client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    assertThat(response.statusCode()).isEqualTo(401);
+    assertThat(response.body()).doesNotContain(pharmacyManager.toString());
   }
 
   @Test

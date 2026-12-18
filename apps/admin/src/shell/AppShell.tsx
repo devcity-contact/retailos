@@ -5,7 +5,7 @@
 import { LANGUAGES, setLanguage, useTranslation, type TranslationKey } from "@retailos/i18n";
 import { applyTheme, cx, effectiveTheme, Sheet, SheetContent, SheetTrigger } from "@retailos/ui";
 import { Link, Outlet, useMatches, useNavigate, useSearch } from "@tanstack/react-router";
-import { Menu, Moon, PanelLeft, Store, Sun } from "lucide-react";
+import { LogOut, Menu, Moon, PanelLeft, Store, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { i18n } from "../i18n";
 import { useSession } from "../session";
@@ -127,7 +127,8 @@ function Sidebar({ variant, collapsed = false, onToggle, onNavigate }: SidebarPr
       <div className="min-h-3 flex-1" />
       <UserCard
         name={session.user.name}
-        role={session.user.role}
+        detail={session.user.email}
+        onSignOut={session.signOut}
         compact={variant === "panel" && collapsed}
         rail={variant === "panel" && !collapsed}
       />
@@ -207,24 +208,28 @@ function initials(name: string): string {
 
 function UserCard({
   name,
-  role,
+  detail,
+  onSignOut,
   compact,
   rail,
 }: {
   name: string;
-  role: string;
+  /** Under the name: the e-mail for now; the role with ADMA-04. */
+  detail: string;
+  onSignOut: () => void;
   compact: boolean;
   rail: boolean;
 }) {
+  const { t } = useTranslation();
   const { branch } = useSearch({ from: "/_app" });
   return (
     <div
       className={cx(
         "mt-1.5 flex w-full items-center gap-2.5 rounded-button bg-subtle p-2.5",
-        compact && "justify-center p-1.5",
-        rail && "max-lg:justify-center max-lg:p-1.5",
+        compact && "flex-col justify-center p-1.5",
+        rail && "max-lg:flex-col max-lg:justify-center max-lg:p-1.5",
       )}
-      title={`${name} · ${role}`}
+      title={`${name} · ${detail}`}
     >
       <span className="grid size-10 flex-none place-items-center rounded-full bg-primary-tint text-[13px] font-semibold text-primary-text">
         {initials(name)}
@@ -238,10 +243,19 @@ function UserCard({
       >
         <b className="block truncate font-semibold">{name}</b>
         <span className="block truncate text-fg-muted">
-          {role}
+          {detail}
           {branch ? ` · ${branch}` : ""}
         </span>
       </span>
+      <button
+        type="button"
+        onClick={onSignOut}
+        aria-label={t("admin.shell.signOut")}
+        title={t("admin.shell.signOut")}
+        className="grid size-9 flex-none place-items-center rounded-button text-fg-muted hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        <LogOut size={18} aria-hidden />
+      </button>
     </div>
   );
 }
@@ -322,7 +336,7 @@ function BranchSwitcher({ className }: { className?: string }) {
 }
 
 /** EN | සිං | தமி, as in the prototype; the choice is kept on this device. */
-function LanguageSwitch({ className }: { className?: string }) {
+export function LanguageSwitch({ className }: { className?: string }) {
   const { t, i18n: current } = useTranslation();
   return (
     <div

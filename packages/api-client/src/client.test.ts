@@ -102,4 +102,48 @@ describe("clientFor", () => {
     expect(error).toBe("<html>Bad gateway</html>");
     expect(response.status).toBe(502);
   });
+
+  it("sends the access token it is given, refreshed if need be (ADMA-01)", async () => {
+    let token: string | undefined = "first";
+    const { getThing, sent } = clientAnswering(() => json({ id: "t-1", price: "1" }), {
+      accessToken: () => Promise.resolve(token),
+    });
+
+    await getThing();
+    token = undefined;
+    await getThing();
+
+    expect(sent[0]?.headers.get("Authorization")).toBe("Bearer first");
+    expect(sent[1]?.headers.has("Authorization")).toBe(false);
+  });
+
+  it("keeps a token the call brings itself", async () => {
+    const sent: Request[] = [];
+    const fetch = vi.fn((input: RequestInfo | URL) => {
+      sent.push(input as Request);
+      return Promise.resolve(json({ id: "t-1", price: "1" }));
+    });
+    const client = clientFor<TestPaths>({
+      baseUrl: "https://api.example.lk",
+      fetch,
+      accessToken: () => "everyday",
+    });
+
+    await client.GET("/api/v1/things/{id}", {
+      params: { path: { id: "t-1" } },
+      headers: { Authorization: "Bearer setup-only" },
+    });
+
+    expect(sent[0]?.headers.get("Authorization")).toBe("Bearer setup-only");
+  });
+
+  it("lets the browser send the refresh cookie when asked to", async () => {
+    const { getThing, sent } = clientAnswering(() => json({ id: "t-1", price: "1" }), {
+      credentials: "include",
+    });
+
+    await getThing();
+
+    expect(sent[0]?.credentials).toBe("include");
+  });
 });

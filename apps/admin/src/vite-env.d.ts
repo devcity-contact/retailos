@@ -2,6 +2,8 @@
 
 // Build-time settings of the admin app (../Doc/deployment.html). Each is optional.
 interface ImportMetaEnv {
+  /** The backend's origin, e.g. https://api.example.lk (ADMA-01); http://localhost:8080 when not set. */
+  readonly VITE_API_URL?: string;
   /** Where error reports go (OBS-01): a Sentry or GlitchTip DSN. Empty: no reporting. */
   readonly VITE_SENTRY_DSN?: string;
   /** The environment error reports name, e.g. staging; the Vite mode when not set. */

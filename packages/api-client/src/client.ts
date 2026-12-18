@@ -16,6 +16,16 @@ export interface ClientOptions {
   deviceId?: string;
   /** Asked before every request: the user's language, sent as Accept-Language ("en", "si", "ta"). */
   language?: () => string;
+  /**
+   * Asked before every request that doesn't set its own Authorization: the access token, kept in
+   * memory only (ADMA-01). It may refresh the token first; undefined sends the request without one.
+   */
+  accessToken?: () => string | undefined | Promise<string | undefined>;
+  /**
+   * "include" for the admin app: the browser then sends the refresh cookie, which only the
+   * /api/v1/auth paths get (AUTN-10). The API allows it from the admin app's origin only.
+   */
+  credentials?: RequestCredentials;
   /** Another fetch, e.g. in tests. */
   fetch?: typeof globalThis.fetch;
 }
@@ -32,7 +42,8 @@ export function createSyncClient(options: ClientOptions): Client<SyncPaths> {
 
 /**
  * A client for any generated `paths` type, with the RetailOS headers and errors:
- * - every request carries X-App-Version, X-Device-Id and Accept-Language when they are known;
+ * - every request carries X-App-Version, X-Device-Id and Accept-Language when they are known, and
+ *   the access token when there is one;
  * - a Problem Details response (RFC 9457) is thrown as an ApiError, which forms show on the right
  *   fields (WEB-05). Any other failed response, e.g. a proxy's HTML page, comes back as `error`.
  *
@@ -40,9 +51,26 @@ export function createSyncClient(options: ClientOptions): Client<SyncPaths> {
  * make it a required parameter of those calls.
  */
 export function clientFor<Paths extends object>(options: ClientOptions): Client<Paths> {
-  const client = createClient<Paths>({ baseUrl: options.baseUrl, fetch: options.fetch });
+  const client = createClient<Paths>({
+    baseUrl: options.baseUrl,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
+    ...(options.credentials ? { credentials: options.credentials } : {}),
+  });
   client.use(contextHeaders(options), throwProblems);
+  if (options.accessToken) client.use(bearerToken(options.accessToken));
   return client;
+}
+
+function bearerToken(accessToken: NonNullable<ClientOptions["accessToken"]>): Middleware {
+  return {
+    async onRequest({ request }) {
+      // A call may bring its own, e.g. the token that only sets up two-step sign-in.
+      if (request.headers.has("Authorization")) return request;
+      const token = await accessToken();
+      if (token) request.headers.set("Authorization", `Bearer ${token}`);
+      return request;
+    },
+  };
 }
 
 function contextHeaders({ appVersion, deviceId, language }: ClientOptions): Middleware {
