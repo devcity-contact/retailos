@@ -21,7 +21,7 @@ export function fakeAuth(
 ): Auth {
   return {
     state,
-    signedIn: () => undefined,
+    signedIn: () => Promise.resolve(),
     signOut: () => Promise.resolve(),
     pendingSetup: null,
     setPendingSetup: () => undefined,

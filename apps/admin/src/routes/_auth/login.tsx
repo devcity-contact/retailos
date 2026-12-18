@@ -23,8 +23,10 @@ export const Route = createFileRoute("/_auth/login")({
   validateSearch: z.object({ redirect: z.string().optional() }),
   // Someone already signed in goes where they were heading.
   beforeLoad: ({ context, search }) => {
-    if (context.auth.state.status === "signedIn") {
-      throw redirect({ href: safeRedirect(search.redirect) });
+    const { state } = context.auth;
+    if (state.status === "signedIn") {
+      // Just signed in to a shop whose setup isn't finished: the wizard first (ADMA-03).
+      throw redirect({ href: state.setupDue ? "/onboarding" : safeRedirect(search.redirect) });
     }
   },
   component: LoginPage,
@@ -64,6 +66,7 @@ const NOTICES = {
   twoStepOn: "admin.signIn.setUpDone",
   passwordChanged: "admin.signIn.passwordChanged",
   invitationAccepted: "admin.signIn.invitationAccepted",
+  emailConfirmed: "admin.signIn.emailConfirmed",
   ended: "admin.signIn.ended",
 } as const;
 
@@ -127,6 +130,12 @@ function PasswordStep({
         <FormError />
         <FormSubmit size="lg">{t("admin.signIn.continue")}</FormSubmit>
       </Form>
+      <p className="text-center text-sm text-fg-muted">
+        {t("admin.signIn.newShop")}{" "}
+        <Link to="/signup" className="font-semibold text-primary-text hover:underline">
+          {t("admin.signIn.createShop")}
+        </Link>
+      </p>
     </>
   );
 }

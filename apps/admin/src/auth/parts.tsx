@@ -44,7 +44,16 @@ export const typedTwice = (mismatch: string) => ({ message: mismatch, path: ["re
  * or breached, shows on that field.
  */
 
-export function NewPasswordFields({ name, label }: { name: string; label: string }) {
+export function NewPasswordFields({
+  name,
+  label,
+  focus = true,
+}: {
+  name: string;
+  label: string;
+  /** Put the cursor in it when the page opens: when it is the page's first field. */
+  focus?: boolean;
+}) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
   const type = shown ? "text" : "password";
@@ -56,7 +65,7 @@ export function NewPasswordFields({ name, label }: { name: string; label: string
         type={type}
         autoComplete="new-password"
         hint={t("admin.password.hint", { min: PASSWORD_MIN })}
-        autoFocus
+        autoFocus={focus}
       />
       <FormTextField
         name="repeat"

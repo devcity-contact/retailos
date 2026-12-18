@@ -17,7 +17,15 @@ import { profileSchema, type AuthSession, type Profile } from "./session";
 export type AuthState =
   | { status: "starting" }
   | { status: "signedOut"; ended?: boolean }
-  | { status: "signedIn"; profile: Profile };
+  | {
+      status: "signedIn";
+      profile: Profile;
+      /**
+       * Just signed in, and the shop's setup isn't finished: sign-in opens the wizard (ADMA-03).
+       * Never set after a reload, which goes back to the page it was on.
+       */
+      setupDue?: boolean;
+    };
 
 /** Someone whose role needs two-step sign-in and who hasn't set it up (AUTN-08). */
 export interface PendingSetup {
@@ -28,15 +36,15 @@ export interface PendingSetup {
 
 /** What sign-in says first, after another page sent the person there (ADMA-01, ADMA-02). */
 export interface LoginNotice {
-  kind: "twoStepOn" | "passwordChanged" | "invitationAccepted";
+  kind: "twoStepOn" | "passwordChanged" | "invitationAccepted" | "emailConfirmed";
   /** Filled in for them, when known. */
   email?: string;
 }
 
 export interface Auth {
   state: AuthState;
-  /** After sign-in: keeps the token and shows the person. */
-  signedIn: (accessToken: string, expiresAt: string, profile: Profile) => void;
+  /** After sign-in: keeps the token, asks whether setup is due, then shows the person. */
+  signedIn: (accessToken: string, expiresAt: string, profile: Profile) => Promise<void>;
   /** Revokes this sign-in on the server and forgets it here. */
   signOut: () => Promise<void>;
   pendingSetup: PendingSetup | null;
@@ -51,9 +59,23 @@ export const AuthContext = createContext<Auth | null>(null);
 
 export interface AuthProviderProps {
   children: ReactNode;
-  /** Another session and profile loader, in tests. */
+  /** Another session and loaders, in tests. */
   session?: AuthSession;
   loadProfile?: () => Promise<Profile | null>;
+  loadSetupDue?: () => Promise<boolean>;
+}
+
+/**
+ * Whether the shop's onboarding has steps left (BIZ-04). Only someone who may change the shop's
+ * settings can read it; for anyone else (403) the wizard isn't theirs to open.
+ */
+async function setupDueFromServer(): Promise<boolean> {
+  try {
+    const { data } = await api.GET("/api/v1/onboarding");
+    return data?.finished === false;
+  } catch {
+    return false;
+  }
 }
 
 async function profileFromServer(): Promise<Profile | null> {
@@ -66,6 +88,7 @@ export function AuthProvider({
   children,
   session = defaultSession,
   loadProfile = profileFromServer,
+  loadSetupDue = setupDueFromServer,
 }: AuthProviderProps) {
   const [state, setState] = useState<AuthState>({ status: "starting" });
   const [pendingSetup, setPendingSetup] = useState<PendingSetup | null>(null);
@@ -93,12 +116,13 @@ export function AuthProvider({
   }, [session, loadProfile]);
 
   const signedIn = useCallback(
-    (accessToken: string, expiresAt: string, profile: Profile) => {
+    async (accessToken: string, expiresAt: string, profile: Profile) => {
       session.keep(accessToken, expiresAt);
+      const setupDue = await loadSetupDue();
       setPendingSetup(null);
-      setState({ status: "signedIn", profile });
+      setState({ status: "signedIn", profile, setupDue });
     },
-    [session],
+    [session, loadSetupDue],
   );
 
   const signOut = useCallback(async () => {
