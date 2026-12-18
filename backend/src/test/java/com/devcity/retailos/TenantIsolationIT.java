@@ -955,6 +955,27 @@ class TenantIsolationIT extends WebIntegrationTest {
   }
 
   @Test
+  void anotherShopCantMoveThisShopsStatus() {
+    owner
+        .sql("update tenant set status = 'ACTIVE', timezone = 'Asia/Dubai' where id = :t")
+        .param("t", pharmacy.tenant())
+        .update();
+
+    boolean moved = asApp(grocer, db -> tenants.changeStatus("ACTIVE", "LOCKED"));
+    Optional<String> zone = asApp(grocer, db -> tenants.timeZone());
+
+    assertThat(moved).as("the grocer is on trial, and can't reach the pharmacy").isFalse();
+    assertThat(zone).hasValue("Asia/Colombo");
+    String pharmacyStatus =
+        owner
+            .sql("select status from tenant where id = :t")
+            .param("t", pharmacy.tenant())
+            .query(String.class)
+            .single();
+    assertThat(pharmacyStatus).isEqualTo("ACTIVE");
+  }
+
+  @Test
   void anotherShopCountsOnlyItsOwnPlanUsage() throws Exception {
     owner
         .sql("update tenant set plan = 'ENTERPRISE', status = 'ACTIVE' where id = :t")

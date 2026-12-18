@@ -913,6 +913,8 @@ export interface components {
             /** Format: int32 */
             extraRegisters?: number;
             features?: string[];
+            /** Format: date */
+            graceEndsOn?: string;
             limits?: components["schemas"]["Limits"];
             modules?: string;
             /** Format: date */
@@ -921,6 +923,8 @@ export interface components {
             /** Format: int32 */
             registersPerBranch?: number;
             status?: string;
+            /** Format: date */
+            trialEndsOn?: string;
         };
         /** @description An error response: RFC 9457 Problem Details with a stable code. */
         Problem: {

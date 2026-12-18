@@ -3,6 +3,7 @@ package com.devcity.retailos.tenancy.internal.repository;
 import com.devcity.retailos.tenancy.RegisterSummary;
 import com.devcity.retailos.tenancy.internal.model.BusinessProfile;
 import com.devcity.retailos.tenancy.internal.model.PlanState;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,11 +32,15 @@ public class TenantRepository {
   /**
    * Creates the shop the transaction is set to (BIZ-01): its id is the one in {@code
    * app.tenant_id}, so a transaction can only ever create its own shop, and row-level security
-   * checks it again. A new shop is on trial, on the Lite plan.
+   * checks it again. A new shop is on trial until {@code trialEnd} (BIZ-07), on the Lite plan.
    */
-  public void create(String name) {
-    jdbc.sql("insert into tenant (id, name) values (" + CURRENT_SHOP + ", :name)")
+  public void create(String name, LocalDate trialEnd) {
+    jdbc.sql(
+            "insert into tenant (id, name, paid_until) values ("
+                + CURRENT_SHOP
+                + ", :name, :trialEnd)")
         .param("name", name)
+        .param("trialEnd", trialEnd)
         .update();
   }
 
@@ -117,6 +122,32 @@ public class TenantRepository {
     return jdbc.sql("select status from tenant where id = " + CURRENT_SHOP)
         .query(String.class)
         .optional();
+  }
+
+  /** The current shop's time zone, e.g. {@code Asia/Colombo}; empty without a shop. */
+  public Optional<String> timeZone() {
+    return jdbc.sql("select timezone from tenant where id = " + CURRENT_SHOP)
+        .query(String.class)
+        .optional();
+  }
+
+  /**
+   * Moves the current shop to another status (BIZ-07), if it still has {@code from}.
+   *
+   * @return false if its status changed meanwhile
+   */
+  public boolean changeStatus(String from, String to) {
+    return jdbc.sql(
+                """
+                update tenant
+                   set status = :to, version = version + 1, updated_at = now(), updated_by = null
+                 where id = %s and status = :from
+                """
+                    .formatted(CURRENT_SHOP))
+            .param("from", from)
+            .param("to", to)
+            .update()
+        > 0;
   }
 
   /** One of the current shop's registers, with its branch's code, if it is active. */

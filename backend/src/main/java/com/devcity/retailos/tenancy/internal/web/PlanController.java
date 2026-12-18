@@ -2,6 +2,7 @@ package com.devcity.retailos.tenancy.internal.web;
 
 import com.devcity.retailos.tenancy.PlanFeature;
 import com.devcity.retailos.tenancy.PlanLimit;
+import com.devcity.retailos.tenancy.internal.model.Billing;
 import com.devcity.retailos.tenancy.internal.service.PlanService;
 import java.time.LocalDate;
 import java.util.List;
@@ -35,6 +36,10 @@ class PlanController {
         summary.effective().name(),
         summary.state().status(),
         summary.state().paidUntil(),
+        "TRIAL".equals(summary.state().status()) ? summary.state().paidUntil() : null,
+        "GRACE".equals(summary.state().status()) && summary.state().paidUntil() != null
+            ? Billing.graceEnd(summary.state().paidUntil())
+            : null,
         summary.effective().modules().name(),
         summary.addOns(),
         new Limits(
@@ -59,6 +64,8 @@ class PlanController {
    * @param effectivePlan the plan whose limits and features apply now: BUSINESS while on trial
    * @param status TRIAL, ACTIVE, GRACE, LOCKED or SUSPENDED
    * @param paidUntil the end of the trial or of the paid period; absent if not set
+   * @param trialEndsOn the trial's last day, while on trial (BIZ-07)
+   * @param graceEndsOn the last day before the shop is locked, while in grace: for the banner
    * @param modules whether the plan can have industry modules: NONE, ADD_ON or INCLUDED
    * @param addOns the industry modules switched on, e.g. PHARMACY
    * @param limits each limit and its use
@@ -71,6 +78,8 @@ class PlanController {
       String effectivePlan,
       String status,
       LocalDate paidUntil,
+      LocalDate trialEndsOn,
+      LocalDate graceEndsOn,
       String modules,
       List<String> addOns,
       Limits limits,
