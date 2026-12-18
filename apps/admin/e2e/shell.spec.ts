@@ -1,9 +1,12 @@
 // The admin shell in a real browser, on the production build (WEB-06, WEB-07).
 import { expect, test, type Page } from "@playwright/test";
+import { fakeApi } from "./fakeApi";
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 
 test.beforeEach(async ({ page }) => {
+  // Signed in already: the refresh cookie and GET /api/v1/me answer (ADMA-01).
+  await fakeApi(page);
   await page.goto("/");
   await expect(title(page)).toHaveText("Dashboard");
 });

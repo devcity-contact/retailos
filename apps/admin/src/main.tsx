@@ -1,13 +1,16 @@
 // Entry of the admin web app (WEB-02): one QueryClient for server state and the type-safe router
 // generated from src/routes/ (../Doc/dev-guide.html#ts). ./i18n starts the UI language (WEB-04).
+// AuthProvider knows who is signed in (ADMA-01); the router sends everyone else to sign-in.
 import { applyTheme, ToastProvider } from "@retailos/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
-import { StrictMode } from "react";
+import { useTranslation } from "@retailos/i18n";
+import { StrictMode, useEffect, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { reportUncaughtError, startErrorReporting } from "./errorReporting";
 import "./i18n";
-import { sampleSession, SessionContext } from "./session";
+import { AuthProvider, useAuth, type Auth } from "./auth/AuthProvider";
+import { sessionFrom, SessionContext } from "./session";
 import { routeTree } from "./routeTree.gen";
 import "./styles.css";
 
@@ -26,7 +29,8 @@ const queryClient = new QueryClient({
 
 const router = createRouter({
   routeTree,
-  context: { queryClient },
+  // `auth` is filled in by <App>, which renders the router once it knows who is signed in.
+  context: { queryClient, auth: undefined as unknown as Auth },
   // Loaders read through the QueryClient, so the router keeps no cache of its own.
   defaultPreloadStaleTime: 0,
   scrollRestoration: true,
@@ -43,14 +47,45 @@ if (!root) {
   throw new Error("index.html has no #root element");
 }
 
+/** The router with who is signed in: it moves pages when that changes (ADMA-01). */
+function App() {
+  const auth = useAuth();
+  const { t } = useTranslation();
+  const { state, signOut } = auth;
+
+  // Pages and redirects follow who is signed in. Not while starting: the router isn't shown yet,
+  // and has no `auth` in its context until it is.
+  useEffect(() => {
+    if (auth.state.status !== "starting") void router.invalidate();
+  }, [auth]);
+
+  const session = useMemo(
+    () => (state.status === "signedIn" ? sessionFrom(state.profile, () => void signOut()) : null),
+    [state, signOut],
+  );
+
+  if (state.status === "starting") {
+    return (
+      <p role="status" className="grid h-dvh place-items-center text-sm text-fg-muted">
+        {t("admin.signIn.loading")}
+      </p>
+    );
+  }
+  return (
+    <SessionContext value={session}>
+      <RouterProvider router={router} context={{ auth }} />
+    </SessionContext>
+  );
+}
+
 createRoot(root, { onUncaughtError: reportUncaughtError }).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <SessionContext value={sampleSession}>
+      <AuthProvider>
         <ToastProvider>
-          <RouterProvider router={router} />
+          <App />
         </ToastProvider>
-      </SessionContext>
+      </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

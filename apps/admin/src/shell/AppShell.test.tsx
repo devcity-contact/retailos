@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/rea
 import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { fakeAuth } from "../auth/testing";
 import { routeTree } from "../routeTree.gen";
 import { sampleSession, SessionContext } from "../session";
 import { NAV } from "./nav";
@@ -13,7 +14,7 @@ async function renderApp(path = "/") {
   const queryClient = new QueryClient();
   const router = createRouter({
     routeTree,
-    context: { queryClient },
+    context: { queryClient, auth: fakeAuth() },
     history: createMemoryHistory({ initialEntries: [path] }),
   });
   render(
@@ -88,7 +89,7 @@ describe("top bar", () => {
     await userEvent.selectOptions(select, "KDY01");
 
     expect(router.state.location.search).toEqual({ branch: "KDY01" });
-    expect(screen.getByText("Owner · KDY01")).toBeInTheDocument();
+    expect(screen.getByText("sachini@example.lk · KDY01")).toBeInTheDocument();
   });
 
   it("ignores a branch the user doesn't have", async () => {
