@@ -174,6 +174,73 @@ class PlanIT extends WebIntegrationTest {
   }
 
   @Test
+  void customRolesAndBranchManagersStartAtBusiness() throws Exception {
+    plan("STARTER", 0);
+    UUID till = shop.role("Till " + UUID.randomUUID(), "sale.create");
+
+    JsonNode role =
+        json(
+            send(
+                "POST",
+                "/api/v1/roles",
+                owner,
+                "{\"name\":\"Night shift\",\"permissions\":[\"sale.create\"]}",
+                null),
+            403);
+    JsonNode branchOnly =
+        json(
+            send(
+                "POST",
+                "/api/v1/users",
+                owner,
+                "{\"fullName\":\"Kasun\",\"language\":\"en\",\"roles\":[{\"roleId\":\"%s\",\"branchId\":\"%s\"}]}"
+                    .formatted(till, shop.branch()),
+                null),
+            403);
+    HttpResponse<String> everyBranch =
+        send(
+            "POST",
+            "/api/v1/users",
+            owner,
+            "{\"fullName\":\"Kasun\",\"language\":\"en\",\"roles\":[{\"roleId\":\"%s\"}]}"
+                .formatted(till),
+            null);
+
+    assertThat(role.get("code").asString()).isEqualTo("PLAN-001");
+    assertThat(role.get("detail").asString()).contains("Custom roles");
+    assertThat(branchOnly.get("detail").asString()).contains("branch managers");
+    assertThat(everyBranch.statusCode()).as(everyBranch.body()).isEqualTo(201);
+    assertThat(count("select count(*) from app_user where tenant_id = :t")).isEqualTo(3);
+  }
+
+  @Test
+  void onTrialCustomRolesCanBeMade() throws Exception {
+    HttpResponse<String> role =
+        send(
+            "POST",
+            "/api/v1/roles",
+            owner,
+            "{\"name\":\"Night shift\",\"permissions\":[\"sale.create\"]}",
+            null);
+
+    assertThat(role.statusCode()).as(role.body()).isEqualTo(201);
+  }
+
+  @Test
+  void theAuditViewerStartsAtBusinessAfterThePermissionCheck() throws Exception {
+    plan("STARTER", 0);
+
+    JsonNode viewer = json(send("GET", "/api/v1/audit", owner, null, null), 403);
+    JsonNode notAllowed = json(send("GET", "/api/v1/audit", cashier, null, null), 403);
+
+    assertThat(viewer.get("code").asString()).isEqualTo("PLAN-001");
+    assertThat(viewer.get("detail").asString()).contains("audit log viewer");
+    assertThat(notAllowed.get("code").asString()).as("permissions first").isEqualTo("AUTH-003");
+    plan("BUSINESS", 0);
+    assertThat(send("GET", "/api/v1/audit", owner, null, null).statusCode()).isEqualTo(200);
+  }
+
+  @Test
   void aCashierCantSeeThePlan() throws Exception {
     assertThat(send("GET", "/api/v1/tenant/plan", cashier, null, null).statusCode()).isEqualTo(403);
   }

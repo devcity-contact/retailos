@@ -11,6 +11,8 @@ import com.devcity.retailos.platform.error.DomainException;
 import com.devcity.retailos.platform.error.InvalidField;
 import com.devcity.retailos.platform.error.InvalidRequestException;
 import com.devcity.retailos.platform.web.ExpectedVersion;
+import com.devcity.retailos.tenancy.PlanFeature;
+import com.devcity.retailos.tenancy.TenancyApi;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -37,12 +39,15 @@ public class RoleService {
 
   private final RoleRepository roles;
   private final AccessService access;
+  private final TenancyApi tenancy;
 
   private final AuditApi audit;
 
-  public RoleService(RoleRepository roles, AccessService access, AuditApi audit) {
+  public RoleService(
+      RoleRepository roles, AccessService access, TenancyApi tenancy, AuditApi audit) {
     this.roles = roles;
     this.access = access;
+    this.tenancy = tenancy;
     this.audit = audit;
   }
 
@@ -55,13 +60,15 @@ public class RoleService {
    * A new custom role.
    *
    * @throws InvalidRequestException {@code NAME_TAKEN} on {@code name}
-   * @throws DomainException {@code 403 AUTH-003} for a permission the person doesn't hold
+   * @throws DomainException {@code 403 AUTH-003} for a permission the person doesn't hold; {@code
+   *     403 PLAN-001} on a plan without custom roles (BIZ-06)
    */
   @Transactional
   public Role create(UUID by, String name, Collection<Permission> permissions) {
     String trimmed = name.strip();
     Set<Permission> granted = EnumSet.copyOf(permissions);
     mayGrant(by, granted);
+    tenancy.requireFeature(PlanFeature.CUSTOM_ROLES);
     if (roles.nameTaken(trimmed, null)) {
       throw nameTaken();
     }

@@ -8,6 +8,7 @@ import com.devcity.retailos.platform.error.InvalidRequestException;
 import com.devcity.retailos.platform.paging.Page;
 import com.devcity.retailos.platform.paging.PageParams;
 import com.devcity.retailos.platform.paging.Sorting;
+import com.devcity.retailos.platform.plan.PlanGate;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,18 +32,23 @@ public class AuditSearchService {
           .defaultSort("-recordedAt");
 
   private final AuditLogRepository entries;
+  private final PlanGate plans;
 
-  public AuditSearchService(AuditLogRepository entries) {
+  public AuditSearchService(AuditLogRepository entries, PlanGate plans) {
     this.entries = entries;
+    this.plans = plans;
   }
 
   /**
    * One page of the entries that match.
    *
    * @throws InvalidRequestException {@code INVALID} on {@code to} when it isn't after {@code from}
+   * @throws com.devcity.retailos.platform.error.DomainException {@code 403 PLAN-001} on a plan
+   *     without the viewer (BIZ-06); the log is recorded on every plan
    */
   @Transactional(readOnly = true)
   public Page<AuditRecord> search(AuditFilter filter, PageParams params) {
+    plans.requireFeature("AUDIT_VIEWER");
     if (filter.from() != null && filter.to() != null && !filter.to().isAfter(filter.from())) {
       throw new InvalidRequestException("to", InvalidField.INVALID);
     }

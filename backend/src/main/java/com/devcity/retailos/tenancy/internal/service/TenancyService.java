@@ -1,5 +1,7 @@
 package com.devcity.retailos.tenancy.internal.service;
 
+import com.devcity.retailos.platform.plan.PlanGate;
+import com.devcity.retailos.tenancy.PlanFeature;
 import com.devcity.retailos.tenancy.PlanLimit;
 import com.devcity.retailos.tenancy.RegisterSummary;
 import com.devcity.retailos.tenancy.TenancyApi;
@@ -15,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** The current shop's status and modules (TNT-04), read under row-level security. */
 @Service
 @Transactional(readOnly = true)
-public class TenancyService implements TenancyApi {
+public class TenancyService implements TenancyApi, PlanGate {
 
   private final TenantRepository tenants;
   private final PlanService plans;
@@ -49,6 +51,16 @@ public class TenancyService implements TenancyApi {
   @Transactional
   public void requireRoomFor(PlanLimit limit) {
     plans.requireRoomFor(limit);
+  }
+
+  @Override
+  public void requireFeature(PlanFeature feature) {
+    plans.requireFeature(feature);
+  }
+
+  @Override
+  public void requireFeature(String feature) {
+    plans.requireFeature(PlanFeature.valueOf(feature));
   }
 
   @Override

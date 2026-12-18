@@ -11,8 +11,9 @@ public enum TenancyError implements ErrorCode {
 
   /**
    * Not included in the shop's plan, or over one of its limits (BIZ-06). Its detail takes which, as
-   * {@code 0} branches, {@code 1} registers, {@code 2} users, {@code 3} products or {@code 4}
-   * industry modules, and the number the plan allows.
+   * {@code 0} branches, {@code 1} registers, {@code 2} users or {@code 3} products, with the number
+   * the plan allows; or a feature, as {@code 4} industry modules, {@code 5} custom roles and branch
+   * managers, {@code 6} the audit log viewer, {@code 7} Windows registers or {@code 8} any other.
    */
   NOT_IN_PLAN("PLAN-001", HttpStatus.FORBIDDEN);
 
