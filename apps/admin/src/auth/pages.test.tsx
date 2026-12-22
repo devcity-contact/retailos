@@ -9,6 +9,7 @@ import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routeTree } from "../routeTree.gen";
 import { safeRedirect } from "../routes/_auth/login";
+import { sampleSession, SessionContext } from "../session";
 import { AuthContext, type Auth } from "./AuthProvider";
 import { fakeAuth, sampleProfile } from "./testing";
 
@@ -60,13 +61,15 @@ async function renderAt(path: string, auth: Auth) {
     history: createMemoryHistory({ initialEntries: [path] }),
   });
   render(
-    <AuthContext value={auth}>
-      <QueryClientProvider client={queryClient}>
-        <ToastProvider>
-          <RouterProvider router={router} />
-        </ToastProvider>
-      </QueryClientProvider>
-    </AuthContext>,
+    <SessionContext value={sampleSession}>
+      <AuthContext value={auth}>
+        <QueryClientProvider client={queryClient}>
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </QueryClientProvider>
+      </AuthContext>
+    </SessionContext>,
   );
   await screen.findByRole("heading", { level: 1 });
   return router;
@@ -405,6 +408,140 @@ describe("A-03 accept an invitation", () => {
     await userEvent.click(screen.getByRole("button", { name: "Accept invitation" }));
 
     expect(await screen.findByText(/Ask the person who invited you/)).toBeInTheDocument();
+  });
+});
+
+describe("A-05 sign-up", () => {
+  it("is linked from sign-in", async () => {
+    const router = await renderAt("/login", fakeAuth({ status: "signedOut" }));
+
+    await userEvent.click(screen.getByRole("link", { name: "Create your shop" }));
+
+    await screen.findByRole("heading", { name: "Create your shop" });
+    expect(router.state.location.pathname).toBe("/signup");
+  });
+
+  async function fillSignUp(code = "") {
+    await userEvent.type(screen.getByLabelText("Business name"), "Galle Fort Books");
+    await userEvent.type(screen.getByLabelText("Your name"), "Nadeesha Silva");
+    await userEvent.type(screen.getByLabelText("Work e-mail"), "nadeesha@example.lk");
+    await userEvent.type(screen.getByLabelText("Choose a password"), "Galle fort at sunset 99");
+    await userEvent.type(screen.getByLabelText("Type it again"), "Galle fort at sunset 99");
+    await userEvent.type(screen.getByLabelText("First branch name"), "Galle Fort");
+    if (code) await userEvent.type(screen.getByLabelText("Branch code (optional)"), code);
+    await userEvent.click(screen.getByRole("button", { name: "Create my shop" }));
+  }
+
+  it("creates the shop and asks to confirm the e-mail", async () => {
+    server.answers.set("/api/v1/signup", () => json({ tenantId: "t-1" }, 201));
+    await renderAt("/signup", fakeAuth({ status: "signedOut" }));
+
+    await fillSignUp("gal01");
+
+    expect(await screen.findByRole("heading", { name: "Check your e-mail" })).toBeInTheDocument();
+    expect(screen.getByText(/sent a link to nadeesha@example.lk/)).toBeInTheDocument();
+    expect(await server.sent[0]?.json()).toEqual({
+      businessName: "Galle Fort Books",
+      ownerName: "Nadeesha Silva",
+      email: "nadeesha@example.lk",
+      password: "Galle fort at sunset 99",
+      branchName: "Galle Fort",
+      branchCode: "GAL01",
+    });
+  });
+
+  it("leaves the branch code to the server when it is empty", async () => {
+    server.answers.set("/api/v1/signup", () => json({ tenantId: "t-1" }, 201));
+    await renderAt("/signup", fakeAuth({ status: "signedOut" }));
+
+    await fillSignUp();
+
+    await screen.findByRole("heading", { name: "Check your e-mail" });
+    expect(await server.sent[0]?.json()).not.toHaveProperty("branchCode");
+  });
+
+  it("shows an e-mail that already has an account on its field", async () => {
+    server.answers.set(
+      "/api/v1/signup",
+      () =>
+        new Response(
+          JSON.stringify({
+            title: "Invalid request",
+            status: 400,
+            code: "VAL-001",
+            errors: [
+              {
+                field: "email",
+                code: "EMAIL_TAKEN",
+                message: "This e-mail already has an account",
+              },
+            ],
+          }),
+          { status: 400, headers: { "content-type": "application/problem+json" } },
+        ),
+    );
+    await renderAt("/signup", fakeAuth({ status: "signedOut" }));
+
+    await fillSignUp();
+
+    expect(await screen.findByText("This e-mail already has an account")).toBeInTheDocument();
+    expect(screen.getByLabelText("Work e-mail")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("checks a branch code before sending", async () => {
+    await renderAt("/signup", fakeAuth({ status: "signedOut" }));
+
+    await fillSignUp("G");
+
+    expect(await screen.findByText("Use 2 to 12 capital letters and digits")).toBeInTheDocument();
+    expect(server.sent).toHaveLength(0);
+  });
+});
+
+describe("A-05 confirm e-mail", () => {
+  it("confirms the address from the link, then asks to sign in", async () => {
+    server.answers.set("/api/v1/signup/verify", () => new Response(null, { status: 204 }));
+    const auth = fakeAuth({ status: "signedOut" }, { setNotice: vi.fn() });
+    const router = await renderAt("/confirm-email#token=confirm-1", auth);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(auth.setNotice).toHaveBeenCalledWith({ kind: "emailConfirmed" });
+    expect(server.sent).toHaveLength(1);
+    expect(await server.sent[0]?.json()).toEqual({ token: "confirm-1" });
+  });
+
+  it("says an old link no longer works", async () => {
+    server.answers.set("/api/v1/signup/verify", () => problem("AUTH-009", 400, "Link invalid"));
+    await renderAt("/confirm-email#token=old", fakeAuth({ status: "signedOut" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "This link no longer works" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/we'll send a new link/)).toBeInTheDocument();
+  });
+});
+
+describe("after sign-in", () => {
+  it("opens the wizard when the shop's setup isn't finished", async () => {
+    server.answers.set("/api/v1/onboarding", () =>
+      json({ finished: false, next: "BUSINESS", steps: [] }),
+    );
+    server.answers.set("/api/v1/tenant", () => json({ name: "Galle Fort Books", version: 0 }));
+    const router = await renderAt(
+      "/login",
+      fakeAuth({ status: "signedIn", profile: sampleProfile, setupDue: true }),
+    );
+
+    expect(router.state.location.pathname).toBe("/onboarding");
+  });
+
+  it("goes where they were heading otherwise", async () => {
+    const router = await renderAt(
+      "/login?redirect=%2F%3Fbranch%3DKDY01",
+      fakeAuth({ status: "signedIn", profile: sampleProfile, setupDue: false }),
+    );
+
+    expect(router.state.location.pathname).toBe("/");
   });
 });
 

@@ -87,7 +87,10 @@
       "loading": "Loading…",
       "forgot": "Forgot password?",
       "passwordChanged": "Your password is changed, and you're signed out everywhere. Sign in with the new one.",
-      "invitationAccepted": "Welcome! Sign in with your work e-mail and the password you chose. If your role needs it, you'll set up two-step sign-in next."
+      "invitationAccepted": "Welcome! Sign in with your work e-mail and the password you chose. If your role needs it, you'll set up two-step sign-in next.",
+      "emailConfirmed": "Your e-mail is confirmed. Sign in to set up your shop.",
+      "newShop": "New to RetailOS?",
+      "createShop": "Create your shop"
     },
     "password": {
       "new": "New password",
@@ -119,6 +122,115 @@
       "lead": "Choose a password for your account. You'll sign in with your work e-mail and this password.",
       "accept": "Accept invitation",
       "expiredLead": "It has been used, replaced by a newer invitation, or is more than 7 days old. Ask the person who invited you to send it again."
+    },
+    "signUp": {
+      "title": "Create your shop",
+      "lead": "Free for 30 days, no card needed. You'll be the shop's owner.",
+      "businessName": "Business name",
+      "ownerName": "Your name",
+      "branchName": "First branch name",
+      "branchNameHint": "Where the shop is, e.g. Colombo 03. Add more branches later.",
+      "branchCode": "Branch code (optional)",
+      "branchCodeHint": "2 to 12 capitals and digits, e.g. CMB01. It is part of every receipt number and never changes. Empty: MAIN.",
+      "codeRule": "Use 2 to 12 capital letters and digits",
+      "create": "Create my shop",
+      "haveAccount": "Already have an account? Sign in",
+      "sentTitle": "Check your e-mail",
+      "sentLead": "We've sent a link to {{email}}. Open it to confirm your address, then sign in.",
+      "sentNote": "The link works for 2 days. If it runs out, signing in sends a new one."
+    },
+    "confirmEmail": {
+      "checking": "Confirming your e-mail…",
+      "failedTitle": "We couldn't confirm your e-mail",
+      "failedLead": "Something went wrong. Open the link again in a moment.",
+      "expiredLead": "It has been used, replaced by a newer one, or is more than 2 days old. Sign in, and we'll send a new link if your address still needs confirming."
+    },
+    "onboarding": {
+      "title": "New shop setup",
+      "later": "Finish later",
+      "toDashboard": "Open the dashboard",
+      "notYours": "Setting up the shop is for someone who may change its settings, such as the owner.",
+      "stepOf": "Step {{step}} of {{count}}",
+      "done": "done",
+      "skipped": "skipped",
+      "pending": "to do",
+      "time": "About 10 minutes. You can stop and come back.",
+      "continue": "Continue",
+      "skip": "Skip for now",
+      "phone": "Phone (optional)",
+      "address": "Address (optional)",
+      "steps": {
+        "business": "Business",
+        "tax": "VAT",
+        "branch": "First branch",
+        "register": "First register",
+        "products": "Products",
+        "staff": "Staff"
+      },
+      "business": {
+        "title": "Tell us about the business",
+        "lead": "This shows on receipts and in the back office.",
+        "kind": "What do you sell?",
+        "general": "General retail",
+        "generalDetail": "Clothing, hardware, books, electronics and the like.",
+        "pharmacy": "Pharmacy",
+        "pharmacyDetail": "Batches and expiry dates on medicines, prescriptions.",
+        "grocery": "Supermarket or grocery",
+        "groceryDetail": "Weighed items and scale barcodes."
+      },
+      "tax": {
+        "title": "VAT",
+        "registered": "Is the business registered for VAT?",
+        "yes": "Yes",
+        "no": "No, not yet",
+        "number": "VAT registration number",
+        "format": "Nine digits, a dash, then four digits, e.g. 114128890-7000",
+        "rates": "Sri Lanka's VAT rates are set up for you. Receipts show the VAT number and VAT.",
+        "none": "Receipts won't show VAT, and tax invoices can't be issued. Add the number later in Business when you register."
+      },
+      "branch": {
+        "title": "Your first branch",
+        "lead": "You named it when you signed up. Add the address and phone customers see on receipts.",
+        "code": "Branch code",
+        "codeFixed": "It is part of every receipt number, so it can't change."
+      },
+      "register": {
+        "title": "Your first register",
+        "lead": "A register is a till: a Windows PC or an Android tablet that sells.",
+        "code": "Register code",
+        "codeHint": "Receipt numbers start with {{branch}}-R01, so short codes like R01 work best.",
+        "name": "Name (optional)",
+        "namePlaceholder": "e.g. Front counter",
+        "add": "Add the register",
+        "added": "Register {{register}} is ready. Connect a device to it with a one-time code.",
+        "enrollmentCode": "Enrollment code",
+        "typeIt": "On the register, open Register setup and type this code before {{time}}. It works once.",
+        "makeCode": "Make an enrollment code",
+        "newCode": "Make a new code"
+      },
+      "products": {
+        "title": "Products",
+        "lead": "Your catalogue: what you sell, with prices and barcodes.",
+        "later": "Adding products opens with the catalogue, in a coming update. You'll add them from Products, one by one or from an Excel file."
+      },
+      "staff": {
+        "title": "Invite your staff",
+        "lead": "We'll e-mail them a link to choose a password. Invite more people later from Staff.",
+        "name": "Full name",
+        "role": "Role",
+        "language": "Language of the e-mail and the app",
+        "invite": "Send invitation"
+      },
+      "summary": {
+        "title": "Your shop is set up",
+        "lead": "You can change any of this later from Setup in the menu.",
+        "skipped": "Left for later:"
+      },
+      "card": {
+        "title": "Finish setting up your shop",
+        "progress": "{{done}} of {{count}} steps done.",
+        "continue": "Continue setup"
+      }
     }
   },
   "form": {
