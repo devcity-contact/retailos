@@ -16,6 +16,19 @@ export const profileSchema = z.object({
   email: z.string(),
   tenantId: z.string(),
   branches: z.array(z.object({ id: z.string(), code: z.string(), name: z.string() })),
+  /** From GET /api/v1/me (ADMA-04); sign-in's own answer has none. */
+  roles: z
+    .array(z.object({ id: z.string(), name: z.string(), branchId: z.string().nullish() }))
+    .default([]),
+  permissions: z
+    .array(
+      z.object({
+        permission: z.string(),
+        allBranches: z.boolean(),
+        branchIds: z.array(z.string()).default([]),
+      }),
+    )
+    .default([]),
 });
 
 export type Profile = z.infer<typeof profileSchema>;

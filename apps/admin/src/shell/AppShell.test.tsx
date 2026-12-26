@@ -4,13 +4,23 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fakeAuth } from "../auth/testing";
 import { routeTree } from "../routeTree.gen";
-import { sampleSession, SessionContext } from "../session";
+import { sampleSession, SessionContext, sessionWith, type Session } from "../session";
 import { NAV } from "./nav";
 
-async function renderApp(path = "/") {
+// No server here: every call the pages make gets 404, e.g. the dashboard's setup card.
+vi.mock("../auth/api", async () => {
+  const { createApiClient } = await import("@retailos/api-client");
+  const api = createApiClient({
+    baseUrl: "https://api.example.lk",
+    fetch: () => Promise.resolve(new Response("not found", { status: 404 })),
+  });
+  return { api, publicApi: api, API_URL: "https://api.example.lk" };
+});
+
+async function renderApp(path = "/", session: Session = sampleSession) {
   const queryClient = new QueryClient();
   const router = createRouter({
     routeTree,
@@ -18,7 +28,7 @@ async function renderApp(path = "/") {
     history: createMemoryHistory({ initialEntries: [path] }),
   });
   render(
-    <SessionContext value={sampleSession}>
+    <SessionContext value={session}>
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
           <RouterProvider router={router} />
@@ -76,6 +86,42 @@ describe("sidebar", () => {
   });
 });
 
+describe("sidebar by permissions (ADMA-04)", () => {
+  it("shows someone only what their role is for, and hides empty groups", async () => {
+    await renderApp("/", sessionWith("user.manage", "report.view"));
+
+    expect(within(sidebar()).getByText("Dashboard")).toBeInTheDocument();
+    expect(within(sidebar()).getByText("Staff")).toBeInTheDocument();
+    expect(within(sidebar()).getByText("Reports")).toBeInTheDocument();
+    expect(within(sidebar()).getByText("Sales")).toBeInTheDocument();
+    expect(within(sidebar()).queryByText("Products")).toBeNull();
+    expect(within(sidebar()).queryByText("Audit log")).toBeNull();
+    expect(within(sidebar()).queryByText("Setup")).toBeNull();
+  });
+
+  it("shows the shop-wide pages only to someone with the permission in every branch", async () => {
+    const kandyOnly: Session = {
+      ...sampleSession,
+      can: (needs) => !needs || (needs.where !== "all" && needs.anyOf.includes("tenant.settings")),
+    };
+    await renderApp("/", kandyOnly);
+
+    expect(within(sidebar()).getByText("Branches")).toBeInTheDocument();
+    expect(within(sidebar()).queryByText("Business")).toBeNull();
+    expect(within(sidebar()).queryByText("Receipts")).toBeNull();
+  });
+
+  it("shows a cashier only the dashboard", async () => {
+    await renderApp("/", sessionWith("sale.create", "shift.open_close"));
+
+    expect(
+      within(sidebar())
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Dashboard"]);
+  });
+});
+
 describe("top bar", () => {
   it("shows the page title, in the browser tab too", async () => {
     await renderApp();
@@ -89,7 +135,7 @@ describe("top bar", () => {
     await userEvent.selectOptions(select, "KDY01");
 
     expect(router.state.location.search).toEqual({ branch: "KDY01" });
-    expect(screen.getByText("sachini@example.lk · KDY01")).toBeInTheDocument();
+    expect(screen.getByText("Owner · KDY01")).toBeInTheDocument();
   });
 
   it("ignores a branch the user doesn't have", async () => {

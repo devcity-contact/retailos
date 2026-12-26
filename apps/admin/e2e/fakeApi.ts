@@ -4,6 +4,37 @@ import type { Page, Route } from "@playwright/test";
 
 const API = "http://localhost:8080";
 
+/** Every permission the server knows: the default person is an owner. */
+const ALL = [
+  "sale.create",
+  "sale.discount.within_limit",
+  "sale.discount.override",
+  "sale.void_open",
+  "refund.create.within_limit",
+  "refund.create.above_limit",
+  "price.override_at_till",
+  "cash.drawer.no_sale",
+  "shift.open_close",
+  "shift.review_variance",
+  "exception.resolve",
+  "stock.receive",
+  "stock.adjust",
+  "batch.block",
+  "catalog.edit",
+  "price.edit",
+  "customer.edit",
+  "customer.credit.manage",
+  "report.view",
+  "report.view_profit",
+  "tax.documents.view",
+  "tax.documents.issue",
+  "user.manage",
+  "device.manage",
+  "tenant.settings",
+  "tenant.modules",
+  "audit.view",
+];
+
 export const PROFILE = {
   id: "0193f6c2-0000-7000-8000-000000000001",
   fullName: "Sachini Kumari",
@@ -38,7 +69,10 @@ export async function fakeApi(
     signedIn = true,
     login,
     setupDone = true,
+    role = { name: "Owner", permissions: ALL },
   }: {
+    /** Who GET /api/v1/me says it is (ADMA-04): a role, with its permissions in every branch. */
+    role?: { name: string; permissions: string[] };
     signedIn?: boolean;
     login?: (body: Record<string, string>) => Answer | undefined;
     /** false: the shop's onboarding (ADMA-03) has every step still to do. */
@@ -104,7 +138,23 @@ export async function fakeApi(
       case "/api/v1/auth/refresh":
         return answer(route, session ? { status: 200, body: token() } : refused);
       case "/api/v1/me":
-        return answer(route, session ? { status: 200, body: PROFILE } : refused);
+        return answer(
+          route,
+          session
+            ? {
+                status: 200,
+                body: {
+                  ...PROFILE,
+                  roles: [{ id: "role-1", name: role.name, branchId: null }],
+                  permissions: role.permissions.map((permission) => ({
+                    permission,
+                    allBranches: true,
+                    branchIds: [],
+                  })),
+                },
+              }
+            : refused,
+        );
       case "/api/v1/auth/logout":
         session = false;
         return answer(route, { status: 204 });

@@ -102,32 +102,37 @@ function Sidebar({ variant, collapsed = false, onToggle, onNavigate }: SidebarPr
         </div>
       )}
       <nav aria-label={t("admin.shell.navigation")} className="flex flex-col gap-0.5">
-        {NAV.map(({ group, items }) => (
-          <div key={group} className="flex flex-col gap-0.5">
-            <div
-              className={cx(
-                "px-3 pb-1 pt-2.5 text-xs font-semibold uppercase tracking-[.06em] text-fg-muted",
-                onlyWide,
-              )}
-            >
-              {t(`admin.nav.${group}`)}
+        {NAV.map(({ group, items }) => ({
+          group,
+          items: items.filter((item) => session.can(item.needs)),
+        }))
+          .filter(({ items }) => items.length > 0)
+          .map(({ group, items }) => (
+            <div key={group} className="flex flex-col gap-0.5">
+              <div
+                className={cx(
+                  "px-3 pb-1 pt-2.5 text-xs font-semibold uppercase tracking-[.06em] text-fg-muted",
+                  onlyWide,
+                )}
+              >
+                {t(`admin.nav.${group}`)}
+              </div>
+              {items.map((item) => (
+                <NavEntry
+                  key={item.key}
+                  item={item}
+                  labelClass={label}
+                  centred={centred}
+                  onNavigate={onNavigate}
+                />
+              ))}
             </div>
-            {items.map((item) => (
-              <NavEntry
-                key={item.key}
-                item={item}
-                labelClass={label}
-                centred={centred}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </div>
-        ))}
+          ))}
       </nav>
       <div className="min-h-3 flex-1" />
       <UserCard
         name={session.user.name}
-        detail={session.user.email}
+        detail={session.user.roles.join(", ") || session.user.email}
         onSignOut={session.signOut}
         compact={variant === "panel" && collapsed}
         rail={variant === "panel" && !collapsed}
@@ -214,7 +219,7 @@ function UserCard({
   rail,
 }: {
   name: string;
-  /** Under the name: the e-mail for now; the role with ADMA-04. */
+  /** Under the name: their roles (ADMA-04), or the e-mail while there are none. */
   detail: string;
   onSignOut: () => void;
   compact: boolean;

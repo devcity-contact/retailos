@@ -867,6 +867,8 @@ export interface components {
             fullName?: string;
             /** Format: uuid */
             id?: string;
+            permissions?: components["schemas"]["MyPermissionView"][];
+            roles?: components["schemas"]["MyRoleView"][];
             /** Format: uuid */
             tenantId?: string;
         };
@@ -876,6 +878,19 @@ export interface components {
         ModuleView: {
             enabled?: boolean;
             key?: string;
+        };
+        MyPermissionView: {
+            allBranches?: boolean;
+            branchIds?: string[];
+            /** @enum {string} */
+            permission?: "sale.create" | "sale.discount.within_limit" | "sale.discount.override" | "sale.void_open" | "refund.create.within_limit" | "refund.create.above_limit" | "price.override_at_till" | "cash.drawer.no_sale" | "shift.open_close" | "shift.review_variance" | "exception.resolve" | "stock.receive" | "stock.adjust" | "batch.block" | "catalog.edit" | "price.edit" | "customer.edit" | "customer.credit.manage" | "report.view" | "report.view_profit" | "tax.documents.view" | "tax.documents.issue" | "user.manage" | "device.manage" | "tenant.settings" | "tenant.modules" | "audit.view";
+        };
+        MyRoleView: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         NewBranch: {
             address?: string;
