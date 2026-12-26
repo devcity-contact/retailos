@@ -138,6 +138,7 @@ export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
         key: "business",
         icon: Building2,
         screen: "A-80",
+        to: "/settings/business",
         needs: { anyOf: ["tenant.settings"], where: "all" },
       },
       {

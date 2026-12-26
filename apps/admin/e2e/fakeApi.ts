@@ -173,6 +173,28 @@ export async function fakeApi(
           };
         }
         return answer(route, { status: 200, body: tenant });
+      case "/api/v1/tenant/plan":
+        return answer(route, {
+          status: 200,
+          body: {
+            plan: "LITE",
+            effectivePlan: "BUSINESS",
+            status: "TRIAL",
+            trialEndsOn: "2027-01-20",
+            limits: {
+              branches: { allowed: 1, used: 1 },
+              registers: { allowed: 2, used: 1 },
+              users: { allowed: 5, used: 2 },
+              products: {},
+            },
+          },
+        });
+      case "/api/v1/tenant/logo":
+        return answer(route, {
+          status: 404,
+          problem: true,
+          body: { title: "Not found", status: 404, code: "REQ-001" },
+        });
       case "/api/v1/branches":
         return answer(route, { status: 200, body: [branch] });
       case "/api/v1/branches/b-1":
