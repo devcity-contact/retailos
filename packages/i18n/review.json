@@ -207,7 +207,11 @@
     "admin.onboarding.summary.skipped",
     "admin.onboarding.card.title",
     "admin.onboarding.card.progress",
-    "admin.onboarding.card.continue"
+    "admin.onboarding.card.continue",
+    "admin.forbidden.title",
+    "admin.forbidden.lead",
+    "admin.forbidden.needs",
+    "admin.forbidden.or"
   ],
   "ta": [
     "ui.close",
@@ -416,6 +420,10 @@
     "admin.onboarding.summary.skipped",
     "admin.onboarding.card.title",
     "admin.onboarding.card.progress",
-    "admin.onboarding.card.continue"
+    "admin.onboarding.card.continue",
+    "admin.forbidden.title",
+    "admin.forbidden.lead",
+    "admin.forbidden.needs",
+    "admin.forbidden.or"
   ]
 }

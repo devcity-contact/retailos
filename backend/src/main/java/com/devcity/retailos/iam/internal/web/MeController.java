@@ -1,5 +1,6 @@
 package com.devcity.retailos.iam.internal.web;
 
+import com.devcity.retailos.iam.Permission;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
 import com.devcity.retailos.iam.internal.service.ProfileService;
 import java.util.List;
@@ -13,10 +14,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The signed-in person (ADMA-01): {@code GET /api/v1/me}. Any signed-in person, for themselves, so
- * no permission. A register's own token has no person and is refused; so is a token that only sets
- * up two-step sign-in ({@link ClientCheckFilter}). ADMA-04 adds the language, roles and
- * permissions.
+ * The signed-in person (ADMA-01, ADMA-04): {@code GET /api/v1/me}. Any signed-in person, for
+ * themselves, so no permission. A register's own token has no person and is refused; so is a token
+ * that only sets up two-step sign-in ({@link ClientCheckFilter}). The admin app shows only the
+ * menus and pages the roles and permissions allow; the server still checks every request. The
+ * language comes with My account (ADMA-11).
  */
 @RestController
 class MeController {
@@ -30,7 +32,8 @@ class MeController {
   @GetMapping(path = "/api/v1/me", produces = MediaType.APPLICATION_JSON_VALUE)
   @PreAuthorize("isAuthenticated() and !principal.deviceOnly()")
   public ResponseEntity<MeView> me(@AuthenticationPrincipal SignedInUser user) {
-    SignedInProfile profile = profiles.me(user.userId());
+    ProfileService.Me me = profiles.me(user.userId());
+    SignedInProfile profile = me.profile();
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())
         .body(
@@ -41,6 +44,18 @@ class MeController {
                 profile.tenantId(),
                 profile.branches().stream()
                     .map(branch -> new BranchView(branch.id(), branch.code(), branch.name()))
+                    .toList(),
+                me.roles().stream()
+                    .map(role -> new MyRoleView(role.roleId(), role.roleName(), role.branchId()))
+                    .toList(),
+                me.permissions().entrySet().stream()
+                    .flatMap(held ->
+                        Permission.of(held.getKey()).stream()
+                            .map(permission ->
+                                new MyPermissionView(
+                                    permission,
+                                    held.getValue().allBranches(),
+                                    held.getValue().branches().stream().sorted().toList())))
                     .toList()));
   }
 
@@ -52,8 +67,35 @@ class MeController {
    * @param email their e-mail address
    * @param tenantId their shop
    * @param branches the branches they work in: all of the shop's, for a role given for every branch
+   * @param roles the roles they hold, by name
+   * @param permissions every permission they hold, by key, and where
    */
-  record MeView(UUID id, String fullName, String email, UUID tenantId, List<BranchView> branches) {}
+  record MeView(
+      UUID id,
+      String fullName,
+      String email,
+      UUID tenantId,
+      List<BranchView> branches,
+      List<MyRoleView> roles,
+      List<MyPermissionView> permissions) {}
+
+  /**
+   * A role they hold.
+   *
+   * @param id the role
+   * @param name its name, e.g. Manager
+   * @param branchId the branch it is held in; absent for every branch
+   */
+  record MyRoleView(UUID id, String name, UUID branchId) {}
+
+  /**
+   * A permission they hold, from any of their roles.
+   *
+   * @param permission its key, e.g. user.manage
+   * @param allBranches held in every branch of the shop, new ones too
+   * @param branchIds otherwise, the branches it is held in
+   */
+  record MyPermissionView(Permission permission, boolean allBranches, List<UUID> branchIds) {}
 
   /**
    * A branch they work in.

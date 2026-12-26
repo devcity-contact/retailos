@@ -11,7 +11,7 @@ import { routeTree } from "../routeTree.gen";
 import { safeRedirect } from "../routes/_auth/login";
 import { sampleSession, SessionContext } from "../session";
 import { AuthContext, type Auth } from "./AuthProvider";
-import { fakeAuth, sampleProfile } from "./testing";
+import { fakeAuth, ownerProfile, sampleProfile } from "./testing";
 
 /** The fake server: one answer per path, and every request it was sent. */
 const server = vi.hoisted(() => ({
@@ -529,7 +529,7 @@ describe("after sign-in", () => {
     server.answers.set("/api/v1/tenant", () => json({ name: "Galle Fort Books", version: 0 }));
     const router = await renderAt(
       "/login",
-      fakeAuth({ status: "signedIn", profile: sampleProfile, setupDue: true }),
+      fakeAuth({ status: "signedIn", profile: ownerProfile, setupDue: true }),
     );
 
     expect(router.state.location.pathname).toBe("/onboarding");

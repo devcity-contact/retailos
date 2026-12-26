@@ -1,6 +1,8 @@
 package com.devcity.retailos.iam.internal.repository;
 
 import com.devcity.retailos.iam.Permission;
+import com.devcity.retailos.iam.internal.model.HeldRole;
+import com.devcity.retailos.iam.internal.model.PermissionGrant;
 import com.devcity.retailos.iam.internal.model.RoleAssignment;
 import java.util.List;
 import java.util.Optional;
@@ -49,6 +51,52 @@ public class UserRoleRepository {
         .param("user", userId)
         .param("permission", permission)
         .query(UUID.class)
+        .list();
+  }
+
+  /**
+   * The roles the user holds that aren't archived, with their names, by name (ADMA-04). Nothing for
+   * a user who is turned off or archived.
+   */
+  public List<HeldRole> heldRoles(UUID userId) {
+    return jdbc.sql(
+            """
+            select ur.user_id, r.id as role_id, r.name as role_name, ur.branch_id
+              from user_role ur
+              join app_user u on u.tenant_id = ur.tenant_id and u.id = ur.user_id
+              join role r on r.tenant_id = ur.tenant_id and r.id = ur.role_id
+             where ur.tenant_id = %s
+               and ur.user_id = :user
+               and u.active and u.archived_at is null
+               and r.archived_at is null
+             order by r.name, ur.branch_id nulls first
+            """
+                .formatted(CURRENT_SHOP))
+        .param("user", userId)
+        .query(HeldRole.class)
+        .list();
+  }
+
+  /**
+   * Every permission the user holds and where, as {@link #branchesWithPermission} finds one
+   * (ADMA-04): a branch, or null for every branch.
+   */
+  public List<PermissionGrant> permissionGrants(UUID userId) {
+    return jdbc.sql(
+            """
+            select distinct rp.permission, ur.branch_id
+              from user_role ur
+              join app_user u on u.tenant_id = ur.tenant_id and u.id = ur.user_id
+              join role r on r.tenant_id = ur.tenant_id and r.id = ur.role_id
+              join role_permission rp on rp.tenant_id = ur.tenant_id and rp.role_id = ur.role_id
+             where ur.tenant_id = %s
+               and ur.user_id = :user
+               and u.active and u.archived_at is null
+               and r.archived_at is null
+            """
+                .formatted(CURRENT_SHOP))
+        .param("user", userId)
+        .query(PermissionGrant.class)
         .list();
   }
 

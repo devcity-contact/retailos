@@ -231,6 +231,12 @@
         "progress": "{{done}} of {{count}} steps done.",
         "continue": "Continue setup"
       }
+    },
+    "forbidden": {
+      "title": "This page isn't for you",
+      "lead": "Your role doesn't include it. If you need it, ask the shop's owner for a role that does.",
+      "needs": "Needs",
+      "or": "or"
     }
   },
   "form": {

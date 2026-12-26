@@ -24,9 +24,10 @@ export const keys = {
 /** An If-Match header for what was read (CORE-07): the server's ETag is the version in quotes. */
 export const ifMatch = (version: number | undefined) => `"${version ?? 0}"`;
 
-export function useProgress() {
+export function useProgress({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: keys.progress,
+    enabled,
     queryFn: async () => (await api.GET("/api/v1/onboarding")).data ?? null,
     retry: false,
   });

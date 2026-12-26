@@ -2765,6 +2765,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyPermissionView"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyRoleView"
+            }
+          },
           "tenantId": {
             "type": "string",
             "format": "uuid"
@@ -2789,6 +2801,69 @@
             "type": "boolean"
           },
           "key": {
+            "type": "string"
+          }
+        }
+      },
+      "MyPermissionView": {
+        "type": "object",
+        "properties": {
+          "allBranches": {
+            "type": "boolean"
+          },
+          "branchIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "permission": {
+            "type": "string",
+            "enum": [
+              "sale.create",
+              "sale.discount.within_limit",
+              "sale.discount.override",
+              "sale.void_open",
+              "refund.create.within_limit",
+              "refund.create.above_limit",
+              "price.override_at_till",
+              "cash.drawer.no_sale",
+              "shift.open_close",
+              "shift.review_variance",
+              "exception.resolve",
+              "stock.receive",
+              "stock.adjust",
+              "batch.block",
+              "catalog.edit",
+              "price.edit",
+              "customer.edit",
+              "customer.credit.manage",
+              "report.view",
+              "report.view_profit",
+              "tax.documents.view",
+              "tax.documents.issue",
+              "user.manage",
+              "device.manage",
+              "tenant.settings",
+              "tenant.modules",
+              "audit.view"
+            ]
+          }
+        }
+      },
+      "MyRoleView": {
+        "type": "object",
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
             "type": "string"
           }
         }

@@ -2,7 +2,9 @@
 // covering the ten sections of the admin sitemap (../Doc/ui-screens.html#admin). Pages inside a
 // section (categories and units under Products, price lists under Pricing …) open from that page.
 // An item without `to` is a screen not built yet: it shows, dimmed, until its task adds the route.
+// Each item shows only to someone holding what it `needs` (ADMA-04, ../Doc/ui-screens.html#menu-access).
 import type { LinkProps } from "@tanstack/react-router";
+import type { Requirement } from "../auth/permissions";
 import {
   Building2,
   CalendarClock,
@@ -55,6 +57,12 @@ export interface NavItem {
   /** The screen ID in ../Doc/ui-screens.html. */
   screen: string;
   to?: LinkProps["to"];
+  /**
+   * What the person needs for the item to show (ADMA-04): a permission the page is for, in some
+   * branch unless `where` says. None: everyone signed in. The page itself checks again
+   * (requirePermission), and the server checks every request.
+   */
+  needs?: Requirement;
 }
 
 export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
@@ -62,44 +70,94 @@ export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
     group: "main",
     items: [
       { key: "dashboard", icon: LayoutDashboard, screen: "A-10", to: "/" },
-      { key: "sales", icon: ReceiptText, screen: "A-50" },
-      { key: "returns", icon: Undo2, screen: "A-52" },
-      { key: "customers", icon: Users, screen: "A-60" },
+      { key: "sales", icon: ReceiptText, screen: "A-50", needs: { anyOf: ["report.view"] } },
+      {
+        key: "returns",
+        icon: Undo2,
+        screen: "A-52",
+        needs: { anyOf: ["report.view", "refund.create.above_limit"] },
+      },
+      {
+        key: "customers",
+        icon: Users,
+        screen: "A-60",
+        needs: { anyOf: ["customer.edit", "customer.credit.manage"] },
+      },
     ],
   },
   {
     group: "inventory",
     items: [
-      { key: "products", icon: Package, screen: "A-20" },
-      { key: "stock", icon: Warehouse, screen: "A-40" },
-      { key: "receiving", icon: Truck, screen: "A-42" },
-      { key: "expiry", icon: CalendarClock, screen: "A-45" },
+      {
+        key: "products",
+        icon: Package,
+        screen: "A-20",
+        needs: { anyOf: ["catalog.edit", "price.edit"] },
+      },
+      {
+        key: "stock",
+        icon: Warehouse,
+        screen: "A-40",
+        needs: { anyOf: ["stock.adjust", "stock.receive", "report.view"] },
+      },
+      { key: "receiving", icon: Truck, screen: "A-42", needs: { anyOf: ["stock.receive"] } },
+      {
+        key: "expiry",
+        icon: CalendarClock,
+        screen: "A-45",
+        needs: { anyOf: ["stock.adjust", "batch.block"] },
+      },
     ],
   },
   {
     group: "finance",
     items: [
-      { key: "cash", icon: Wallet, screen: "A-55" },
-      { key: "exceptions", icon: TriangleAlert, screen: "A-53" },
-      { key: "reports", icon: ChartColumn, screen: "A-70" },
-      { key: "tax", icon: Landmark, screen: "A-65" },
+      { key: "cash", icon: Wallet, screen: "A-55", needs: { anyOf: ["shift.review_variance"] } },
+      {
+        key: "exceptions",
+        icon: TriangleAlert,
+        screen: "A-53",
+        needs: { anyOf: ["exception.resolve"] },
+      },
+      { key: "reports", icon: ChartColumn, screen: "A-70", needs: { anyOf: ["report.view"] } },
+      { key: "tax", icon: Landmark, screen: "A-65", needs: { anyOf: ["tax.documents.view"] } },
     ],
   },
   {
     group: "management",
     items: [
-      { key: "suppliers", icon: Store, screen: "A-48" },
-      { key: "pricing", icon: Tag, screen: "A-30" },
-      { key: "staff", icon: UserCog, screen: "A-82" },
+      { key: "suppliers", icon: Store, screen: "A-48", needs: { anyOf: ["stock.receive"] } },
+      { key: "pricing", icon: Tag, screen: "A-30", needs: { anyOf: ["price.edit"] } },
+      { key: "staff", icon: UserCog, screen: "A-82", needs: { anyOf: ["user.manage"] } },
     ],
   },
   {
     group: "setup",
     items: [
-      { key: "business", icon: Building2, screen: "A-80" },
-      { key: "branches", icon: MonitorSmartphone, screen: "A-81" },
-      { key: "receipts", icon: Printer, screen: "A-84" },
-      { key: "audit", icon: ScrollText, screen: "A-87" },
+      {
+        key: "business",
+        icon: Building2,
+        screen: "A-80",
+        needs: { anyOf: ["tenant.settings"], where: "all" },
+      },
+      {
+        key: "branches",
+        icon: MonitorSmartphone,
+        screen: "A-81",
+        needs: { anyOf: ["tenant.settings", "device.manage"] },
+      },
+      {
+        key: "receipts",
+        icon: Printer,
+        screen: "A-84",
+        needs: { anyOf: ["tenant.settings"], where: "all" },
+      },
+      {
+        key: "audit",
+        icon: ScrollText,
+        screen: "A-87",
+        needs: { anyOf: ["audit.view"], where: "all" },
+      },
     ],
   },
 ];

@@ -8,9 +8,10 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext } from "../auth/AuthProvider";
-import { fakeAuth } from "../auth/testing";
+import { fakeAuth, profileWith } from "../auth/testing";
 import { routeTree } from "../routeTree.gen";
 import { sampleSession, SessionContext } from "../session";
+import { RouteError } from "../shell/RouteError";
 
 const STEPS = ["BUSINESS", "TAX", "BRANCH", "REGISTER", "PRODUCTS", "STAFF"];
 
@@ -124,16 +125,17 @@ beforeEach(() => {
   shop.sent = [];
 });
 
-async function renderAt(path: string) {
+async function renderAt(path: string, auth = fakeAuth()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({
     routeTree,
-    context: { queryClient, auth: fakeAuth() },
+    context: { queryClient, auth },
     history: createMemoryHistory({ initialEntries: [path] }),
+    defaultErrorComponent: RouteError,
   });
   render(
     <SessionContext value={sampleSession}>
-      <AuthContext value={fakeAuth()}>
+      <AuthContext value={auth}>
         <QueryClientProvider client={queryClient}>
           <ToastProvider>
             <RouterProvider router={router} />
@@ -251,7 +253,18 @@ describe("A-05 onboarding wizard", () => {
     expect(sentTo("POST", "/api/v1/branches/b-1/registers")).toHaveLength(0);
   });
 
-  it("tells someone who may not change the shop's settings that it isn't theirs", async () => {
+  it("isn't for someone whose role can't change the shop's settings (ADMA-04)", async () => {
+    await renderAt(
+      "/onboarding",
+      fakeAuth({ status: "signedIn", profile: profileWith("user.manage") }),
+    );
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("This page isn't for you");
+    expect(screen.getByText("tenant.settings")).toBeInTheDocument();
+    expect(shop.sent).toHaveLength(0);
+  });
+
+  it("tells someone the server refuses that it isn't theirs", async () => {
     shop.forbidden = true;
     await renderAt("/onboarding");
 

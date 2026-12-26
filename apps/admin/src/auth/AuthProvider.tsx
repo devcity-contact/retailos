@@ -43,7 +43,10 @@ export interface LoginNotice {
 
 export interface Auth {
   state: AuthState;
-  /** After sign-in: keeps the token, asks whether setup is due, then shows the person. */
+  /**
+   * After sign-in: keeps the token, asks who it is (GET /api/v1/me: sign-in's answer has no roles
+   * or permissions) and whether setup is due, then shows the person.
+   */
   signedIn: (accessToken: string, expiresAt: string, profile: Profile) => Promise<void>;
   /** Revokes this sign-in on the server and forgets it here. */
   signOut: () => Promise<void>;
@@ -118,11 +121,12 @@ export function AuthProvider({
   const signedIn = useCallback(
     async (accessToken: string, expiresAt: string, profile: Profile) => {
       session.keep(accessToken, expiresAt);
-      const setupDue = await loadSetupDue();
+      const [full, setupDue] = await Promise.all([loadProfile().catch(() => null), loadSetupDue()]);
       setPendingSetup(null);
-      setState({ status: "signedIn", profile, setupDue });
+      // Without the full profile the person still gets in, with no menus but the dashboard.
+      setState({ status: "signedIn", profile: full ?? profile, setupDue });
     },
-    [session, loadSetupDue],
+    [session, loadProfile, loadSetupDue],
   );
 
   const signOut = useCallback(async () => {

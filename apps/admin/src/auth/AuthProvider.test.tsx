@@ -69,6 +69,30 @@ describe("AuthProvider", () => {
     expect(loadProfile).not.toHaveBeenCalled();
   });
 
+  it("asks who has just signed in, for their roles and permissions (ADMA-04)", async () => {
+    const full = { ...sampleProfile, roles: [{ id: "r-1", name: "Owner", branchId: null }] };
+    let auth: ReturnType<typeof useAuth> | undefined;
+    function Grab() {
+      auth = useAuth();
+      return null;
+    }
+    render(
+      <AuthProvider
+        session={sessionRefreshing(false)}
+        loadProfile={() => Promise.resolve(full)}
+        loadSetupDue={() => Promise.resolve(false)}
+      >
+        <Grab />
+        <Probe />
+      </AuthProvider>,
+    );
+    await screen.findByText("signedOut");
+
+    await act(() => auth?.signedIn("token-1", "2030-01-01T00:00:00Z", sampleProfile));
+
+    expect(auth?.state).toEqual({ status: "signedIn", profile: full, setupDue: false });
+  });
+
   it("signs out on the server and here", async () => {
     const session = sessionRefreshing(true);
     session.keep("token-1", "2030-01-01T00:00:00Z");

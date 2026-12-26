@@ -7,6 +7,7 @@ import { Button, cx } from "@retailos/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Check, Circle, CircleDashed, Clock, Store } from "lucide-react";
 import { useState, type ComponentType, type ReactNode } from "react";
+import { useSession } from "../session";
 import { LanguageSwitch } from "../shell/AppShell";
 import { STEPS, useProgress, useRecordStep, type Progress, type Step } from "./api";
 import {
@@ -218,7 +219,9 @@ function Summary({ progress }: { progress: Progress }) {
 /** The dashboard's reminder while setup isn't finished (ADMA-03); nothing for anyone else. */
 export function SetupCard() {
   const { t } = useTranslation();
-  const progress = useProgress();
+  // Only someone who may set the shop up asks (ADMA-04); for anyone else the server says 403.
+  const mayOpen = useSession().can({ anyOf: ["tenant.settings"], where: "all" });
+  const progress = useProgress({ enabled: mayOpen });
   const data = progress.data;
   if (!data || data.finished !== false) return null;
   const done = (data.steps ?? []).filter((s) => s.status !== "PENDING").length;

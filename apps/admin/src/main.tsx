@@ -11,6 +11,7 @@ import { reportUncaughtError, startErrorReporting } from "./errorReporting";
 import "./i18n";
 import { AuthProvider, useAuth, type Auth, type AuthState } from "./auth/AuthProvider";
 import { sessionFrom, SessionContext } from "./session";
+import { RouteError } from "./shell/RouteError";
 import { routeTree } from "./routeTree.gen";
 import "./styles.css";
 
@@ -33,6 +34,8 @@ const router = createRouter({
   context: { queryClient, auth: undefined as unknown as Auth },
   // Loaders read through the QueryClient, so the router keeps no cache of its own.
   defaultPreloadStaleTime: 0,
+  // "Not for you" for a page the person's role doesn't include (ADMA-04).
+  defaultErrorComponent: RouteError,
   scrollRestoration: true,
 });
 

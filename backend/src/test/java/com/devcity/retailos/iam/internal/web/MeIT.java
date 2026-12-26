@@ -78,6 +78,33 @@ class MeIT extends WebIntegrationTest {
   }
 
   @Test
+  void itListsTheRolesAndWhereEachPermissionHolds() throws Exception {
+    UUID person = person("Dilini Perera", kandy, "sale.create", "report.view");
+    shop.grant(person, shop.role("Back office", "report.view", "user.manage"), null);
+
+    JsonNode me = json(get(tokenFor(person), null), 200);
+
+    // By name: "Back office" for every branch, then person()'s own "Role …" in Kandy.
+    JsonNode backOffice = me.get("roles").get(0);
+    JsonNode inKandy = me.get("roles").get(1);
+    assertThat(me.get("roles")).hasSize(2);
+    assertThat(backOffice.get("name").asString()).isEqualTo("Back office");
+    assertThat(backOffice.path("branchId").isNull() || backOffice.path("branchId").isMissingNode())
+        .isTrue();
+    assertThat(inKandy.get("name").asString()).startsWith("Role ");
+    assertThat(inKandy.get("branchId").asString()).isEqualTo(kandy.toString());
+    assertThat(me.get("permissions").valueStream().map(p -> p.get("permission").asString()))
+        .containsExactly("report.view", "sale.create", "user.manage");
+    JsonNode saleCreate = me.get("permissions").get(1);
+    assertThat(saleCreate.get("allBranches").asBoolean()).isFalse();
+    assertThat(saleCreate.get("branchIds").valueStream().map(JsonNode::asString))
+        .containsExactly(kandy.toString());
+    assertThat(me.get("permissions").get(0).get("allBranches").asBoolean())
+        .as("report.view: in Kandy and for every branch, so every branch")
+        .isTrue();
+  }
+
+  @Test
   void aRoleForEveryBranchSeesThemAllInCodeOrder() throws Exception {
     UUID manager = person("Malini Perera", null, "user.manage");
 
