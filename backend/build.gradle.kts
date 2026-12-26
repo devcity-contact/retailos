@@ -91,6 +91,17 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 
     openApiDiff(libs.openapi.diff.cli)
+    // Newer versions of what openapi-diff brings, so the dependency scan (SET-11) finds no known
+    // vulnerabilities in it either. Only this tool's classpath: none of it reaches the application.
+    // Targeted, not Spring Boot's BOM, which would also move its javax-era APIs to jakarta ones.
+    openApiDiff(platform(libs.openapi.diff.jackson.bom))
+    constraints {
+        openApiDiff(libs.openapi.diff.logback.classic)
+        openApiDiff(libs.openapi.diff.logback.core)
+        openApiDiff(libs.openapi.diff.guava)
+        openApiDiff(libs.openapi.diff.commons.configuration2)
+        openApiDiff(libs.openapi.diff.rhino)
+    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
