@@ -3,9 +3,9 @@
 // already hides such pages; this covers a typed or shared link. The server still checks every
 // request, so this is for the person's sake, never the protection.
 import type { Auth } from "./AuthProvider";
-import { ForbiddenError, meets, type Requirement } from "./permissions";
+import { ForbiddenError, meets, type Needs } from "./permissions";
 
-export function requirePermission(auth: Auth, requirement: Requirement): void {
+export function requirePermission(auth: Auth, needs: Needs): void {
   const held = auth.state.status === "signedIn" ? auth.state.profile.permissions : [];
-  if (!meets(held, requirement)) throw new ForbiddenError(requirement);
+  if (!meets(held, needs)) throw new ForbiddenError(needs);
 }

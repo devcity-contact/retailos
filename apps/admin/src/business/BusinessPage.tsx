@@ -1,7 +1,6 @@
 // A-80 Business profile (ADMA-05, ../Doc/ui-screens.html; prototype #business): the shop's name,
 // address, phone and VAT number, which receipts and tax invoices print; its logo; its plan with
 // what it allows and what is used; the industry modules; and the region, which can't change.
-import { ApiError } from "@retailos/api-client";
 import { useTranslation } from "@retailos/i18n";
 import {
   Button,
@@ -18,6 +17,7 @@ import { ImageUp } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { keys, saveTenant, useTenant, type Tenant } from "../onboarding/api";
+import { problemText } from "../problems";
 import { useSession } from "../session";
 import {
   LOGO_MAX_BYTES,
@@ -335,13 +335,6 @@ function LogoCard({ tenant }: { tenant: Tenant }) {
       <Note>{t("admin.business.logoHint")}</Note>
     </Card>
   );
-}
-
-/** A refusal's words: a field error's message, or the problem's title and detail. */
-function problemText(failure: unknown): string | null {
-  if (!(failure instanceof ApiError)) return null;
-  const { problem } = failure;
-  return problem.errors[0]?.message ?? [problem.title, problem.detail].filter(Boolean).join(": ");
 }
 
 // ---- Industry modules ----------------------------------------------------------------------------

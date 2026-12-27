@@ -35,20 +35,35 @@ export interface Requirement {
   where?: Where;
 }
 
-export function meets(held: readonly HeldPermission[], requirement: Requirement | undefined) {
+/**
+ * A requirement, or a list meeting any one of which is enough: e.g. A-81 is for someone with
+ * tenant.settings in every branch or device.manage in some branch, as GET /api/v1/branches checks.
+ */
+export type Needs = Requirement | readonly Requirement[];
+
+const listOf = (needs: Needs): readonly Requirement[] => ("anyOf" in needs ? [needs] : needs);
+
+export function meets(held: readonly HeldPermission[], needs: Needs | undefined) {
   return (
-    !requirement ||
-    requirement.anyOf.some((permission) => holds(held, permission, requirement.where ?? "any"))
+    !needs ||
+    listOf(needs).some((requirement) =>
+      requirement.anyOf.some((permission) => holds(held, permission, requirement.where ?? "any")),
+    )
   );
+}
+
+/** The permissions a need names, each once, for "Needs … or …". */
+export function permissionsOf(needs: Needs): Permission[] {
+  return [...new Set(listOf(needs).flatMap((requirement) => requirement.anyOf))];
 }
 
 /** Thrown by a page someone may not use (requirePermission); the router shows "Not for you". */
 export class ForbiddenError extends Error {
-  readonly requirement: Requirement;
+  readonly needs: Needs;
 
-  constructor(requirement: Requirement) {
-    super(`Needs ${requirement.anyOf.join(" or ")}`);
+  constructor(needs: Needs) {
+    super(`Needs ${permissionsOf(needs).join(" or ")}`);
     this.name = "ForbiddenError";
-    this.requirement = requirement;
+    this.needs = needs;
   }
 }

@@ -196,6 +196,10 @@ export async function fakeApi(
           body: { title: "Not found", status: 404, code: "REQ-001" },
         });
       case "/api/v1/branches":
+        if (request.method() === "POST") {
+          const added = { id: "b-2", version: 0, ...(request.postDataJSON() as object) };
+          return answer(route, { status: 201, body: added });
+        }
         return answer(route, { status: 200, body: [branch] });
       case "/api/v1/branches/b-1":
         branch = { ...branch, ...(request.postDataJSON() as object), version: branch.version + 1 };
@@ -212,6 +216,16 @@ export async function fakeApi(
           return answer(route, { status: 201, body: register });
         }
         return answer(route, { status: 200, body: registers });
+      case "/api/v1/registers/r-1": {
+        const at = registers.findIndex((r) => (r as { id: string }).id === "r-1");
+        const before = registers[at] as { version: number };
+        registers[at] = {
+          ...before,
+          ...(request.postDataJSON() as object),
+          version: before.version + 1,
+        };
+        return answer(route, { status: 200, body: registers[at] });
+      }
       case "/api/v1/registers/r-1/enrollment-codes":
         return answer(route, {
           status: 201,

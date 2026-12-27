@@ -2,7 +2,7 @@
 // BranchPermissionEvaluator, "any" branch, "all" of them, or one.
 import { describe, expect, it } from "vitest";
 import { requirePermission } from "./guard";
-import { ForbiddenError, holds, meets, type HeldPermission } from "./permissions";
+import { ForbiddenError, holds, meets, permissionsOf, type HeldPermission } from "./permissions";
 import { fakeAuth, profileWith, sampleProfile } from "./testing";
 
 const KANDY = "0193f6c2-0000-7000-8000-0000000000b2";
@@ -36,6 +36,16 @@ describe("meets", () => {
     expect(meets(held, { anyOf: ["audit.view", "user.manage"] })).toBe(true);
     expect(meets(held, { anyOf: ["audit.view", "user.manage"], where: "all" })).toBe(false);
     expect(meets(held, undefined)).toBe(true);
+  });
+
+  it("takes a list as any one of its requirements (A-81)", () => {
+    const branchesPage = [
+      { anyOf: ["device.manage"] },
+      { anyOf: ["user.manage"], where: "all" },
+    ] as const;
+    expect(meets(held, branchesPage)).toBe(false);
+    expect(meets(held, [...branchesPage, { anyOf: ["tenant.settings"], where: "all" }])).toBe(true);
+    expect(permissionsOf(branchesPage)).toEqual(["device.manage", "user.manage"]);
   });
 });
 

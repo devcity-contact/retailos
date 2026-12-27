@@ -4,7 +4,7 @@
 import { useTranslation } from "@retailos/i18n";
 import { ErrorComponent, Link, useMatch, type ErrorComponentProps } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
-import { ForbiddenError } from "../auth/permissions";
+import { ForbiddenError, permissionsOf } from "../auth/permissions";
 
 export function RouteError({ error, ...props }: ErrorComponentProps) {
   if (error instanceof ForbiddenError) return <Forbidden error={error} />;
@@ -25,7 +25,7 @@ function Forbidden({ error }: { error: ForbiddenError }) {
       <p className="text-sm text-fg-muted">{t("admin.forbidden.lead")}</p>
       <p className="text-xs text-fg-muted">
         {t("admin.forbidden.needs")}{" "}
-        {error.requirement.anyOf.map((permission, index) => (
+        {permissionsOf(error.needs).map((permission, index) => (
           <span key={permission}>
             {index > 0 && ` ${t("admin.forbidden.or")} `}
             <code className="font-mono text-fg">{permission}</code>
