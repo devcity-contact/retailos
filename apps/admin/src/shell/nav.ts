@@ -134,7 +134,13 @@ export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
     items: [
       { key: "suppliers", icon: Store, screen: "A-48", needs: { anyOf: ["stock.receive"] } },
       { key: "pricing", icon: Tag, screen: "A-30", needs: { anyOf: ["price.edit"] } },
-      { key: "staff", icon: UserCog, screen: "A-82", needs: { anyOf: ["user.manage"] } },
+      {
+        key: "staff",
+        icon: UserCog,
+        screen: "A-82",
+        to: "/settings/users",
+        needs: { anyOf: ["user.manage"] },
+      },
     ],
   },
   {

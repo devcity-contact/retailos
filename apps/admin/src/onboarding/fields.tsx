@@ -59,23 +59,32 @@ export function SelectField({
   value,
   onChange,
   children,
+  hideLabel = false,
+  disabled = false,
 }: {
   label: ReactNode;
   value: string;
   onChange: (value: string) => void;
   children: ReactNode;
+  /** The label for screen readers only, where a row's heading already says it (A-82). */
+  hideLabel?: boolean;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium text-fg-muted">
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label
+        htmlFor={id}
+        className={cx("text-[13px] font-medium text-fg-muted", hideLabel && "sr-only")}
+      >
         {label}
       </label>
       <select
         id={id}
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className="h-11 rounded-control border border-border bg-surface px-3 text-[15px] text-fg outline-none focus:border-2 focus:border-primary focus:px-[11px]"
+        className="h-11 rounded-control border border-border bg-surface px-3 text-[15px] text-fg outline-none focus:border-2 focus:border-primary focus:px-[11px] disabled:bg-subtle disabled:text-fg-muted"
       >
         {children}
       </select>
