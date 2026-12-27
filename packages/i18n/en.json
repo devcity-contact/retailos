@@ -303,7 +303,7 @@
       "branchSaved": "Branch saved",
       "registers": "Registers",
       "noRegisters": "No registers yet. Add one, then enroll a device on it with a one-time code.",
-      "devicesLater": "Which device each register uses, whether it is online, and locking a lost one come with the Devices page.",
+      "devicesLater": "Which device each register uses, whether it is online, and locking a lost one are on the Devices page.",
       "active": "Active",
       "off": "Off",
       "enrollmentCode": "Enrollment code",
@@ -322,7 +322,8 @@
       "enrollStep1": "Install RetailOS Register on the Windows PC or Android tablet.",
       "enrollStep2": "Choose Enroll this device and type the code, or scan it.",
       "enrollStep3": "The register downloads products, prices and staff, then is ready to sell.",
-      "done": "Done"
+      "done": "Done",
+      "toDevices": "Open Devices"
     },
     "staff": {
       "tabs": "Staff pages",
@@ -392,6 +393,83 @@
         "ADMIN": "Administration"
       },
       "pinDigits": "Use 4 to 6 digits"
+    },
+    "devices": {
+      "title": "Devices",
+      "toBranches": "Branches & registers",
+      "registers_one": "{{count}} register",
+      "registers_other": "{{count}} registers",
+      "show": "Show",
+      "none": "No device is enrolled yet. Add a register in Branches and enroll a device on it with its code.",
+      "noneHere": "None right now.",
+      "helpMeans": "Needs help: locked, offline over a day, offline with sales waiting, items it stopped retrying, an app older than the server supports, or a clock more than 5 minutes off.",
+      "device": "A device",
+      "choose": "Choose a register to see its checks.",
+      "locked": "Locked",
+      "needsHelp": "Needs help",
+      "online": "Online",
+      "offline": "Offline",
+      "now": "in touch now",
+      "seen": "seen {{when}}",
+      "waiting_one": "{{count}} sale waiting",
+      "waiting_other": "{{count}} sales waiting",
+      "offlineSince": "Offline · last seen {{when}}",
+      "blockedItems_one": "{{count}} item: support will look",
+      "blockedItems_other": "{{count}} items: support will look",
+      "mustUpdate": "{{version}} · must update",
+      "fast_one": "{{count}} minute fast",
+      "fast_other": "{{count}} minutes fast",
+      "slow_one": "{{count}} minute slow",
+      "slow_other": "{{count}} minutes slow",
+      "clockRight": "Correct",
+      "noContact": "No heartbeat yet: the register reports in every few minutes once it is running.",
+      "offlineLong_one": "Offline since {{when}}. {{count}} sale is saved on it and will sync when it reconnects. Call the branch to check the network.",
+      "offlineLong_other": "Offline since {{when}}. {{count}} sales are saved on it and will sync when it reconnects. Call the branch to check the network.",
+      "clockOff": "Its clock is more than 5 minutes off, so its sales are flagged for review. Turn on automatic time on the device.",
+      "blockedHelp": "Some items on it stopped retrying. DevCity support can see them; call support if they don't clear.",
+      "freeDisk": "Free disk",
+      "gb": "{{count}} GB",
+      "lastPush": "Last sales sent",
+      "lastPull": "Last data received",
+      "enrolled": "Enrolled",
+      "recent": "Recent contacts",
+      "when": "When",
+      "lock": "Lock device",
+      "unlock": "Unlock",
+      "lockAsk": "Lock {{name}}?",
+      "unlockAsk": "Unlock {{name}}?",
+      "lockLead": "It stops at once: its sign-ins are refused from their next request, and it stops selling at its next contact. Sales already made on it are never lost.",
+      "unlockLead": "It works again from its next contact.",
+      "reason": "Reason",
+      "reasonHint": "Kept in the audit log.",
+      "lockExample": "e.g. tablet stolen",
+      "unlockExample": "e.g. found in the stock room",
+      "lockedToast": "{{name}} locked",
+      "unlockedToast": "{{name}} unlocked",
+      "filter": {
+        "all": "All",
+        "help": "Needs help · {{count}}",
+        "offline": "Offline",
+        "old": "Old version"
+      },
+      "platform": {
+        "WINDOWS": "Windows",
+        "ANDROID": "Android"
+      },
+      "check": {
+        "connection": "Connection",
+        "waiting": "Sales waiting to sync",
+        "blocked": "Blocked items",
+        "version": "App version",
+        "clock": "Clock",
+        "printer": "Printer"
+      },
+      "printer": {
+        "OK": "Ready",
+        "PAPER_LOW": "Paper low",
+        "OFFLINE": "Not connected",
+        "NONE": "No printer"
+      }
     }
   },
   "form": {

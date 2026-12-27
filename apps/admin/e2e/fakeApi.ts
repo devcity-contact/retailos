@@ -95,6 +95,18 @@ export async function fakeApi(
   let tenant = { name: "Galle Fort Books", enabledModules: [] as string[], version: 0 };
   let branch = { id: "b-1", code: "GAL01", name: "Galle Fort", version: 0 };
   const registers: object[] = [];
+  const device = {
+    id: "dev-1",
+    branchId: "b-1",
+    registerCode: "R01",
+    platform: "WINDOWS",
+    status: "ACTIVE",
+    appVersion: "1.6.0",
+    online: true,
+    lastSeenAt: new Date().toISOString(),
+    attention: [] as string[],
+    lastHeartbeat: { queueDepth: 0, blockedItems: 0, printerStatus: "OK" },
+  };
   const users: object[] = [
     {
       id: PROFILE.id,
@@ -269,6 +281,13 @@ export async function fakeApi(
         }
         return answer(route, { status: 200, body: { items: users, last: true } });
       case "/api/v1/users/u-2/pin":
+        return answer(route, { status: 204 });
+      case "/api/v1/devices":
+        return answer(route, { status: 200, body: [device] });
+      case "/api/v1/devices/dev-1":
+        return answer(route, { status: 200, body: { device, recentHeartbeats: [] } });
+      case "/api/v1/devices/dev-1/lock":
+        Object.assign(device, { status: "LOCKED", online: false, attention: ["LOCKED"] });
         return answer(route, { status: 204 });
       case "/api/v1/permissions":
         return answer(route, {

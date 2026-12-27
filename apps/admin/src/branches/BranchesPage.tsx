@@ -18,6 +18,7 @@ import {
   useZodForm,
 } from "@retailos/ui";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { Lock, Monitor, Plus } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
@@ -326,6 +327,7 @@ function RegistersCard({ branch }: { branch: Branch }) {
     code: EnrollmentCode;
   } | null>(null);
   const [error, showError, clearError] = useProblem();
+  const mayManageDevices = useSession().can({ anyOf: ["device.manage"] });
 
   async function enroll(register: Register) {
     clearError();
@@ -370,7 +372,14 @@ function RegistersCard({ branch }: { branch: Branch }) {
         </ul>
       )}
       <Problem error={error} />
-      <Note>{t("admin.branches.devicesLater")}</Note>
+      <Note>
+        {t("admin.branches.devicesLater")}{" "}
+        {mayManageDevices && (
+          <Link to="/settings/devices" className="font-semibold text-primary-text hover:underline">
+            {t("admin.branches.toDevices")}
+          </Link>
+        )}
+      </Note>
       {enrolling && (
         <EnrollmentDialog
           name={`${branch.code}-${enrolling.register.code}`}
