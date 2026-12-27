@@ -95,6 +95,16 @@ export async function fakeApi(
   let tenant = { name: "Galle Fort Books", enabledModules: [] as string[], version: 0 };
   let branch = { id: "b-1", code: "GAL01", name: "Galle Fort", version: 0 };
   const registers: object[] = [];
+  const users: object[] = [
+    {
+      id: PROFILE.id,
+      fullName: PROFILE.fullName,
+      email: PROFILE.email,
+      status: "ACTIVE",
+      roles: [{ roleId: "role-owner", roleName: "Owner" }],
+      version: 0,
+    },
+  ];
   const origin = new URL(page.url() === "about:blank" ? "http://localhost:4173" : page.url())
     .origin;
   const cors = {
@@ -239,12 +249,35 @@ export async function fakeApi(
         return answer(route, {
           status: 200,
           body: [
-            { id: "role-owner", name: "Owner" },
-            { id: "role-manager", name: "Manager" },
+            { id: "role-owner", name: "Owner", builtIn: true, permissions: ["user.manage"] },
+            { id: "role-manager", name: "Manager", builtIn: true, permissions: ["sale.create"] },
           ],
         });
       case "/api/v1/users":
-        return answer(route, { status: 201, body: { id: "u-2" } });
+        if (request.method() === "POST") {
+          const body = request.postDataJSON() as { fullName: string; email?: string };
+          const added = {
+            id: "u-2",
+            fullName: body.fullName,
+            ...(body.email ? { email: body.email } : {}),
+            status: body.email ? "INVITED" : "ACTIVE",
+            roles: [{ roleId: "role-manager", roleName: "Manager" }],
+            version: 0,
+          };
+          users.push(added);
+          return answer(route, { status: 201, body: added });
+        }
+        return answer(route, { status: 200, body: { items: users, last: true } });
+      case "/api/v1/users/u-2/pin":
+        return answer(route, { status: 204 });
+      case "/api/v1/permissions":
+        return answer(route, {
+          status: 200,
+          body: [
+            { key: "sale.create", area: "SALES", description: "Sell at the till" },
+            { key: "user.manage", area: "ADMIN", description: "Manage staff" },
+          ],
+        });
       case "/api/v1/auth/mfa/setup":
         return answer(route, {
           status: 200,

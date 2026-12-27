@@ -10,7 +10,6 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
-  errorReference,
   Form,
   FormError,
   FormSubmit,
@@ -20,13 +19,13 @@ import {
 } from "@retailos/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Lock, Monitor, Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import { QrCode } from "../auth/QrCode";
 import { usePlan, planKey } from "../business/api";
 import { keys, useBranches, type Branch } from "../onboarding/api";
-import { problemText } from "../problems";
 import { useSession } from "../session";
+import { Card, Note, Problem, useProblem } from "../shell/page";
 import {
   addBranch,
   addRegister,
@@ -68,65 +67,6 @@ export function BranchesPage() {
       )}
     </div>
   );
-}
-
-function Card({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  const id = `card-${title.replace(/\W+/g, "-").toLowerCase()}`;
-  return (
-    <section
-      aria-labelledby={id}
-      className="flex flex-col gap-4 rounded-card border border-divider bg-surface p-5 shadow-card md:p-6"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={id} className="text-base font-semibold text-fg">
-          {title}
-        </h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Note({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-fg-muted">{children}</p>;
-}
-
-/** An action's refusal, with the request id to quote to support (OBS-02). */
-function Problem({ error }: { error: { text: string; reference?: string } | null }) {
-  const { t } = useTranslation();
-  if (!error) return null;
-  return (
-    <p role="alert" className="text-sm font-semibold text-error-text">
-      {error.text}
-      {error.reference && (
-        <span className="block text-xs font-normal text-fg-muted">
-          {t("form.reference", { id: error.reference })}
-        </span>
-      )}
-    </p>
-  );
-}
-
-function useProblem() {
-  const { t } = useTranslation();
-  const [error, setError] = useState<{ text: string; reference?: string } | null>(null);
-  const show = (failure: unknown) => {
-    const reference = errorReference(failure);
-    setError({
-      text: problemText(failure) ?? t("form.unexpected"),
-      ...(reference ? { reference } : {}),
-    });
-  };
-  return [error, show, () => setError(null)] as const;
 }
 
 /** Codes are capitals; people type them in any case. */

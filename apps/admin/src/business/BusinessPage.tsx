@@ -14,11 +14,12 @@ import {
 } from "@retailos/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { ImageUp } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { z } from "zod";
 import { keys, saveTenant, useTenant, type Tenant } from "../onboarding/api";
 import { problemText } from "../problems";
 import { useSession } from "../session";
+import { Card, Note } from "../shell/page";
 import {
   LOGO_MAX_BYTES,
   LOGO_TYPES,
@@ -54,25 +55,6 @@ export function BusinessPage() {
       </div>
     </div>
   );
-}
-
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  const id = `card-${title.replace(/\W+/g, "-").toLowerCase()}`;
-  return (
-    <section
-      aria-labelledby={id}
-      className="flex flex-col gap-4 rounded-card border border-divider bg-surface p-5 shadow-card md:p-6"
-    >
-      <h2 id={id} className="text-base font-semibold text-fg">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function Note({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-fg-muted">{children}</p>;
 }
 
 // ---- Company -------------------------------------------------------------------------------------
