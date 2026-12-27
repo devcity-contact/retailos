@@ -2,7 +2,7 @@
 // /api/v1/me (ADMA-01, auth/AuthProvider). Roles and permissions join with ADMA-04. Nothing here is
 // a permission check: the server checks every request (../Doc/security.html).
 import { createContext, useContext } from "react";
-import { meets, type HeldPermission, type Requirement } from "./auth/permissions";
+import { meets, type HeldPermission, type Needs } from "./auth/permissions";
 import type { Profile } from "./auth/session";
 
 export interface Branch {
@@ -17,7 +17,7 @@ export interface Session {
   branches: Branch[];
   permissions: HeldPermission[];
   /** Whether they may use what needs this (ADMA-04); the server still checks every request. */
-  can: (requirement: Requirement | undefined) => boolean;
+  can: (needs: Needs | undefined) => boolean;
   /** Signs out on the server and here, then shows sign-in. */
   signOut: () => void;
 }
@@ -32,7 +32,7 @@ export function sessionFrom(profile: Profile, signOut: () => void): Session {
     },
     branches: profile.branches.map(({ code, name }) => ({ code, name })),
     permissions: profile.permissions,
-    can: (requirement) => meets(profile.permissions, requirement),
+    can: (needs) => meets(profile.permissions, needs),
     signOut,
   };
 }
@@ -57,7 +57,7 @@ export function sessionWith(...permissions: string[]): Session {
   return {
     ...sampleSession,
     permissions: held,
-    can: (requirement) => meets(held, requirement),
+    can: (needs) => meets(held, needs),
   };
 }
 

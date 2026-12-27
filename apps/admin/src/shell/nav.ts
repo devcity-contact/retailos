@@ -4,7 +4,7 @@
 // An item without `to` is a screen not built yet: it shows, dimmed, until its task adds the route.
 // Each item shows only to someone holding what it `needs` (ADMA-04, ../Doc/ui-screens.html#menu-access).
 import type { LinkProps } from "@tanstack/react-router";
-import type { Requirement } from "../auth/permissions";
+import type { Needs } from "../auth/permissions";
 import {
   Building2,
   CalendarClock,
@@ -62,8 +62,14 @@ export interface NavItem {
    * branch unless `where` says. None: everyone signed in. The page itself checks again
    * (requirePermission), and the server checks every request.
    */
-  needs?: Requirement;
+  needs?: Needs;
 }
+
+/** A-81: whoever may list the branches (GET /api/v1/branches). */
+export const BRANCHES_PAGE: Needs = [
+  { anyOf: ["tenant.settings"], where: "all" },
+  { anyOf: ["device.manage"] },
+];
 
 export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
   {
@@ -145,7 +151,8 @@ export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
         key: "branches",
         icon: MonitorSmartphone,
         screen: "A-81",
-        needs: { anyOf: ["tenant.settings", "device.manage"] },
+        to: "/settings/branches",
+        needs: BRANCHES_PAGE,
       },
       {
         key: "receipts",

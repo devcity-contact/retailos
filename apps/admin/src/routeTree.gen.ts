@@ -21,6 +21,7 @@ import { Route as AuthMfaRouteImport } from './routes/_auth/mfa'
 import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password'
 import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
 import { Route as DevUiRouteImport } from './routes/dev/ui'
+import { Route as AppSettingsBranchesRouteImport } from './routes/_app/settings/branches'
 import { Route as AppSettingsBusinessRouteImport } from './routes/_app/settings/business'
 
 const AppRoute = AppRouteImport.update({
@@ -81,6 +82,11 @@ const DevUiRoute = DevUiRouteImport.update({
   path: '/dev/ui',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppSettingsBranchesRoute = AppSettingsBranchesRouteImport.update({
+  id: '/settings/branches',
+  path: '/settings/branches',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsBusinessRoute = AppSettingsBusinessRouteImport.update({
   id: '/settings/business',
   path: '/settings/business',
@@ -98,6 +104,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
+  '/settings/branches': typeof AppSettingsBranchesRoute
   '/settings/business': typeof AppSettingsBusinessRoute
 }
 export interface FileRoutesByTo {
@@ -111,6 +118,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
+  '/settings/branches': typeof AppSettingsBranchesRoute
   '/settings/business': typeof AppSettingsBusinessRoute
 }
 export interface FileRoutesById {
@@ -127,6 +135,7 @@ export interface FileRoutesById {
   '/_auth/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/settings/branches': typeof AppSettingsBranchesRoute
   '/_app/settings/business': typeof AppSettingsBusinessRoute
 }
 export interface FileRouteTypes {
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/dev/ui'
+    | '/settings/branches'
     | '/settings/business'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -155,6 +165,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/dev/ui'
+    | '/settings/branches'
     | '/settings/business'
   id:
     | '__root__'
@@ -170,6 +181,7 @@ export interface FileRouteTypes {
     | '/_auth/signup'
     | '/dev/ui'
     | '/_app/'
+    | '/_app/settings/branches'
     | '/_app/settings/business'
   fileRoutesById: FileRoutesById
 }
@@ -266,6 +278,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevUiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/settings/branches': {
+      id: '/_app/settings/branches'
+      path: '/settings/branches'
+      fullPath: '/settings/branches'
+      preLoaderRoute: typeof AppSettingsBranchesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/business': {
       id: '/_app/settings/business'
       path: '/settings/business'
@@ -278,11 +297,13 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
+  AppSettingsBranchesRoute: typeof AppSettingsBranchesRoute
   AppSettingsBusinessRoute: typeof AppSettingsBusinessRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
+  AppSettingsBranchesRoute: AppSettingsBranchesRoute,
   AppSettingsBusinessRoute: AppSettingsBusinessRoute,
 }
 

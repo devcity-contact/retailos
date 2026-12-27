@@ -2,9 +2,10 @@
 import { ToastProvider } from "@retailos/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { meets } from "../auth/permissions";
 import { fakeAuth } from "../auth/testing";
 import { routeTree } from "../routeTree.gen";
 import { sampleSession, SessionContext, sessionWith, type Session } from "../session";
@@ -100,15 +101,25 @@ describe("sidebar by permissions (ADMA-04)", () => {
   });
 
   it("shows the shop-wide pages only to someone with the permission in every branch", async () => {
-    const kandyOnly: Session = {
-      ...sampleSession,
-      can: (needs) => !needs || (needs.where !== "all" && needs.anyOf.includes("tenant.settings")),
+    const inKandy = (...permissions: string[]): Session => {
+      const held = permissions.map((permission) => ({
+        permission,
+        allBranches: false,
+        branchIds: ["0193f6c2-0000-7000-8000-0000000000b2"],
+      }));
+      return { ...sampleSession, permissions: held, can: (needs) => meets(held, needs) };
     };
-    await renderApp("/", kandyOnly);
+    await renderApp("/", inKandy("tenant.settings"));
 
-    expect(within(sidebar()).getByText("Branches")).toBeInTheDocument();
     expect(within(sidebar()).queryByText("Business")).toBeNull();
     expect(within(sidebar()).queryByText("Receipts")).toBeNull();
+    expect(within(sidebar()).queryByText("Branches")).toBeNull();
+    cleanup();
+
+    // A branch manager's devices: Branches lists only the branches they manage (A-81).
+    await renderApp("/", inKandy("tenant.settings", "device.manage"));
+    expect(within(sidebar()).getByText("Branches")).toBeInTheDocument();
+    expect(within(sidebar()).queryByText("Business")).toBeNull();
   });
 
   it("shows a cashier only the dashboard", async () => {
