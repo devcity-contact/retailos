@@ -194,7 +194,8 @@ class ApiSecurityConfiguration {
               ((Number) jwt.getClaims().get("ver")).intValue(),
               jwt.getId(),
               AccessTokens.TWO_STEP_SETUP_SCOPE.equals(
-                  jwt.getClaimAsString(AccessTokens.SCOPE_CLAIM)));
+                  jwt.getClaimAsString(AccessTokens.SCOPE_CLAIM)),
+              optionalId(jwt, "sid"));
     } catch (RuntimeException malformed) {
       throw new InvalidBearerTokenException("The access token's claims are not as issued");
     }

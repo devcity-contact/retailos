@@ -142,4 +142,40 @@ public class SignInRepository {
         .param("user", userId)
         .update();
   }
+
+  /**
+   * The hash of the active person's password, in the current shop; empty without one (PIN only).
+   */
+  public Optional<String> passwordHash(UUID userId) {
+    return jdbc.sql(
+            "select password_hash from app_user where tenant_id = "
+                + CURRENT_SHOP
+                + " and id = :user and active and archived_at is null and password_hash is not"
+                + " null")
+        .param("user", userId)
+        .query(String.class)
+        .optional();
+  }
+
+  /** The language the person chose (en, si or ta), in the current shop; empty until they choose. */
+  public Optional<String> language(UUID userId) {
+    return jdbc.sql(
+            "select language from app_user where tenant_id = "
+                + CURRENT_SHOP
+                + " and id = :user and language is not null")
+        .param("user", userId)
+        .query(String.class)
+        .optional();
+  }
+
+  /** Keeps the language the person chose (ADMA-11). */
+  public void setLanguage(UUID userId, String language) {
+    jdbc.sql(
+            "update app_user set language = :language where tenant_id = "
+                + CURRENT_SHOP
+                + " and id = :user")
+        .param("language", language)
+        .param("user", userId)
+        .update();
+  }
 }

@@ -340,6 +340,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["chooseLanguage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changePassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["endSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/onboarding": {
         parameters: {
             query?: never;
@@ -843,6 +907,9 @@ export interface components {
             x?: string;
             y?: string;
         };
+        LanguageChoice: {
+            language: string;
+        };
         LimitView: {
             /** Format: int32 */
             allowed?: number;
@@ -867,10 +934,13 @@ export interface components {
             fullName?: string;
             /** Format: uuid */
             id?: string;
+            language?: string;
             permissions?: components["schemas"]["MyPermissionView"][];
             roles?: components["schemas"]["MyRoleView"][];
             /** Format: uuid */
             tenantId?: string;
+            twoStepEnabled?: boolean;
+            twoStepRequired?: boolean;
         };
         ModuleChange: {
             enabled: boolean;
@@ -923,6 +993,10 @@ export interface components {
             items?: components["schemas"]["UserAccountView"][];
             last?: boolean;
             nextCursor?: string;
+        };
+        PasswordChange: {
+            currentPassword: string;
+            newPassword: string;
         };
         PermissionView: {
             /** @enum {string} */
@@ -1116,6 +1190,16 @@ export interface components {
             permissions?: ("sale.create" | "sale.discount.within_limit" | "sale.discount.override" | "sale.void_open" | "refund.create.within_limit" | "refund.create.above_limit" | "price.override_at_till" | "cash.drawer.no_sale" | "shift.open_close" | "shift.review_variance" | "exception.resolve" | "stock.receive" | "stock.adjust" | "batch.block" | "catalog.edit" | "price.edit" | "customer.edit" | "customer.credit.manage" | "report.view" | "report.view_profit" | "tax.documents.view" | "tax.documents.issue" | "user.manage" | "device.manage" | "tenant.settings" | "tenant.modules" | "audit.view")[];
             /** Format: int64 */
             version?: number;
+        };
+        SessionView: {
+            current?: boolean;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            userAgent?: string;
         };
         SettingsChange: {
             footer?: string;
@@ -1318,7 +1402,9 @@ export interface operations {
     login: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "User-Agent"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1541,6 +1627,7 @@ export interface operations {
             query?: never;
             header?: {
                 Origin?: string;
+                "User-Agent"?: string;
             };
             path?: never;
             cookie?: {
@@ -1945,6 +2032,126 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MeView"];
                 };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    chooseLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageChoice"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"][];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    endSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed: Problem Details (RFC 9457). */
             default: {

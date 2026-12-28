@@ -252,6 +252,18 @@ class TenantIsolationIT extends WebIntegrationTest {
               "POST /api/v1/auth/mfa/setup", "own account: the token's user in the token's shop"),
           Map.entry("GET /api/v1/me", "meAnotherShopsTokenSeesNothingOfThisShopsPerson"),
           Map.entry(
+              "PUT /api/v1/me/password",
+              "own account: the token's user in the token's shop (MyAccountIT)"),
+          Map.entry(
+              "PUT /api/v1/me/language",
+              "own account: the token's user in the token's shop (MyAccountIT)"),
+          Map.entry(
+              "GET /api/v1/me/sessions",
+              "refreshTokensAnotherShopCanNeitherFindNorRevokeThisShops"),
+          Map.entry(
+              "DELETE /api/v1/me/sessions/{id}",
+              "refreshTokensAnotherShopCanNeitherFindNorRevokeThisShops"),
+          Map.entry(
               "POST /api/v1/auth/password-reset",
               "public: always 202; the link goes only to the e-mail's own account"
                   + " (PasswordResetIT)"),
@@ -599,9 +611,26 @@ class TenantIsolationIT extends WebIntegrationTest {
         asApp(
             grocer,
             db -> refreshTokens.revokeFamily(family, Instant.parse("2026-12-15T00:00:00Z")));
+    // ADMA-11: the person's sign-ins, as their own account lists and ends them.
+    List<?> sessions = asApp(grocer, db -> refreshTokens.sessions(pharmacyManager, Instant.now()));
+    int ended =
+        asApp(
+            grocer,
+            db ->
+                refreshTokens.revokeFamilyOf(
+                    pharmacyManager, family, Instant.parse("2026-12-15T00:00:00Z")));
+    int others =
+        asApp(
+            grocer,
+            db ->
+                refreshTokens.revokeAllOfBut(
+                    pharmacyManager, UUID.randomUUID(), Instant.parse("2026-12-15T00:00:00Z")));
 
     assertThat(found).isEmpty();
     assertThat(revoked).isZero();
+    assertThat(sessions).isEmpty();
+    assertThat(ended).isZero();
+    assertThat(others).isZero();
   }
 
   @Test

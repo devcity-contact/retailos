@@ -62,6 +62,23 @@ public class SessionService {
     }
   }
 
+  /**
+   * A new sign-in's first refresh token.
+   *
+   * @param refreshToken the token, for the cookie
+   * @param sessionId its family: the sign-in, as the access token's {@code sid} (ADMA-11)
+   */
+  public record Started(String refreshToken, UUID sessionId) {
+
+    @Override
+    public String toString() {
+      return "Started[" + sessionId + "]";
+    }
+  }
+
+  /** At most this much of the browser's User-Agent is kept (refresh_token.user_agent). */
+  static final int USER_AGENT_LENGTH = 300;
+
   private final RefreshTokenRepository refreshTokens;
   private final SignInRepository people;
   private final TwoStepService twoStep;
@@ -95,8 +112,18 @@ public class SessionService {
    * The first refresh token of a new sign-in. Runs in the sign-in's transaction, as the person's
    * shop.
    */
-  public String start(UUID tenantId, UUID userId) {
-    return issue(tenantId, userId, Ids.newId());
+  public Started start(UUID tenantId, UUID userId) {
+    return start(tenantId, userId, null);
+  }
+
+  /**
+   * The first refresh token of a new sign-in from this browser.
+   *
+   * @param userAgent the browser's User-Agent as it sent it, or null; only to list sign-ins (A-90)
+   */
+  public Started start(UUID tenantId, UUID userId, String userAgent) {
+    UUID family = Ids.newId();
+    return new Started(issue(tenantId, userId, family, userAgent), family);
   }
 
   /**
@@ -106,6 +133,16 @@ public class SessionService {
    *     revoked, or whose person can no longer sign in; {@code TEN-001} for a suspended shop
    */
   public Refreshed refresh(String token) {
+    return refresh(token, null);
+  }
+
+  /**
+   * A new access token and refresh token for a refresh token, from this browser.
+   *
+   * @param userAgent the browser's User-Agent as it sent it, or null; only to list sign-ins (A-90)
+   * @throws DomainException as {@link #refresh(String)}
+   */
+  public Refreshed refresh(String token, String userAgent) {
     UUID tenantId = tenantOf(token);
     if (tenantId == null) {
       throw refused("not a refresh token");
@@ -114,7 +151,8 @@ public class SessionService {
         RequestContext.current()
             .orElseGet(() -> RequestContext.forBackgroundWork(tenantId))
             .signedIn(tenantId, null, null);
-    Rotation rotation = context.call(() -> transactions.execute(status -> rotate(tenantId, token)));
+    Rotation rotation =
+        context.call(() -> transactions.execute(status -> rotate(tenantId, token, userAgent)));
     if (rotation.newToken() == null) {
       throw refused(rotation.why());
     }
@@ -127,7 +165,9 @@ public class SessionService {
                 null,
                 null,
                 profile.roleIds(),
-                profile.tokenVersion()));
+                profile.tokenVersion(),
+                false,
+                rotation.sessionId()));
     return new Refreshed(access, rotation.newToken());
   }
 
@@ -154,14 +194,14 @@ public class SessionService {
   }
 
   /** What one refresh did, in the shop's transaction; committed even when refused. */
-  private record Rotation(SignedInProfile profile, String newToken, String why) {
+  private record Rotation(SignedInProfile profile, String newToken, UUID sessionId, String why) {
 
     static Rotation refused(String why) {
-      return new Rotation(null, null, why);
+      return new Rotation(null, null, null, why);
     }
   }
 
-  private Rotation rotate(UUID tenantId, String token) {
+  private Rotation rotate(UUID tenantId, String token, String userAgent) {
     Instant now = calendar.now();
     StoredRefreshToken stored = refreshTokens.find(hash(token)).orElse(null);
     if (stored == null) {
@@ -195,13 +235,30 @@ public class SessionService {
       refreshTokens.revokeFamily(stored.familyId(), now);
       return Rotation.refused("user " + stored.userId() + " can't sign in like this any more");
     }
-    return new Rotation(profile, issue(tenantId, stored.userId(), stored.familyId()), null);
+    return new Rotation(
+        profile,
+        issue(tenantId, stored.userId(), stored.familyId(), userAgent),
+        stored.familyId(),
+        null);
   }
 
-  private String issue(UUID tenantId, UUID userId, UUID familyId) {
+  private String issue(UUID tenantId, UUID userId, UUID familyId, String userAgent) {
     String token = OpaqueTokens.newToken(tenantId);
-    refreshTokens.add(userId, familyId, hash(token), calendar.now().plus(LIFETIME));
+    refreshTokens.add(
+        userId, familyId, hash(token), calendar.now().plus(LIFETIME), userAgent(userAgent));
     return token;
+  }
+
+  /**
+   * The browser's User-Agent as it sent it, without surrounding spaces and cut to {@value
+   * #USER_AGENT_LENGTH} characters; null for none. Only to list the person's sign-ins (A-90).
+   */
+  static String userAgent(String sent) {
+    if (sent == null || sent.isBlank()) {
+      return null;
+    }
+    String agent = sent.strip();
+    return agent.length() > USER_AGENT_LENGTH ? agent.substring(0, USER_AGENT_LENGTH) : agent;
   }
 
   /** The shop's id at the front of a refresh token, or {@code null} for anything else. */

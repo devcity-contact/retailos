@@ -45,6 +45,7 @@ class RefreshController {
   public ResponseEntity<RefreshedView> refresh(
       @CookieValue(name = RefreshCookie.NAME, required = false) String token,
       @RequestHeader(name = HttpHeaders.ORIGIN, required = false) String origin,
+      @RequestHeader(name = HttpHeaders.USER_AGENT, required = false) String userAgent,
       HttpServletResponse response) {
     adminOrigin.require(origin);
     // Refused or not, the old cookie is no use any more: the answer replaces or removes it.
@@ -52,7 +53,7 @@ class RefreshController {
     if (token == null || token.isBlank()) {
       throw new DomainException(IamError.SIGN_IN_REQUIRED);
     }
-    SessionService.Refreshed refreshed = sessions.refresh(token);
+    SessionService.Refreshed refreshed = sessions.refresh(token, userAgent);
     response.setHeader(HttpHeaders.SET_COOKIE, RefreshCookie.of(refreshed.refreshToken()));
     return ResponseEntity.ok()
         .cacheControl(CacheControl.noStore())

@@ -2,7 +2,9 @@ package com.devcity.retailos.iam.internal.web;
 
 import com.devcity.retailos.iam.Permission;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
+import com.devcity.retailos.iam.internal.service.MyAccountService;
 import com.devcity.retailos.iam.internal.service.ProfileService;
+import com.devcity.retailos.iam.internal.service.TwoStepService;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
@@ -17,16 +19,20 @@ import org.springframework.web.bind.annotation.RestController;
  * The signed-in person (ADMA-01, ADMA-04): {@code GET /api/v1/me}. Any signed-in person, for
  * themselves, so no permission. A register's own token has no person and is refused; so is a token
  * that only sets up two-step sign-in ({@link ClientCheckFilter}). The admin app shows only the
- * menus and pages the roles and permissions allow; the server still checks every request. The
- * language comes with My account (ADMA-11).
+ * menus and pages the roles and permissions allow; the server still checks every request. With My
+ * account (ADMA-11): the language they chose, and whether two-step sign-in is on or required.
  */
 @RestController
 class MeController {
 
   private final ProfileService profiles;
+  private final MyAccountService account;
+  private final TwoStepService twoStep;
 
-  MeController(ProfileService profiles) {
+  MeController(ProfileService profiles, MyAccountService account, TwoStepService twoStep) {
     this.profiles = profiles;
+    this.account = account;
+    this.twoStep = twoStep;
   }
 
   @GetMapping(path = "/api/v1/me", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -56,7 +62,10 @@ class MeController {
                                     permission,
                                     held.getValue().allBranches(),
                                     held.getValue().branches().stream().sorted().toList())))
-                    .toList()));
+                    .toList(),
+                account.language(profile.userId()).orElse(null),
+                twoStep.enabled(profile.userId()),
+                twoStep.required(profile.userId())));
   }
 
   /**
@@ -69,6 +78,9 @@ class MeController {
    * @param branches the branches they work in: all of the shop's, for a role given for every branch
    * @param roles the roles they hold, by name
    * @param permissions every permission they hold, by key, and where
+   * @param language the language they chose (en, si, ta); absent until they choose
+   * @param twoStepEnabled whether two-step sign-in is on
+   * @param twoStepRequired whether a role of theirs needs it (AUTN-08), so it can't be left off
    */
   record MeView(
       UUID id,
@@ -77,7 +89,10 @@ class MeController {
       UUID tenantId,
       List<BranchView> branches,
       List<MyRoleView> roles,
-      List<MyPermissionView> permissions) {}
+      List<MyPermissionView> permissions,
+      String language,
+      boolean twoStepEnabled,
+      boolean twoStepRequired) {}
 
   /**
    * A role they hold.

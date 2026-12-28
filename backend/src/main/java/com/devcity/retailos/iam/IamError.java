@@ -78,7 +78,13 @@ public enum IamError implements ErrorCode {
    * A new shop's owner signing in before confirming their e-mail address (BIZ-01): the password was
    * right, so a new link is sent, at most one a minute.
    */
-  EMAIL_UNCONFIRMED("AUTH-015", HttpStatus.FORBIDDEN);
+  EMAIL_UNCONFIRMED("AUTH-015", HttpStatus.FORBIDDEN),
+
+  /**
+   * Changing one's password (ADMA-11) with a current password that isn't right. It counts as a
+   * failed sign-in of the account, so guessing it meets the same lockout.
+   */
+  WRONG_CURRENT_PASSWORD("AUTH-016", HttpStatus.BAD_REQUEST);
 
   private final String code;
   private final HttpStatus status;

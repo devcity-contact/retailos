@@ -82,6 +82,9 @@ public class AccessTokens {
     if (subject.twoStepSetupOnly()) {
       claims.claim(SCOPE_CLAIM, TWO_STEP_SETUP_SCOPE);
     }
+    if (subject.sessionId() != null) {
+      claims.claim("sid", subject.sessionId().toString());
+    }
     SignedJWT jwt =
         new SignedJWT(
             new JWSHeader.Builder(JWSAlgorithm.ES256)
@@ -141,6 +144,8 @@ public class AccessTokens {
    * @param tokenVersion {@code app_user.token_version} ({@code ver})
    * @param twoStepSetupOnly the token works only for setting up two-step sign-in ({@code scp}
    *     {@value #TWO_STEP_SETUP_SCOPE}, AUTN-08): an owner who hasn't set it up yet
+   * @param sessionId the refresh-token family of the sign-in it came from ({@code sid}, ADMA-11),
+   *     or null: so the person's sessions can say which is this one
    */
   public record Subject(
       UUID userId,
@@ -149,12 +154,25 @@ public class AccessTokens {
       UUID deviceId,
       List<UUID> roleIds,
       int tokenVersion,
-      boolean twoStepSetupOnly) {
+      boolean twoStepSetupOnly,
+      UUID sessionId) {
 
     public Subject {
       Objects.requireNonNull(userId, "userId");
       Objects.requireNonNull(tenantId, "tenantId");
       roleIds = List.copyOf(roleIds);
+    }
+
+    /** A token not tied to a sign-in's refresh tokens. */
+    public Subject(
+        UUID userId,
+        UUID tenantId,
+        UUID branchId,
+        UUID deviceId,
+        List<UUID> roleIds,
+        int tokenVersion,
+        boolean twoStepSetupOnly) {
+      this(userId, tenantId, branchId, deviceId, roleIds, tokenVersion, twoStepSetupOnly, null);
     }
 
     /** A token for everything the person's roles allow. */
@@ -165,7 +183,7 @@ public class AccessTokens {
         UUID deviceId,
         List<UUID> roleIds,
         int tokenVersion) {
-      this(userId, tenantId, branchId, deviceId, roleIds, tokenVersion, false);
+      this(userId, tenantId, branchId, deviceId, roleIds, tokenVersion, false, null);
     }
   }
 

@@ -4,6 +4,7 @@ import com.devcity.retailos.iam.internal.model.HeldRole;
 import com.devcity.retailos.iam.internal.model.RoleAssignment;
 import com.devcity.retailos.iam.internal.model.UserAccount;
 import com.devcity.retailos.iam.internal.model.UserFilter;
+import com.devcity.retailos.iam.internal.service.MyAccountService;
 import com.devcity.retailos.iam.internal.service.UserService;
 import com.devcity.retailos.iam.internal.service.UserService.Person;
 import com.devcity.retailos.platform.paging.Page;
@@ -49,9 +50,11 @@ import org.springframework.web.bind.annotation.RestController;
 class UsersController {
 
   private final UserService users;
+  private final MyAccountService accounts;
 
-  UsersController(UserService users) {
+  UsersController(UserService users, MyAccountService accounts) {
     this.users = users;
+    this.accounts = accounts;
   }
 
   @GetMapping(path = "/api/v1/users", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -77,6 +80,10 @@ class UsersController {
       @AuthenticationPrincipal SignedInUser user, @Valid @RequestBody NewUserRequest request) {
     Person person =
         users.create(user.userId(), request.fullName(), request.email(), request.assignments());
+    if (request.language() != null) {
+      // Their first choice of language (ADMA-11), which they can change on My account.
+      accounts.setLanguage(person.account().id(), request.language());
+    }
     if (person.account().email() != null) {
       users.invite(person.account().id(), request.locale());
     }

@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -37,10 +38,16 @@ class SignInController {
       consumes = MediaType.APPLICATION_JSON_VALUE,
       produces = MediaType.APPLICATION_JSON_VALUE)
   @PreAuthorize("permitAll()")
-  public ResponseEntity<SignedInView> login(@Valid @RequestBody SignInRequest request) {
+  public ResponseEntity<SignedInView> login(
+      @Valid @RequestBody SignInRequest request,
+      @RequestHeader(name = HttpHeaders.USER_AGENT, required = false) String userAgent) {
     SignInService.SignedIn signedIn =
         signIn.signIn(
-            request.email(), request.password(), request.totpCode(), request.recoveryCode());
+            request.email(),
+            request.password(),
+            request.totpCode(),
+            request.recoveryCode(),
+            userAgent);
     SignedInProfile profile = signedIn.profile();
     ResponseEntity.BodyBuilder answer = ResponseEntity.ok().cacheControl(CacheControl.noStore());
     if (signedIn.refreshToken() != null) {
