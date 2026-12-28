@@ -24,6 +24,7 @@ import { Route as DevUiRouteImport } from './routes/dev/ui'
 import { Route as AppSettingsBranchesRouteImport } from './routes/_app/settings/branches'
 import { Route as AppSettingsBusinessRouteImport } from './routes/_app/settings/business'
 import { Route as AppSettingsDevicesRouteImport } from './routes/_app/settings/devices'
+import { Route as AppSettingsReceiptsRouteImport } from './routes/_app/settings/receipts'
 import { Route as AppSettingsUsersRouteImport } from './routes/_app/settings/users'
 
 const AppRoute = AppRouteImport.update({
@@ -99,6 +100,11 @@ const AppSettingsDevicesRoute = AppSettingsDevicesRouteImport.update({
   path: '/settings/devices',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsReceiptsRoute = AppSettingsReceiptsRouteImport.update({
+  id: '/settings/receipts',
+  path: '/settings/receipts',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsUsersRoute = AppSettingsUsersRouteImport.update({
   id: '/settings/users',
   path: '/settings/users',
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/settings/branches': typeof AppSettingsBranchesRoute
   '/settings/business': typeof AppSettingsBusinessRoute
   '/settings/devices': typeof AppSettingsDevicesRoute
+  '/settings/receipts': typeof AppSettingsReceiptsRoute
   '/settings/users': typeof AppSettingsUsersRoute
 }
 export interface FileRoutesByTo {
@@ -135,6 +142,7 @@ export interface FileRoutesByTo {
   '/settings/branches': typeof AppSettingsBranchesRoute
   '/settings/business': typeof AppSettingsBusinessRoute
   '/settings/devices': typeof AppSettingsDevicesRoute
+  '/settings/receipts': typeof AppSettingsReceiptsRoute
   '/settings/users': typeof AppSettingsUsersRoute
 }
 export interface FileRoutesById {
@@ -154,6 +162,7 @@ export interface FileRoutesById {
   '/_app/settings/branches': typeof AppSettingsBranchesRoute
   '/_app/settings/business': typeof AppSettingsBusinessRoute
   '/_app/settings/devices': typeof AppSettingsDevicesRoute
+  '/_app/settings/receipts': typeof AppSettingsReceiptsRoute
   '/_app/settings/users': typeof AppSettingsUsersRoute
 }
 export interface FileRouteTypes {
@@ -172,6 +181,7 @@ export interface FileRouteTypes {
     | '/settings/branches'
     | '/settings/business'
     | '/settings/devices'
+    | '/settings/receipts'
     | '/settings/users'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -188,6 +198,7 @@ export interface FileRouteTypes {
     | '/settings/branches'
     | '/settings/business'
     | '/settings/devices'
+    | '/settings/receipts'
     | '/settings/users'
   id:
     | '__root__'
@@ -206,6 +217,7 @@ export interface FileRouteTypes {
     | '/_app/settings/branches'
     | '/_app/settings/business'
     | '/_app/settings/devices'
+    | '/_app/settings/receipts'
     | '/_app/settings/users'
   fileRoutesById: FileRoutesById
 }
@@ -323,6 +335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsDevicesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/receipts': {
+      id: '/_app/settings/receipts'
+      path: '/settings/receipts'
+      fullPath: '/settings/receipts'
+      preLoaderRoute: typeof AppSettingsReceiptsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/users': {
       id: '/_app/settings/users'
       path: '/settings/users'
@@ -338,6 +357,7 @@ interface AppRouteChildren {
   AppSettingsBranchesRoute: typeof AppSettingsBranchesRoute
   AppSettingsBusinessRoute: typeof AppSettingsBusinessRoute
   AppSettingsDevicesRoute: typeof AppSettingsDevicesRoute
+  AppSettingsReceiptsRoute: typeof AppSettingsReceiptsRoute
   AppSettingsUsersRoute: typeof AppSettingsUsersRoute
 }
 
@@ -346,6 +366,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsBranchesRoute: AppSettingsBranchesRoute,
   AppSettingsBusinessRoute: AppSettingsBusinessRoute,
   AppSettingsDevicesRoute: AppSettingsDevicesRoute,
+  AppSettingsReceiptsRoute: AppSettingsReceiptsRoute,
   AppSettingsUsersRoute: AppSettingsUsersRoute,
 }
 

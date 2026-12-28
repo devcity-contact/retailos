@@ -470,6 +470,48 @@
         "OFFLINE": "Not connected",
         "NONE": "No printer"
       }
+    },
+    "receipts": {
+      "headerFooter": "Header and footer",
+      "line1": "Line 1 (business name)",
+      "line2": "Line 2 (address)",
+      "policy": "Return policy",
+      "policyExample": "Returns within 14 days with receipt",
+      "footer": "Thank-you message",
+      "footerExample": "Thank you! Come again",
+      "length": "{{length}} of {{width}} characters",
+      "cut": "{{length}} of {{width}} characters: the rest is cut on this paper",
+      "emptyHeader": "Empty header lines print the business name and the branch's address.",
+      "whatToPrint": "What to print",
+      "printLogo": "Logo",
+      "printCashier": "Cashier's name",
+      "printVat": "VAT breakdown",
+      "printBarcode": "Receipt barcode, for fast returns",
+      "printQr": "QR code for an e-receipt",
+      "languagePaper": "Language and paper",
+      "languages": "Product names in",
+      "paper": "Receipt paper",
+      "mm": "{{width}} mm",
+      "invoicePaper": "Tax invoices print on",
+      "a4": "A4 (office printer)",
+      "receiptPrinter": "80 mm (receipt printer)",
+      "preview": "Preview",
+      "previewLead": "A sample sale on {{width}} mm paper, as registers print it.",
+      "sample": "Sample receipt",
+      "noLogoMark": "LOGO",
+      "noLogo": "No logo yet: upload one in",
+      "invoiceA4": "Tax invoices print on A4, from the office printer.",
+      "invoice80": "Tax invoices print on the receipt printer.",
+      "toRegisters": "Saving sends the template to every register with its next sync.",
+      "inUse": "Every register prints this template.",
+      "save": "Save template",
+      "saved": "Receipt template saved",
+      "language": {
+        "EN": "English",
+        "EN_SI": "English + සිංහල",
+        "EN_TA": "English + தமிழ்",
+        "ALL": "All three"
+      }
     }
   },
   "form": {
