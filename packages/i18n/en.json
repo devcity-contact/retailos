@@ -588,6 +588,36 @@
         "user_renamed": "Person renamed",
         "user_roles_changed": "Roles changed"
       }
+    },
+    "account": {
+      "title": "My profile",
+      "open": "{{name}}: my profile",
+      "language": "Language",
+      "languageNote": "Kept with your account: the app opens in it on any browser you sign in to.",
+      "password": "Password",
+      "currentPassword": "Current password",
+      "changePassword": "Change password",
+      "passwordNote": "Changing it signs you out on every other browser at once. You stay signed in here.",
+      "passwordChanged": "Password changed: you're signed out everywhere else",
+      "twoStep": "Two-step sign-in",
+      "on": "On",
+      "off": "Off",
+      "twoStepOn": "Each new sign-in asks for a code from your authenticator app.",
+      "twoStepRequired": "Always on: a role of yours needs it.",
+      "twoStepOff": "Add a code from an authenticator app to your password, so a stolen password alone can't sign in.",
+      "setUp": "Set up",
+      "twoStepTurnedOn": "Two-step sign-in is on",
+      "done": "Done",
+      "signIns": "Where you're signed in",
+      "signOutOthers": "Sign out everywhere else",
+      "signOutOne": "Sign out {{name}}",
+      "signedOutThere_one": "Signed out of {{count}} other browser",
+      "signedOutThere_other": "Signed out of {{count}} other browsers",
+      "signInsNote": "A browser you sign out stops within 10 minutes, at its next refresh. Don't recognise one? Change your password.",
+      "browserOn": "{{browser}} on {{os}}",
+      "unknownBrowser": "A browser",
+      "since": "Signed in {{start}} · last used {{last}}",
+      "thisBrowser": "This browser"
     }
   },
   "form": {

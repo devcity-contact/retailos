@@ -29,6 +29,8 @@ export const profileSchema = z.object({
       }),
     )
     .default([]),
+  /** The language they chose (ADMA-11), applied when they sign in; none until they choose. */
+  language: z.enum(["en", "si", "ta"]).nullish(),
 });
 
 export type Profile = z.infer<typeof profileSchema>;
