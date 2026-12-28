@@ -40,9 +40,10 @@ export function useTenant() {
   });
 }
 
-export function useBranches() {
+export function useBranches({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: keys.branches,
+    enabled,
     queryFn: async () => (await api.GET("/api/v1/branches")).data ?? [],
   });
 }

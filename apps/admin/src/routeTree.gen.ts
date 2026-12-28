@@ -21,6 +21,7 @@ import { Route as AuthMfaRouteImport } from './routes/_auth/mfa'
 import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password'
 import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
 import { Route as DevUiRouteImport } from './routes/dev/ui'
+import { Route as AppSettingsAuditRouteImport } from './routes/_app/settings/audit'
 import { Route as AppSettingsBranchesRouteImport } from './routes/_app/settings/branches'
 import { Route as AppSettingsBusinessRouteImport } from './routes/_app/settings/business'
 import { Route as AppSettingsDevicesRouteImport } from './routes/_app/settings/devices'
@@ -85,6 +86,11 @@ const DevUiRoute = DevUiRouteImport.update({
   path: '/dev/ui',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppSettingsAuditRoute = AppSettingsAuditRouteImport.update({
+  id: '/settings/audit',
+  path: '/settings/audit',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsBranchesRoute = AppSettingsBranchesRouteImport.update({
   id: '/settings/branches',
   path: '/settings/branches',
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
+  '/settings/audit': typeof AppSettingsAuditRoute
   '/settings/branches': typeof AppSettingsBranchesRoute
   '/settings/business': typeof AppSettingsBusinessRoute
   '/settings/devices': typeof AppSettingsDevicesRoute
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
+  '/settings/audit': typeof AppSettingsAuditRoute
   '/settings/branches': typeof AppSettingsBranchesRoute
   '/settings/business': typeof AppSettingsBusinessRoute
   '/settings/devices': typeof AppSettingsDevicesRoute
@@ -159,6 +167,7 @@ export interface FileRoutesById {
   '/_auth/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/settings/audit': typeof AppSettingsAuditRoute
   '/_app/settings/branches': typeof AppSettingsBranchesRoute
   '/_app/settings/business': typeof AppSettingsBusinessRoute
   '/_app/settings/devices': typeof AppSettingsDevicesRoute
@@ -178,6 +187,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/dev/ui'
+    | '/settings/audit'
     | '/settings/branches'
     | '/settings/business'
     | '/settings/devices'
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/dev/ui'
+    | '/settings/audit'
     | '/settings/branches'
     | '/settings/business'
     | '/settings/devices'
@@ -214,6 +225,7 @@ export interface FileRouteTypes {
     | '/_auth/signup'
     | '/dev/ui'
     | '/_app/'
+    | '/_app/settings/audit'
     | '/_app/settings/branches'
     | '/_app/settings/business'
     | '/_app/settings/devices'
@@ -314,6 +326,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevUiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/settings/audit': {
+      id: '/_app/settings/audit'
+      path: '/settings/audit'
+      fullPath: '/settings/audit'
+      preLoaderRoute: typeof AppSettingsAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/branches': {
       id: '/_app/settings/branches'
       path: '/settings/branches'
@@ -354,6 +373,7 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
+  AppSettingsAuditRoute: typeof AppSettingsAuditRoute
   AppSettingsBranchesRoute: typeof AppSettingsBranchesRoute
   AppSettingsBusinessRoute: typeof AppSettingsBusinessRoute
   AppSettingsDevicesRoute: typeof AppSettingsDevicesRoute
@@ -363,6 +383,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
+  AppSettingsAuditRoute: AppSettingsAuditRoute,
   AppSettingsBranchesRoute: AppSettingsBranchesRoute,
   AppSettingsBusinessRoute: AppSettingsBusinessRoute,
   AppSettingsDevicesRoute: AppSettingsDevicesRoute,
