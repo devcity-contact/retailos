@@ -2,6 +2,7 @@
 // session it gets a token and asks GET /api/v1/me who it belongs to; without one it shows sign-in.
 // Sign-in, sign-out and a session that ends by itself (the cookie refused) all land here, and the
 // router sends the user to the right page.
+import { setLanguage } from "@retailos/i18n";
 import {
   createContext,
   useCallback,
@@ -11,6 +12,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { i18n } from "../i18n";
 import { api, session as defaultSession } from "./api";
 import { profileSchema, type AuthSession, type Profile } from "./session";
 
@@ -117,6 +119,12 @@ export function AuthProvider({
       stop();
     };
   }, [session, loadProfile]);
+
+  // The language they chose is theirs on any browser (ADMA-11): shown as soon as they are in.
+  const chosen = state.status === "signedIn" ? state.profile.language : undefined;
+  useEffect(() => {
+    if (chosen && chosen !== i18n.language) void setLanguage(i18n, chosen);
+  }, [chosen]);
 
   const signedIn = useCallback(
     async (accessToken: string, expiresAt: string, profile: Profile) => {

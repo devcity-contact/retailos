@@ -1,9 +1,10 @@
 // Who is signed in when the app starts (ADMA-01): the refresh cookie and GET /api/v1/me, or sign-in;
 // signing out, and a session that ends by itself.
 import { createApiClient } from "@retailos/api-client";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "../i18n";
 import { AuthProvider, useAuth } from "./AuthProvider";
 import { AuthSession } from "./session";
 import { sampleProfile } from "./testing";
@@ -55,6 +56,21 @@ describe("AuthProvider", () => {
 
     expect(screen.getByText("starting")).toBeInTheDocument();
     expect(await screen.findByText("signedIn Sachini Kumari")).toBeInTheDocument();
+  });
+
+  it("shows the app in the language the person chose, on any browser (ADMA-11)", async () => {
+    render(
+      <AuthProvider
+        session={sessionRefreshing(true)}
+        loadProfile={() => Promise.resolve({ ...sampleProfile, language: "ta" as const })}
+      >
+        <Probe />
+      </AuthProvider>,
+    );
+
+    await screen.findByText("signedIn Sachini Kumari");
+    await waitFor(() => expect(i18n.language).toBe("ta"));
+    await i18n.changeLanguage("en");
   });
 
   it("shows sign-in without a session", async () => {

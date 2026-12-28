@@ -2,11 +2,19 @@
 // (../Doc/prototype/index.html#dashboard). Wide screens get the full sidebar (it can collapse to icons),
 // tablets the icon rail, phones a menu button that opens the sidebar as a drawer
 // (../Doc/ui-design.html, admin web on mobile).
-import { LANGUAGES, setLanguage, useTranslation, type TranslationKey } from "@retailos/i18n";
+import {
+  LANGUAGES,
+  setLanguage,
+  useTranslation,
+  type Language,
+  type TranslationKey,
+} from "@retailos/i18n";
 import { applyTheme, cx, effectiveTheme, Sheet, SheetContent, SheetTrigger } from "@retailos/ui";
 import { Link, Outlet, useMatches, useNavigate, useSearch } from "@tanstack/react-router";
 import { LogOut, Menu, Moon, PanelLeft, Store, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { api } from "../auth/api";
+import { AuthContext } from "../auth/AuthProvider";
 import { i18n } from "../i18n";
 import { useSession } from "../session";
 import { NAV, type NavItem } from "./nav";
@@ -134,6 +142,7 @@ function Sidebar({ variant, collapsed = false, onToggle, onNavigate }: SidebarPr
         name={session.user.name}
         detail={session.user.roles.join(", ") || session.user.email}
         onSignOut={session.signOut}
+        onNavigate={onNavigate}
         compact={variant === "panel" && collapsed}
         rail={variant === "panel" && !collapsed}
       />
@@ -215,6 +224,7 @@ function UserCard({
   name,
   detail,
   onSignOut,
+  onNavigate,
   compact,
   rail,
 }: {
@@ -222,6 +232,8 @@ function UserCard({
   /** Under the name: their roles (ADMA-04), or the e-mail while there are none. */
   detail: string;
   onSignOut: () => void;
+  /** Closes the phone's menu drawer when the profile opens. */
+  onNavigate?: (() => void) | undefined;
   compact: boolean;
   rail: boolean;
 }) {
@@ -236,22 +248,33 @@ function UserCard({
       )}
       title={`${name} · ${detail}`}
     >
-      <span className="grid size-10 flex-none place-items-center rounded-full bg-primary-tint text-[13px] font-semibold text-primary-text">
-        {initials(name)}
-      </span>
-      <span
+      <Link
+        to="/account"
+        onClick={onNavigate}
+        aria-label={t("admin.account.open", { name })}
         className={cx(
-          "min-w-0 flex-1 text-[13px]/[18px]",
-          compact && "hidden",
-          rail && "max-lg:hidden",
+          "flex min-w-0 flex-1 items-center gap-2.5 rounded-button hover:text-primary-text focus-visible:outline-2 focus-visible:outline-primary",
+          compact && "flex-col",
+          rail && "max-lg:flex-col",
         )}
       >
-        <b className="block truncate font-semibold">{name}</b>
-        <span className="block truncate text-fg-muted">
-          {detail}
-          {branch ? ` · ${branch}` : ""}
+        <span className="grid size-10 flex-none place-items-center rounded-full bg-primary-tint text-[13px] font-semibold text-primary-text">
+          {initials(name)}
         </span>
-      </span>
+        <span
+          className={cx(
+            "min-w-0 flex-1 text-[13px]/[18px]",
+            compact && "hidden",
+            rail && "max-lg:hidden",
+          )}
+        >
+          <b className="block truncate font-semibold">{name}</b>
+          <span className="block truncate text-fg-muted">
+            {detail}
+            {branch ? ` · ${branch}` : ""}
+          </span>
+        </span>
+      </Link>
       <button
         type="button"
         onClick={onSignOut}
@@ -340,9 +363,17 @@ function BranchSwitcher({ className }: { className?: string }) {
   );
 }
 
-/** EN | සිං | தமி, as in the prototype; the choice is kept on this device. */
+/** EN | සිං | தமி, as in the prototype; the choice is kept on this device, and with the account. */
 export function LanguageSwitch({ className }: { className?: string }) {
   const { t, i18n: current } = useTranslation();
+  // Signed in, the choice is kept with their account too, for any browser (ADMA-11).
+  const signedIn = useContext(AuthContext)?.state.status === "signedIn";
+  function choose(code: Language) {
+    void setLanguage(i18n, code);
+    if (signedIn) {
+      api.PUT("/api/v1/me/language", { body: { language: code } }).catch(() => undefined);
+    }
+  }
   return (
     <div
       role="group"
@@ -359,7 +390,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
             title={name}
             aria-label={name}
             aria-pressed={pressed}
-            onClick={() => void setLanguage(i18n, code)}
+            onClick={() => choose(code)}
             className={cx(
               "min-h-7 rounded-lg px-2.5 text-[13px] font-semibold",
               pressed ? "bg-surface text-fg shadow-card" : "text-fg-muted hover:text-fg",

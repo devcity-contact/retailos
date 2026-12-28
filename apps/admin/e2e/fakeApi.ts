@@ -119,6 +119,22 @@ export async function fakeApi(
     taxInvoicePaper: "A4",
     version: 0,
   };
+  const signIns: object[] = [
+    {
+      id: "s-here",
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Edg/131.0",
+      startedAt: new Date().toISOString(),
+      lastUsedAt: new Date().toISOString(),
+      current: true,
+    },
+    {
+      id: "s-phone",
+      userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Mobile",
+      startedAt: new Date(Date.now() - 86_400_000).toISOString(),
+      lastUsedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      current: false,
+    },
+  ];
   const users: object[] = [
     {
       id: PROFILE.id,
@@ -185,10 +201,23 @@ export async function fakeApi(
                     allBranches: true,
                     branchIds: [],
                   })),
+                  twoStepEnabled: false,
+                  twoStepRequired: false,
                 },
               }
             : refused,
         );
+      case "/api/v1/me/language":
+      case "/api/v1/me/password":
+        return answer(route, { status: 204 });
+      case "/api/v1/me/sessions":
+        return answer(route, {
+          status: 200,
+          body: signIns,
+        });
+      case "/api/v1/me/sessions/s-phone":
+        signIns.splice(1, 1);
+        return answer(route, { status: 204 });
       case "/api/v1/auth/logout":
         session = false;
         return answer(route, { status: 204 });
