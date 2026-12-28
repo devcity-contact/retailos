@@ -244,13 +244,39 @@ class MyAccountIT extends WebIntegrationTest {
 
   @Test
   void aRegistersOwnTokenHasNoAccount() throws Exception {
-    String register =
-        tokens.issueForDevice(shop.tenant(), shop.branch("CMB01"), UUID.randomUUID()).value();
+    UUID device =
+        owner
+            .sql(
+                "insert into device (tenant_id, register_id, platform, public_key, app_version)"
+                    + " values (:t, :r, 'WINDOWS', 'key', '1.5.0') returning id")
+            .param("t", shop.tenant())
+            .param("r", shop.register())
+            .query(UUID.class)
+            .single();
+    String register = tokens.issueForDevice(shop.tenant(), shop.branch(), device).value();
 
-    assertThat(call("GET", "/api/v1/me/sessions", register, null).statusCode()).isEqualTo(403);
-    assertThat(call("PUT", "/api/v1/me/language", register, Map.of("language", "ta")).statusCode())
-        .isEqualTo(403);
-    assertThat(changePassword(register, PASSWORD, NEW_PASSWORD).statusCode()).isEqualTo(403);
+    for (HttpRequest.Builder request :
+        new HttpRequest.Builder[] {
+          request("/api/v1/me/sessions").GET(),
+          request("/api/v1/me/language")
+              .header("Content-Type", "application/json")
+              .PUT(HttpRequest.BodyPublishers.ofString("{\"language\":\"ta\"}")),
+          request("/api/v1/me/password")
+              .header("Content-Type", "application/json")
+              .PUT(
+                  HttpRequest.BodyPublishers.ofString(
+                      JSON.writeValueAsString(
+                          Map.of("currentPassword", PASSWORD, "newPassword", NEW_PASSWORD))))
+        }) {
+      HttpResponse<String> response =
+          send(
+              request
+                  .header("Authorization", "Bearer " + register)
+                  .header("X-Device-Id", device.toString()));
+
+      assertThat(response.statusCode()).as(response.body()).isEqualTo(403);
+      assertThat(code(response)).isEqualTo("AUTH-013");
+    }
   }
 
   HttpRequest.Builder request(String path) {
