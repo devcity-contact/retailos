@@ -107,6 +107,18 @@ export async function fakeApi(
     attention: [] as string[],
     lastHeartbeat: { queueDepth: 0, blockedItems: 0, printerStatus: "OK" },
   };
+  let receiptSettings: Record<string, unknown> = {
+    footer: "Thank you! Come again",
+    printLogo: false,
+    printCashier: true,
+    printVatBreakdown: true,
+    printBarcode: true,
+    printQr: false,
+    languages: "EN",
+    paperWidth: "80",
+    taxInvoicePaper: "A4",
+    version: 0,
+  };
   const users: object[] = [
     {
       id: PROFILE.id,
@@ -282,6 +294,14 @@ export async function fakeApi(
         return answer(route, { status: 200, body: { items: users, last: true } });
       case "/api/v1/users/u-2/pin":
         return answer(route, { status: 204 });
+      case "/api/v1/tenant/settings":
+        if (request.method() === "PUT") {
+          receiptSettings = {
+            ...(request.postDataJSON() as object),
+            version: Number(receiptSettings["version"]) + 1,
+          };
+        }
+        return answer(route, { status: 200, body: receiptSettings });
       case "/api/v1/devices":
         return answer(route, { status: 200, body: [device] });
       case "/api/v1/devices/dev-1":

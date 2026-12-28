@@ -164,6 +164,7 @@ export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
         key: "receipts",
         icon: Printer,
         screen: "A-84",
+        to: "/settings/receipts",
         needs: { anyOf: ["tenant.settings"], where: "all" },
       },
       {
