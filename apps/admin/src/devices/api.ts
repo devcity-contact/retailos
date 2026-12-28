@@ -12,9 +12,10 @@ export type Attention = NonNullable<Device["attention"]>[number];
 export const devicesKey = ["devices"] as const;
 
 /** Refreshed every minute: "online" means in touch within the last 5 minutes. */
-export function useDevices() {
+export function useDevices({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: devicesKey,
+    enabled,
     queryFn: async () => (await api.GET("/api/v1/devices")).data ?? [],
     refetchInterval: 60_000,
   });

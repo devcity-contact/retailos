@@ -171,6 +171,7 @@ export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
         key: "audit",
         icon: ScrollText,
         screen: "A-87",
+        to: "/settings/audit",
         needs: { anyOf: ["audit.view"], where: "all" },
       },
     ],

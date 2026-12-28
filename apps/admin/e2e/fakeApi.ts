@@ -294,6 +294,26 @@ export async function fakeApi(
         return answer(route, { status: 200, body: { items: users, last: true } });
       case "/api/v1/users/u-2/pin":
         return answer(route, { status: 204 });
+      case "/api/v1/audit":
+        return answer(route, {
+          status: 200,
+          body: {
+            items: [
+              {
+                seq: 2,
+                action: "branch.changed",
+                actorId: PROFILE.id,
+                entity: "branch",
+                entityId: "b-1",
+                before: { name: "Galle" },
+                after: { name: "Galle Fort" },
+                occurredAt: new Date().toISOString(),
+                recordedAt: new Date().toISOString(),
+              },
+            ],
+            last: true,
+          },
+        });
       case "/api/v1/tenant/settings":
         if (request.method() === "PUT") {
           receiptSettings = {
