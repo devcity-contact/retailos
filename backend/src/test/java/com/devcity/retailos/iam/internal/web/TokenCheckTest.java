@@ -75,6 +75,32 @@ class TokenCheckTest {
   }
 
   @Test
+  void aSignInsTokenNamesItsSessionAndOthersNone() {
+    UUID session = UUID.randomUUID();
+    AccessTokens issuer =
+        new AccessTokens(
+            keys,
+            new BusinessCalendar(Clock.systemUTC(), ZoneId.of("Asia/Colombo")),
+            Duration.ofMinutes(10));
+    String fromSignIn =
+        issuer
+            .issue(
+                new AccessTokens.Subject(user, shop, null, null, List.of(role), 4, false, session))
+            .value();
+
+    SignedInUser signedIn =
+        (SignedInUser) ApiSecurityConfiguration.signedIn(decoder.decode(fromSignIn)).getPrincipal();
+    SignedInUser other =
+        (SignedInUser)
+            ApiSecurityConfiguration.signedIn(decoder.decode(tokenAt(keys, Instant.now())))
+                .getPrincipal();
+
+    assertThat(decoder.decode(fromSignIn).getClaimAsString("sid")).isEqualTo(session.toString());
+    assertThat(signedIn.sessionId()).isEqualTo(session);
+    assertThat(other.sessionId()).isNull();
+  }
+
+  @Test
   void aRegistersOwnTokenIsNamedByItsDevice() {
     UUID device = UUID.randomUUID();
     String token =

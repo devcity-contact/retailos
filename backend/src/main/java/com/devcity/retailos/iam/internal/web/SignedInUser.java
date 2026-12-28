@@ -18,6 +18,7 @@ import java.util.UUID;
  * @param tokenId {@code jti}, for logs and audit
  * @param twoStepSetupOnly the token only sets up two-step sign-in ({@code scp}, AUTN-08); every
  *     other request is refused
+ * @param sessionId {@code sid}: the refresh-token family of the sign-in (ADMA-11), or null
  */
 public record SignedInUser(
     UUID userId,
@@ -27,11 +28,34 @@ public record SignedInUser(
     List<UUID> roleIds,
     int tokenVersion,
     String tokenId,
-    boolean twoStepSetupOnly)
+    boolean twoStepSetupOnly,
+    UUID sessionId)
     implements Serializable {
 
   public SignedInUser {
     roleIds = List.copyOf(roleIds);
+  }
+
+  /** A token not tied to a sign-in's refresh tokens: a register's, or one only for setup. */
+  public SignedInUser(
+      UUID userId,
+      UUID tenantId,
+      UUID branchId,
+      UUID deviceId,
+      List<UUID> roleIds,
+      int tokenVersion,
+      String tokenId,
+      boolean twoStepSetupOnly) {
+    this(
+        userId,
+        tenantId,
+        branchId,
+        deviceId,
+        roleIds,
+        tokenVersion,
+        tokenId,
+        twoStepSetupOnly,
+        null);
   }
 
   /**

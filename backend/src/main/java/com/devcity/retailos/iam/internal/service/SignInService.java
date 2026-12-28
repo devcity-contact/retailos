@@ -115,6 +115,17 @@ public class SignInService {
    * @throws DomainException {@code AUTH-002}, {@code AUTH-004}, {@code AUTH-015} or {@code TEN-001}
    */
   public SignedIn signIn(String email, String password, String twoStepCode, String recoveryCode) {
+    return signIn(email, password, twoStepCode, recoveryCode, null);
+  }
+
+  /**
+   * Signs in from this browser, as {@link #signIn(String, String, String, String)}.
+   *
+   * @param userAgent the browser's User-Agent as it sent it, or null; kept with the sign-in only to
+   *     list it on A-90 (ADMA-11)
+   */
+  public SignedIn signIn(
+      String email, String password, String twoStepCode, String recoveryCode, String userAgent) {
     RateLimiter.Decision lock = limits.account(email);
     if (!lock.allowed()) {
       throw new TooManyRequestsException(lock.retryAfterSeconds());
@@ -166,12 +177,14 @@ public class SignInService {
                 accounts.replacePasswordHash(account.userId(), passwords.hash(password));
               }
               // A setup-only token gets no refresh token: it must sign in again (AUTN-08, AUTN-09).
-              String refresh =
-                  setupOnly ? null : sessions.start(account.tenantId(), account.userId());
+              SessionService.Started session =
+                  setupOnly
+                      ? null
+                      : sessions.start(account.tenantId(), account.userId(), userAgent);
               audit.record(
                   AuditEntry.of("sign_in.succeeded", "app_user", account.userId())
                       .after(setupOnly ? Map.of("twoStepSetupOnly", true) : null));
-              return new Outcome(stored, true, setupOnly, refresh, false);
+              return new Outcome(stored, true, setupOnly, session, false);
             }));
     if (outcome.profile() == null) {
       // Turned off or archived between the two reads.
@@ -202,13 +215,18 @@ public class SignInService {
                 null,
                 profile.roleIds(),
                 profile.tokenVersion(),
-                outcome.setupOnly()));
+                outcome.setupOnly(),
+                outcome.session() == null ? null : outcome.session().sessionId()));
     log.info(
         "Signed in user {} of tenant {}{}",
         profile.userId(),
         profile.tenantId(),
         outcome.setupOnly() ? ", for two-step setup only" : "");
-    return new SignedIn(token, profile, outcome.setupOnly(), outcome.refreshToken());
+    return new SignedIn(
+        token,
+        profile,
+        outcome.setupOnly(),
+        outcome.session() == null ? null : outcome.session().refreshToken());
   }
 
   /**
@@ -219,7 +237,7 @@ public class SignInService {
       SignedInProfile profile,
       boolean passed,
       boolean setupOnly,
-      String refreshToken,
+      SessionService.Started session,
       boolean emailUnconfirmed) {}
 
   private static boolean blank(String value) {

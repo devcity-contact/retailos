@@ -5,7 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** AUTN-09: a refresh token names its shop first; anything else isn't one. */
+/**
+ * AUTN-09: a refresh token names its shop first; anything else isn't one. ADMA-11: each sign-in
+ * keeps the browser that asked, as it said, cut to its limit.
+ */
 class SessionServiceTest {
 
   @Test
@@ -31,5 +34,14 @@ class SessionServiceTest {
 
     assertThat(SessionService.hash(token)).hasSize(64).doesNotContain("secret");
     assertThat(SessionService.hash(token)).isEqualTo(SessionService.hash(token));
+  }
+
+  @Test
+  void theBrowserIsKeptAsItSaidUpToItsLimit() {
+    assertThat(SessionService.userAgent(null)).isNull();
+    assertThat(SessionService.userAgent("   ")).isNull();
+    assertThat(SessionService.userAgent("  Mozilla/5.0 (Windows NT 10.0) Edg/131.0  "))
+        .isEqualTo("Mozilla/5.0 (Windows NT 10.0) Edg/131.0");
+    assertThat(SessionService.userAgent("x".repeat(500))).hasSize(SessionService.USER_AGENT_LENGTH);
   }
 }
