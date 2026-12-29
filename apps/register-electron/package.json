@@ -11,7 +11,8 @@
     "dev": "pnpm --filter @retailos/register build && pnpm build && electron .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.e2e.json",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "screenshots": "playwright test -c playwright.screenshots.config.ts"
   },
   "dependencies": {
     "better-sqlite3-multiple-ciphers": "13.2.0",
