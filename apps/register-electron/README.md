@@ -24,6 +24,10 @@ pnpm --filter register-electron e2e     # starts the built app and checks what t
   main process makes an EC P-256 key pair, calls `POST /api/v1/devices/enroll` with the public half, and
   keeps the answer and the private key in `device_identity`, in the encrypted database. The private key
   never reaches the page or the network.
+- PIN sign-in (R-02, REGA-04): the main process signs a one-minute ES256 assertion with that key for
+  the register's own token (`POST /api/v1/devices/{id}/token`), lists the branch's staff
+  (`GET /api/v1/auth/pin/staff`) and checks a PIN (`POST /api/v1/auth/pin`). The person's token stays
+  in the main process's memory; the page learns only who is signed in.
 - pnpm doesn't run Electron's install script. Fetch the Electron binary once with
   `node apps/register-electron/node_modules/electron/install.js`. Set `electron_config_cache` to keep its
   download off a full C: drive.

@@ -1,18 +1,21 @@
-// The register's first screens (WEB-08, REGA-02, REGA-03). In the Windows shell: why the encrypted
-// local database can't be opened, if so; device setup (R-01) until the register is enrolled; then
-// which register it is, until PIN sign-in (R-02, REGA-04) takes over. Without a shell (a browser, or
-// Android until its bridge), the start screen.
+// The register's first screens (WEB-08, REGA-02 to REGA-04). In the Windows shell: why the
+// encrypted local database can't be opened, if so; device setup (R-01) until the register is
+// enrolled; then PIN sign-in (R-02), and who is signed in until the shift screen (R-03) takes over.
+// Without a shell (a browser, or Android until its bridge), the start screen.
 import { useTranslation } from "@retailos/i18n";
+import { Button } from "@retailos/ui";
 import { useEffect, useState } from "react";
 import { DeviceSetup } from "./screens/setup/DeviceSetup";
-import { shell, type DatabaseProblem, type Enrollment } from "./shell";
+import { PinSignIn } from "./screens/signin/PinSignIn";
+import { shell, type DatabaseProblem, type Enrollment, type SignedInPerson } from "./shell";
 
 type State =
   | { screen: "loading" }
   | { screen: "start" }
   | { screen: "database"; problem: DatabaseProblem }
   | { screen: "setup" }
-  | { screen: "enrolled"; device: Enrollment };
+  | { screen: "signin"; device: Enrollment; justEnrolled: boolean }
+  | { screen: "signedIn"; device: Enrollment; person: SignedInPerson };
 
 export function App() {
   const { t } = useTranslation();
@@ -29,7 +32,18 @@ export function App() {
         return;
       }
       const device = await bridge.device();
-      if (current) setState(device.enrolled ? { screen: "enrolled", device } : { screen: "setup" });
+      if (!device.enrolled) {
+        if (current) setState({ screen: "setup" });
+        return;
+      }
+      const person = await bridge.person();
+      if (current) {
+        setState(
+          person
+            ? { screen: "signedIn", device, person }
+            : { screen: "signin", device, justEnrolled: false },
+        );
+      }
     })();
     return () => {
       current = false;
@@ -55,21 +69,35 @@ export function App() {
       return bridge ? (
         <DeviceSetup
           shell={bridge}
-          onEnrolled={(device) => setState({ screen: "enrolled", device })}
+          onEnrolled={(device) => setState({ screen: "signin", device, justEnrolled: true })}
         />
       ) : null;
-    case "enrolled":
+    case "signin":
+      return bridge ? (
+        <PinSignIn
+          shell={bridge}
+          device={state.device}
+          justEnrolled={state.justEnrolled}
+          onSignedIn={(person) => setState({ screen: "signedIn", device: state.device, person })}
+        />
+      ) : null;
+    case "signedIn":
       return (
         <main className="grid min-h-dvh place-items-center p-6">
-          <div role="status" className="flex max-w-md flex-col items-center gap-3 text-center">
+          <div className="flex max-w-md flex-col items-center gap-4 text-center">
             <h1 className="m-0 text-2xl/8 font-semibold">
-              {t("register.setup.doneTitle", {
-                register: `${state.device.branchCode}-${state.device.registerCode}`,
-              })}
+              {t("register.signin.signedIn", { name: state.person.fullName })}
             </h1>
-            <p className="m-0 text-base text-fg-muted">
-              {t("register.setup.doneLead", { branch: state.device.branchCode })}
-            </p>
+            <p className="m-0 text-base text-fg-muted">{t("register.signin.signedInLead")}</p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void bridge?.signOut();
+                setState({ screen: "signin", device: state.device, justEnrolled: false });
+              }}
+            >
+              {t("register.signin.signOut")}
+            </Button>
           </div>
         </main>
       );
