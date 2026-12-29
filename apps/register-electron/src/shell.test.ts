@@ -105,6 +105,7 @@ describe("app:// files", () => {
     );
     expect(appFile(root, "app://register/..%2f..%2fsecret.html")).toBeNull();
     expect(appFile(root, "app://register/..%5c..%5csecret.html")).toBeNull();
+    expect(appFile(root, "app://register/assets%5cindex.js")).toBeNull();
     expect(appFile(root, "app://register/a%00.html")).toBeNull();
     expect(appFile(root, "app://other/index.html")).toBeNull();
   });

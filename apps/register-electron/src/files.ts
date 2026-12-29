@@ -20,7 +20,7 @@ const TYPES: Record<string, string> = {
 
 /**
  * The file an app:// URL names, under `root`, with its content type; null for anything outside
- * the folder (../, an encoded ..%2f, another host) or of a kind the build doesn't have.
+ * the folder (an encoded ..%2f or ..%5c, another host) or of a kind the build doesn't have.
  */
 export function appFile(root: string, url: string): { path: string; type: string } | null {
   let parsed: URL;
@@ -37,7 +37,8 @@ export function appFile(root: string, url: string): { path: string; type: string
     return null;
   }
   if (relative === "/" || relative === "") relative = "/index.html";
-  if (relative.includes("\0")) return null;
+  // No NUL, and no backslash: a separator on Windows, so never part of a web build's path.
+  if (relative.includes("\0") || relative.includes("\\")) return null;
   const base = resolve(root);
   const path = resolve(base, `.${relative}`);
   if (!path.startsWith(base + sep)) return null;
