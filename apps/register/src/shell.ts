@@ -1,4 +1,4 @@
-// What the Windows shell tells the register UI through `window.retailos` (REGA-01 to REGA-04): the
+// What the Windows shell tells the register UI through `window.retailos` (REGA-01 to REGA-05): the
 // contract is apps/register-electron/src/bridge.ts; this is the part the UI reads. In a browser or on
 // Android (no bridge yet) there is none.
 
@@ -60,6 +60,22 @@ export type SignInResult =
   | { ok: true; person: SignedInPerson }
   | { ok: false; problem: SignInProblem; retryAfterSeconds?: number };
 
+/** Whether the last heartbeat got through, or why not (REGA-05). */
+export type ConnectionState = "CHECKING" | "ONLINE" | ServerProblem;
+
+/** What the status screen (R-19) shows; times are ISO-8601. */
+export interface RegisterStatus {
+  connection: {
+    state: ConnectionState;
+    checkedAt: string | null;
+    latencyMs: number | null;
+    lastOnlineAt: string | null;
+  };
+  clockSkewMs: number | null;
+  storage: { freeMb: number | null; databaseMb: number | null };
+  app: { version: string; minimumVersion: string | null; belowMinimum: boolean };
+}
+
 export interface Shell {
   info(): Promise<ShellInfo>;
   device(): Promise<DeviceStatus>;
@@ -68,6 +84,8 @@ export interface Shell {
   signIn(userId: string, pin: string): Promise<SignInResult>;
   person(): Promise<SignedInPerson | null>;
   signOut(): Promise<void>;
+  status(): Promise<RegisterStatus>;
+  testConnection(): Promise<RegisterStatus>;
 }
 
 export function shell(): Shell | undefined {

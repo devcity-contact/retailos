@@ -53,6 +53,8 @@ test("the page gets the bridge's functions and nothing else", async () => {
     "signIn:function",
     "person:function",
     "signOut:function",
+    "status:function",
+    "testConnection:function",
   ]);
 
   expect(await info(page)).toMatchObject({
