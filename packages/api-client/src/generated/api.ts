@@ -164,6 +164,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/pin/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pinStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -1021,6 +1037,12 @@ export interface components {
             /** Format: uuid */
             userId?: string;
         };
+        PinStaffView: {
+            fullName?: string;
+            roles?: string[];
+            /** Format: uuid */
+            userId?: string;
+        };
         PlanView: {
             addOns?: string[];
             effectivePlan?: string;
@@ -1609,6 +1631,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PinSignedInView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pinStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinStaffView"][];
                 };
             };
             /** @description The request failed: Problem Details (RFC 9457). */

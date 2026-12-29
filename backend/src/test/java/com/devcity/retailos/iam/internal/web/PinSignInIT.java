@@ -138,6 +138,45 @@ class PinSignInIT extends WebIntegrationTest {
             "pin.failed " + sachini + " " + device, "sign_in.succeeded " + sachini + " " + device);
   }
 
+  @Test
+  void theRegisterListsWhoCanSignInHereWithAPin() throws Exception {
+    // Not listed: no PIN yet, deactivated, or only at another branch (Kumari, at Kandy).
+    shop.grant(shop.user("Nimal"), shop.role("Stock", "stock.receive"), colombo);
+    UUID gone = withPin(shop.user("Ruwan"), shop.role("Old", "sale.create"), colombo);
+    WebIntegrationTest.owner
+        .sql("update app_user set active = false where id = :id")
+        .param("id", gone)
+        .update();
+    // Listed for every branch, with each of their roles here.
+    UUID dilani = withPin(shop.user("Dilani"), shop.role("Manager", "report.view"), null);
+    shop.grant(dilani, shop.role("Supervisor", "sale.void_open"), colombo);
+
+    HttpResponse<String> response = get("/api/v1/auth/pin/staff", register);
+
+    assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+    assertThat(response.headers().firstValue("Cache-Control"))
+        .hasValueSatisfying(value -> assertThat(value).contains("no-store"));
+    JsonNode people = JSON.readTree(response.body());
+    assertThat(people).hasSize(2);
+    assertThat(people.get(0).get("userId").asString()).isEqualTo(dilani.toString());
+    assertThat(people.get(0).get("fullName").asString()).isEqualTo("Dilani");
+    assertThat(people.get(0).get("roles").toString()).isEqualTo("[\"Manager\",\"Supervisor\"]");
+    assertThat(people.get(1).get("fullName").asString()).isEqualTo("Sachini");
+    assertThat(response.body()).doesNotContain("pin").doesNotContain("Kumari");
+  }
+
+  @Test
+  void onlyARegistersOwnTokenMayListItsStaff() throws Exception {
+    String person =
+        tokens
+            .issue(
+                new AccessTokens.Subject(
+                    sachini, shop.tenant(), colombo, device, List.of(), version(sachini)))
+            .value();
+
+    assertThat(get("/api/v1/auth/pin/staff", person).statusCode()).isEqualTo(403);
+  }
+
   // ---- Helpers --------------------------------------------------------------------------------
 
   int version(UUID user) {

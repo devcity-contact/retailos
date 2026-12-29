@@ -30,11 +30,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class ClientCheckFilter extends OncePerRequestFilter {
 
   /**
-   * Where a register's own token, with no one signed in, is accepted (DEVC-04): staff PIN sign-in
-   * and sync. Everything else needs a person: {@code 403 AUTH-013}.
+   * Where a register's own token, with no one signed in, is accepted (DEVC-04): staff PIN sign-in,
+   * the people who may do it (REGA-04), and sync. Everything else needs a person: {@code 403
+   * AUTH-013}.
    */
   static boolean deviceWorksAlone(String method, String path) {
-    return ("POST".equals(method) && "/api/v1/auth/pin".equals(path)) || path.startsWith("/sync/");
+    return ("POST".equals(method) && "/api/v1/auth/pin".equals(path))
+        || ("GET".equals(method) && "/api/v1/auth/pin/staff".equals(path))
+        || path.startsWith("/sync/");
   }
 
   /**

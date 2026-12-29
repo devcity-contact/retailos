@@ -6,12 +6,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -53,6 +55,29 @@ class PinSignInController {
                 signedIn.userId(),
                 signedIn.fullName()));
   }
+
+  /**
+   * Who can sign in with a PIN on this register (REGA-04): the people with a PIN and a role at its
+   * branch, for the staff screen. Only the register's own token may ask.
+   */
+  @GetMapping(path = "/api/v1/auth/pin/staff", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("isAuthenticated() and principal.deviceOnly()")
+  public ResponseEntity<List<PinStaffView>> pinStaff(
+      @AuthenticationPrincipal SignedInUser register) {
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.noStore())
+        .body(
+            pins.staff(register.branchId()).stream()
+                .map(person -> new PinStaffView(person.userId(), person.fullName(), person.roles()))
+                .toList());
+  }
+
+  /**
+   * Someone on the register's staff screen.
+   *
+   * @param roles the names of their roles at this branch, or for every branch
+   */
+  record PinStaffView(UUID userId, String fullName, List<String> roles) {}
 
   /**
    * A person signing in on the register.

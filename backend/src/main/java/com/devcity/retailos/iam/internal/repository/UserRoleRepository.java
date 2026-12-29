@@ -3,7 +3,10 @@ package com.devcity.retailos.iam.internal.repository;
 import com.devcity.retailos.iam.Permission;
 import com.devcity.retailos.iam.internal.model.HeldRole;
 import com.devcity.retailos.iam.internal.model.PermissionGrant;
+import com.devcity.retailos.iam.internal.model.PinStaff;
 import com.devcity.retailos.iam.internal.model.RoleAssignment;
+import java.sql.Array;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -126,6 +129,36 @@ public class UserRoleRepository {
         .param("id", userId)
         .query(Boolean.class)
         .optional();
+  }
+
+  /**
+   * Who can sign in with a PIN at the branch (REGA-04): active, not archived, with a PIN set and a
+   * role there or for every branch that isn't archived; sorted by name.
+   */
+  public List<PinStaff> pinStaffAt(UUID branchId) {
+    return jdbc.sql(
+            """
+            select u.id, u.full_name, array_agg(distinct r.name order by r.name) as roles
+              from app_user u
+              join user_role ur on ur.tenant_id = u.tenant_id and ur.user_id = u.id
+              join role r on r.tenant_id = ur.tenant_id and r.id = ur.role_id
+             where u.tenant_id = %s
+               and u.active and u.archived_at is null and u.pin_hash is not null
+               and r.archived_at is null
+               and (ur.branch_id is null or ur.branch_id = :branch)
+             group by u.id, u.full_name
+             order by u.full_name, u.id
+            """
+                .formatted(CURRENT_SHOP))
+        .param("branch", branchId)
+        .query((rs, row) -> {
+          Array roles = rs.getArray("roles");
+          return new PinStaff(
+              rs.getObject("id", UUID.class),
+              rs.getString("full_name"),
+              List.copyOf(Arrays.asList((String[]) roles.getArray())));
+        })
+        .list();
   }
 
   /**
