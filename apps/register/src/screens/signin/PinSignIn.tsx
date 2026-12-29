@@ -26,6 +26,7 @@ export function PinSignIn({
   justEnrolled = false,
   onSignedIn,
   onStatus,
+  onLocked,
 }: {
   shell: Shell;
   device: Enrollment;
@@ -33,6 +34,8 @@ export function PinSignIn({
   onSignedIn: (person: SignedInPerson) => void;
   /** Opens the register's status screen (R-19); nobody needs to sign in for it. */
   onStatus?: () => void;
+  /** The server refused this register (DEV-002): the app shows the lock screen (REGA-07). */
+  onLocked?: () => void;
 }) {
   const { t } = useTranslation();
   const [staff, setStaff] = useState<Staff>({ state: "loading" });
@@ -47,6 +50,7 @@ export function PinSignIn({
   async function load() {
     setStaff({ state: "loading" });
     const result = await shell.staff();
+    if (!result.ok && result.problem === "DEVICE_LOCKED") onLocked?.();
     setStaff(
       result.ok
         ? { state: "ready", people: result.people }
@@ -90,6 +94,7 @@ export function PinSignIn({
         onSignedIn(result.person);
         return;
       }
+      if (result.problem === "DEVICE_LOCKED") onLocked?.();
       setPin("");
       setProblem({
         code: result.problem,

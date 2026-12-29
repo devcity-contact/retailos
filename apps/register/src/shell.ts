@@ -1,4 +1,4 @@
-// What the Windows shell tells the register UI through `window.retailos` (REGA-01 to REGA-06): the
+// What the Windows shell tells the register UI through `window.retailos` (REGA-01 to REGA-07): the
 // contract is apps/register-electron/src/bridge.ts; this is the part the UI reads. In a browser or on
 // Android (no bridge yet) there is none.
 
@@ -98,6 +98,9 @@ export type SettingsProblem = "NOT_ALLOWED" | "INVALID" | "DATABASE";
 export type SaveSettingsResult =
   { ok: true; settings: DeviceSettings } | { ok: false; problem: SettingsProblem };
 
+/** Whether the server locked this register (REGA-07), and since when. */
+export type LockStatus = { locked: true; since: string } | { locked: false };
+
 export interface Shell {
   info(): Promise<ShellInfo>;
   device(): Promise<DeviceStatus>;
@@ -110,6 +113,8 @@ export interface Shell {
   testConnection(): Promise<RegisterStatus>;
   settings(): Promise<DeviceSettings>;
   saveSettings(settings: DeviceSettings): Promise<SaveSettingsResult>;
+  lock(): Promise<LockStatus>;
+  checkLock(): Promise<LockStatus>;
 }
 
 export function shell(): Shell | undefined {

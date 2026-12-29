@@ -153,6 +153,8 @@ describe("the bridge", () => {
       testConnection: () => STATUS,
       settings: () => DEFAULT_SETTINGS,
       saveSettings: () => ({ ok: false, problem: "NOT_ALLOWED" }),
+      lock: () => ({ locked: false }),
+      checkLock: () => ({ locked: false }),
     });
 
     expect([...handled.keys()]).toEqual(Object.values(CHANNELS));

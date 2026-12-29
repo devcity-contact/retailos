@@ -7,11 +7,13 @@
 import type { DatabaseProblem } from "./db/problem.js";
 import type { DeviceStatus, EnrollResult } from "./device/enroll.js";
 import type { RegisterStatus } from "./device/heartbeat.js";
+import type { LockStatus } from "./device/lock.js";
 import type { DeviceSettings, SaveSettingsResult } from "./device/settings.js";
 import type { SignInResult, SignedInPerson, StaffResult } from "./device/signin.js";
 
 export type { DeviceStatus, EnrollProblem, EnrollResult, Enrollment } from "./device/enroll.js";
 export type { ConnectionState, RegisterStatus, Storage } from "./device/heartbeat.js";
+export type { LockStatus } from "./device/lock.js";
 export type { DeviceSettings, SaveSettingsResult, SettingsProblem } from "./device/settings.js";
 export type {
   SignInProblem,
@@ -56,6 +58,10 @@ export interface Bridge {
   settings(): Promise<DeviceSettings>;
   /** Saves them, if the person signed in holds device.manage here. Audited. */
   saveSettings(settings: DeviceSettings): Promise<SaveSettingsResult>;
+  /** Whether the server locked this register, as last heard (REGA-07). */
+  lock(): Promise<LockStatus>;
+  /** Asks the server now (a heartbeat), and answers whether it is still locked. */
+  checkLock(): Promise<LockStatus>;
 }
 
 /** The IPC channel of each bridge function. Nothing else reaches the main process. */
@@ -71,6 +77,8 @@ export const CHANNELS = {
   testConnection: "status:test",
   settings: "settings:get",
   saveSettings: "settings:save",
+  lock: "lock:get",
+  checkLock: "lock:check",
 } as const satisfies Record<keyof Bridge, string>;
 
 export type Channel = (typeof CHANNELS)[keyof typeof CHANNELS];

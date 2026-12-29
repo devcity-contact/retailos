@@ -21,6 +21,8 @@ const bridge: Bridge = {
   testConnection: () => ipcRenderer.invoke("status:test"),
   settings: () => ipcRenderer.invoke("settings:get"),
   saveSettings: (settings) => ipcRenderer.invoke("settings:save", settings),
+  lock: () => ipcRenderer.invoke("lock:get"),
+  checkLock: () => ipcRenderer.invoke("lock:check"),
 };
 
 contextBridge.exposeInMainWorld("retailos", bridge);
