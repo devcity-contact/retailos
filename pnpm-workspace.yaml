@@ -1,7 +1,6 @@
 # pnpm workspaces (WEB-01): every folder under apps/ and packages/ that has a package.json.
 # Packages are named @retailos/<folder> and depend on each other with "workspace:*".
-# Folders that are only a README so far (apps/register-electron, apps/register-android,
-# packages/i18n) join when their task adds a package.json.
+# A folder that is only a README so far joins when its task adds a package.json.
 packages:
   - apps/*
   - packages/*

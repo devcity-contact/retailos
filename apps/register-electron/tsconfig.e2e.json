@@ -1,0 +1,8 @@
+{
+  // e2e/: Node for Playwright, and the DOM for the code it runs in the register's page.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+  },
+  "include": ["e2e"]
+}
