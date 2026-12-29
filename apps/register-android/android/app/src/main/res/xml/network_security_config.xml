@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- REGA-08: HTTPS only, trusting the system's certificate authorities and not ones a user added.
+     The UI itself is served from inside the app (https://localhost). Pinning comes in R2. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
