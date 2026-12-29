@@ -112,10 +112,7 @@ test("setting up your shop (A-05 wizard)", async ({ page }) => {
   await expect(step(page)).toHaveText("Invite your staff");
   await expect(page.getByRole("button", { name: "Products · skipped" })).toBeVisible();
   await shot(page, "a05-9-wizard-staff");
-  // From the keyboard: a mouse click blurs the empty Full name first, whose "Required" moves the
-  // button away from the pointer, so the click is lost.
-  await page.getByRole("button", { name: "Skip for now" }).focus();
-  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Skip for now" }).click();
 
   await expect(page.getByRole("heading", { name: "Your shop is set up" })).toBeVisible();
   await shot(page, "a05-10-wizard-done");
