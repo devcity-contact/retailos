@@ -8,6 +8,8 @@ import { contentSecurityPolicy } from "./csp.js";
 import { openRegisterDatabase, problemOf, type Database } from "./db/database.js";
 import type { KeyProtector } from "./db/key.js";
 import { deviceStatus, enroll, type EnrollResult } from "./device/enroll.js";
+import { DeviceServer } from "./device/server.js";
+import { PinSignIn } from "./device/signin.js";
 import { appFile } from "./files.js";
 import { answerBridge } from "./ipc.js";
 import { APP_SCHEME, START_URL, apiOrigin, isAppUrl, mayRequest } from "./origin.js";
@@ -106,6 +108,16 @@ async function start() {
     status = { ready: false, problem: problemOf(error) };
   }
 
+  // The register's calls as itself, once it is enrolled (REGA-04).
+  let server: DeviceServer | undefined;
+  const deviceServer = () => {
+    if (!server && database && deviceStatus(database).enrolled) {
+      server = new DeviceServer({ db: database, api, appVersion: app.getVersion() });
+    }
+    return server;
+  };
+  const signIns = new PinSignIn(deviceServer);
+
   // One enrollment at a time: a second tap waits for the first's answer.
   let enrolling: Promise<EnrollResult> | undefined;
   answerBridge(ipcMain, {
@@ -124,6 +136,10 @@ async function start() {
       );
       return enrolling;
     },
+    staff: () => signIns.staff(),
+    signIn: (userId, pin) => signIns.signIn(userId, pin),
+    person: () => signIns.person() ?? null,
+    signOut: () => signIns.signOut(),
   });
 
   const window = new BrowserWindow(

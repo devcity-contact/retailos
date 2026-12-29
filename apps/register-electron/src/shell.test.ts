@@ -138,6 +138,10 @@ describe("the bridge", () => {
       info: () => ({ ...info, database: { ready: true, schemaVersion: 1 } }),
       device: () => ({ enrolled: false }),
       enroll: () => ({ ok: false, problem: "CODE_FORMAT" }),
+      staff: () => ({ ok: true, people: [] }),
+      signIn: () => ({ ok: false, problem: "WRONG_PIN" }),
+      person: () => null,
+      signOut: () => undefined,
     });
 
     expect([...handled.keys()]).toEqual(Object.values(CHANNELS));

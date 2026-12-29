@@ -6,9 +6,11 @@ import { info, launch, newDataDir, removeDataDir } from "./launch.js";
 
 let app: ElectronApplication;
 let page: Page;
-const dataDir = newDataDir();
+let dataDir: string;
 
 test.beforeAll(async () => {
+  // Made here, not at the top: Playwright loads this file in more than one process.
+  dataDir = newDataDir();
   ({ app, page } = await launch(dataDir));
 });
 
@@ -43,7 +45,15 @@ test("the page gets the bridge's functions and nothing else", async () => {
     const retailos = (window as unknown as { retailos: Record<string, unknown> }).retailos;
     return Object.entries(retailos).map(([name, value]) => `${name}:${typeof value}`);
   });
-  expect(bridge).toEqual(["info:function", "device:function", "enroll:function"]);
+  expect(bridge).toEqual([
+    "info:function",
+    "device:function",
+    "enroll:function",
+    "staff:function",
+    "signIn:function",
+    "person:function",
+    "signOut:function",
+  ]);
 
   expect(await info(page)).toMatchObject({
     version: "0.0.0",

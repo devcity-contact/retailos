@@ -13,6 +13,10 @@ const bridge: Bridge = {
   info: () => ipcRenderer.invoke("app:info"),
   device: () => ipcRenderer.invoke("device:status"),
   enroll: (code) => ipcRenderer.invoke("device:enroll", code),
+  staff: () => ipcRenderer.invoke("signin:staff"),
+  signIn: (userId, pin) => ipcRenderer.invoke("signin:pin", userId, pin),
+  person: () => ipcRenderer.invoke("signin:person"),
+  signOut: () => ipcRenderer.invoke("signin:out"),
 };
 
 contextBridge.exposeInMainWorld("retailos", bridge);

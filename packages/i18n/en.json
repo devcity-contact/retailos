@@ -670,9 +670,36 @@
       "OFFLINE": "Can't reach RetailOS. Check the internet connection, then try again.",
       "ALREADY_ENROLLED": "This register is enrolled already.",
       "DATABASE": "The register's data isn't open, so it can't be enrolled.",
-      "FAILED": "Something went wrong. Try again.",
-      "doneTitle": "{{register}} is set up",
-      "doneLead": "This register belongs to branch {{branch}}. Next, staff sign in with their PIN."
+      "FAILED": "Something went wrong. Try again."
+    },
+    "signin": {
+      "title": "Who's working?",
+      "staff": "Staff at this branch",
+      "register": "{{branch}} · Register {{register}}",
+      "ready": "{{register}} is set up. Staff sign in here with their PIN.",
+      "loading": "Loading staff…",
+      "noStaff": "Nobody here can sign in with a PIN yet. A manager sets PINs in the back office, in Staff.",
+      "retry": "Try again",
+      "pickFirst": "Choose your name first.",
+      "pinFor": "PIN for {{name}}",
+      "pin": "PIN",
+      "clear": "Clear",
+      "backspace": "Backspace",
+      "signIn": "Sign in",
+      "signingIn": "Signing in…",
+      "signedIn": "Hello, {{name}}",
+      "signedInLead": "You're signed in on this register.",
+      "signOut": "Sign out",
+      "PIN_FORMAT": "A PIN has 4 to 6 digits.",
+      "WRONG_PIN": "Wrong PIN. After 5 wrong PINs this register waits 5 minutes.",
+      "LOCKED_OUT_one": "Too many wrong PINs. Try again in {{count}} minute, or ask a manager.",
+      "LOCKED_OUT_other": "Too many wrong PINs. Try again in {{count}} minutes, or ask a manager.",
+      "NOT_AT_THIS_BRANCH": "You have no role at this branch. A manager can add one in the back office, in Staff.",
+      "OFFLINE": "Can't reach RetailOS. Check the internet connection, then try again.",
+      "DEVICE_LOCKED": "This register is locked. The owner can unlock it in the back office, in Devices.",
+      "APP_TOO_OLD": "This version of the register is too old. Install the latest version.",
+      "NOT_ENROLLED": "RetailOS doesn't know this register any more. Ask the owner to check it in the back office, in Devices.",
+      "FAILED": "Something went wrong. Try again."
     }
   }
 }

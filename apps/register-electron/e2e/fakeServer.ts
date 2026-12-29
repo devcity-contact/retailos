@@ -1,0 +1,131 @@
+// A stand-in for the RetailOS server in the shell's e2e tests (REGA-03, REGA-04): enrollment, the
+// device token (whose assertion it checks against the enrolled public key, as DEVC-04 does), the
+// staff list and PIN sign-in. One real HTTP server on a free port; the shell calls it from its main
+// process as it would the real one.
+import { createPublicKey, verify } from "node:crypto";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+
+export const IDS = {
+  device: "0193f6c2-0000-7000-8000-0000000000d1",
+  tenant: "0193f6c2-0000-7000-8000-0000000000aa",
+  register: "0193f6c2-0000-7000-8000-0000000000c1",
+  branch: "0193f6c2-0000-7000-8000-0000000000b1",
+  sachini: "0193f6c2-0000-7000-8000-000000000001",
+  nimal: "0193f6c2-0000-7000-8000-000000000002",
+};
+
+export const CODE = "K7QM3XZP9WTB";
+export const PIN = "4831";
+
+export interface Seen {
+  enrolled: { code: string; publicKey: string; platform: string }[];
+  assertions: { valid: boolean; claims: Record<string, unknown> }[];
+  pins: { userId: string; pin: string; deviceToken: string | undefined }[];
+}
+
+function send(response: ServerResponse, status: number, body?: unknown) {
+  response.writeHead(status, {
+    "content-type": status < 300 ? "application/json" : "application/problem+json",
+  });
+  response.end(body === undefined ? undefined : JSON.stringify(body));
+}
+
+const problem = (status: number, code: string) => ({ title: code, status, code });
+
+async function read(request: IncomingMessage): Promise<Record<string, string>> {
+  let body = "";
+  for await (const chunk of request) body += String(chunk);
+  return body ? (JSON.parse(body) as Record<string, string>) : {};
+}
+
+/** Whether a device assertion is signed by `publicKey`, and its claims. */
+function check(assertion: string, publicKey: string) {
+  const [header = "", claims = "", signature = ""] = assertion.split(".");
+  const key = createPublicKey({
+    key: Buffer.from(publicKey, "base64"),
+    format: "der",
+    type: "spki",
+  });
+  const valid = verify(
+    "sha256",
+    Buffer.from(`${header}.${claims}`),
+    { key, dsaEncoding: "ieee-p1363" },
+    Buffer.from(signature, "base64url"),
+  );
+  return {
+    valid,
+    claims: JSON.parse(Buffer.from(claims, "base64url").toString()) as Record<string, unknown>,
+  };
+}
+
+export async function fakeServer() {
+  const seen: Seen = { enrolled: [], assertions: [], pins: [] };
+  let publicKey: string | undefined;
+
+  const server = createServer((request, response) => {
+    void (async () => {
+      const body = await read(request);
+      const path = request.url ?? "";
+      if (request.method === "POST" && path === "/api/v1/devices/enroll") {
+        seen.enrolled.push(body as unknown as Seen["enrolled"][number]);
+        if (body["code"] !== CODE) return send(response, 400, problem(400, "DEV-001"));
+        publicKey = body["publicKey"];
+        return send(response, 201, {
+          deviceId: IDS.device,
+          tenantId: IDS.tenant,
+          registerId: IDS.register,
+          registerCode: "R01",
+          branchId: IDS.branch,
+          branchCode: "GAL01",
+          nextReceiptSeq: 1,
+        });
+      }
+      if (request.method === "POST" && path === `/api/v1/devices/${IDS.device}/token`) {
+        const result = publicKey
+          ? check(body["assertion"] ?? "", publicKey)
+          : { valid: false, claims: {} };
+        seen.assertions.push(result);
+        if (!result.valid) return send(response, 401, problem(401, "AUTH-001"));
+        return send(response, 200, {
+          accessToken: "device-token",
+          expiresAt: new Date(Date.now() + 600_000).toISOString(),
+        });
+      }
+      const deviceToken =
+        request.headers.authorization === "Bearer device-token" &&
+        request.headers["x-device-id"] === IDS.device;
+      if (request.method === "GET" && path === "/api/v1/auth/pin/staff") {
+        if (!deviceToken) return send(response, 401, problem(401, "AUTH-001"));
+        return send(response, 200, [
+          { userId: IDS.nimal, fullName: "Nimal Perera", roles: ["Manager"] },
+          { userId: IDS.sachini, fullName: "Sachini Kumari", roles: ["Cashier"] },
+        ]);
+      }
+      if (request.method === "POST" && path === "/api/v1/auth/pin") {
+        seen.pins.push({
+          userId: body["userId"] ?? "",
+          pin: body["pin"] ?? "",
+          deviceToken: request.headers.authorization,
+        });
+        if (!deviceToken) return send(response, 401, problem(401, "AUTH-001"));
+        if (body["userId"] !== IDS.sachini || body["pin"] !== PIN) {
+          return send(response, 401, problem(401, "AUTH-010"));
+        }
+        return send(response, 200, {
+          accessToken: "sachini-token",
+          expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          userId: IDS.sachini,
+          fullName: "Sachini Kumari",
+        });
+      }
+      send(response, 404, problem(404, "REQ-001"));
+    })();
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return {
+    url: `http://localhost:${(server.address() as AddressInfo).port}`,
+    seen,
+    close: () => new Promise((resolve) => server.close(resolve)),
+  };
+}
