@@ -56,3 +56,20 @@ test("a register gets its one-time enrollment code", async ({ page }) => {
   await page.getByRole("button", { name: "Add the register" }).click();
   await expect(page.getByText("K7QM-3XZP-9WTB")).toBeVisible();
 });
+
+test("the staff step is skipped with one click of the mouse", async ({ page }) => {
+  await fakeApi(page, { setupDone: false });
+  await page.goto("/onboarding");
+  for (const done of ["Tell us about the business", "VAT", "Your first branch"]) {
+    await expect(step(page)).toHaveText(done);
+    await page.getByRole("button", { name: "Continue" }).click();
+  }
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(step(page)).toHaveText("Invite your staff");
+  await expect(page.getByLabel("Full name")).toBeFocused();
+
+  // The empty name has the focus: leaving it for the click must not move the button.
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByRole("heading", { name: "Your shop is set up" })).toBeVisible();
+});

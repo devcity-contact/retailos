@@ -458,7 +458,12 @@ function StaffForm({
       fullName: z.string().trim().min(1).max(200),
       email: z.string().trim().pipe(z.email()),
     }),
-    { defaultValues: { fullName: "", email: "" } },
+    {
+      defaultValues: { fullName: "", email: "" },
+      // Checked on Send: leaving the empty name for "Skip for now" would otherwise show Required,
+      // and the line it adds moves the button away from the click.
+      mode: "onSubmit",
+    },
   );
 
   async function submit(values: { fullName: string; email: string }) {

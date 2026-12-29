@@ -253,6 +253,31 @@ describe("A-05 onboarding wizard", () => {
     expect(sentTo("POST", "/api/v1/branches/b-1/registers")).toHaveLength(0);
   });
 
+  it("doesn't say Required when you leave the staff form for Skip, only on Send", async () => {
+    shop.status = {
+      BUSINESS: "DONE",
+      TAX: "DONE",
+      BRANCH: "DONE",
+      REGISTER: "DONE",
+      PRODUCTS: "SKIPPED",
+    };
+    await renderAt("/onboarding");
+
+    await screen.findByRole("heading", { name: "Invite your staff" });
+    expect(screen.getByLabelText("Full name")).toHaveFocus();
+    // Leaving the empty name, as a click on Skip for now does, shows nothing that moves the button.
+    await userEvent.tab();
+    expect(screen.queryByText("Required")).not.toBeInTheDocument();
+
+    await press("Send invitation");
+    expect(await screen.findAllByText("Required")).not.toHaveLength(0);
+    expect(sentTo("POST", "/api/v1/users")).toHaveLength(0);
+
+    await press("Skip for now");
+    await screen.findByRole("heading", { name: "Your shop is set up" });
+    expect(shop.status["STAFF"]).toBe("SKIPPED");
+  });
+
   it("isn't for someone whose role can't change the shop's settings (ADMA-04)", async () => {
     await renderAt(
       "/onboarding",
