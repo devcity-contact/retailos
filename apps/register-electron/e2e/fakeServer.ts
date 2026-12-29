@@ -1,6 +1,6 @@
-// A stand-in for the RetailOS server in the shell's e2e tests (REGA-03, REGA-04): enrollment, the
+// A stand-in for the RetailOS server in the shell's e2e tests (REGA-03 to REGA-05): enrollment, the
 // device token (whose assertion it checks against the enrolled public key, as DEVC-04 does), the
-// staff list and PIN sign-in. One real HTTP server on a free port; the shell calls it from its main
+// staff list, PIN sign-in and the heartbeat. One real HTTP server on a free port; the shell calls it from its main
 // process as it would the real one.
 import { createPublicKey, verify } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -22,6 +22,7 @@ export interface Seen {
   enrolled: { code: string; publicKey: string; platform: string }[];
   assertions: { valid: boolean; claims: Record<string, unknown> }[];
   pins: { userId: string; pin: string; deviceToken: string | undefined }[];
+  heartbeats: { body: Record<string, unknown>; appVersion: string | undefined }[];
 }
 
 function send(response: ServerResponse, status: number, body?: unknown) {
@@ -60,8 +61,10 @@ function check(assertion: string, publicKey: string) {
 }
 
 export async function fakeServer() {
-  const seen: Seen = { enrolled: [], assertions: [], pins: [] };
+  const seen: Seen = { enrolled: [], assertions: [], pins: [], heartbeats: [] };
   let publicKey: string | undefined;
+  /** What the heartbeat answers: the minimum app version, and whether it answers at all. */
+  const settings = { minimumAppVersion: null as string | null, down: false };
 
   const server = createServer((request, response) => {
     void (async () => {
@@ -119,6 +122,19 @@ export async function fakeServer() {
           fullName: "Sachini Kumari",
         });
       }
+      if (request.method === "POST" && path === "/sync/v1/heartbeat") {
+        if (settings.down) return send(response, 503, problem(503, "SYS-001"));
+        if (!deviceToken) return send(response, 401, problem(401, "AUTH-001"));
+        seen.heartbeats.push({
+          body,
+          appVersion: request.headers["x-app-version"] as string | undefined,
+        });
+        return send(response, 200, {
+          minimumAppVersion: settings.minimumAppVersion,
+          serverTime: new Date().toISOString(),
+          commands: [],
+        });
+      }
       send(response, 404, problem(404, "REQ-001"));
     })();
   });
@@ -126,6 +142,7 @@ export async function fakeServer() {
   return {
     url: `http://localhost:${(server.address() as AddressInfo).port}`,
     seen,
+    settings,
     close: () => new Promise((resolve) => server.close(resolve)),
   };
 }

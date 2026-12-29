@@ -6,9 +6,11 @@
 
 import type { DatabaseProblem } from "./db/problem.js";
 import type { DeviceStatus, EnrollResult } from "./device/enroll.js";
+import type { RegisterStatus } from "./device/heartbeat.js";
 import type { SignInResult, SignedInPerson, StaffResult } from "./device/signin.js";
 
 export type { DeviceStatus, EnrollProblem, EnrollResult, Enrollment } from "./device/enroll.js";
+export type { ConnectionState, RegisterStatus, Storage } from "./device/heartbeat.js";
 export type {
   SignInProblem,
   SignInResult,
@@ -44,6 +46,10 @@ export interface Bridge {
   /** Who is signed in now, or null. */
   person(): Promise<SignedInPerson | null>;
   signOut(): Promise<void>;
+  /** What the last heartbeat learned, for the status screen (R-19, REGA-05). */
+  status(): Promise<RegisterStatus>;
+  /** Sends a heartbeat now and answers with what it learned. */
+  testConnection(): Promise<RegisterStatus>;
 }
 
 /** The IPC channel of each bridge function. Nothing else reaches the main process. */
@@ -55,6 +61,8 @@ export const CHANNELS = {
   signIn: "signin:pin",
   person: "signin:person",
   signOut: "signin:out",
+  status: "status:get",
+  testConnection: "status:test",
 } as const satisfies Record<keyof Bridge, string>;
 
 export type Channel = (typeof CHANNELS)[keyof typeof CHANNELS];

@@ -1,12 +1,14 @@
-// The register's first screens (WEB-08, REGA-02 to REGA-04). In the Windows shell: why the
+// The register's first screens (WEB-08, REGA-02 to REGA-05). In the Windows shell: why the
 // encrypted local database can't be opened, if so; device setup (R-01) until the register is
 // enrolled; then PIN sign-in (R-02), and who is signed in until the shift screen (R-03) takes over.
+// The status screen (R-19) opens from either and goes back to where it was.
 // Without a shell (a browser, or Android until its bridge), the start screen.
 import { useTranslation } from "@retailos/i18n";
 import { Button } from "@retailos/ui";
 import { useEffect, useState } from "react";
 import { DeviceSetup } from "./screens/setup/DeviceSetup";
 import { PinSignIn } from "./screens/signin/PinSignIn";
+import { Status } from "./screens/status/Status";
 import { shell, type DatabaseProblem, type Enrollment, type SignedInPerson } from "./shell";
 
 type State =
@@ -15,7 +17,8 @@ type State =
   | { screen: "database"; problem: DatabaseProblem }
   | { screen: "setup" }
   | { screen: "signin"; device: Enrollment; justEnrolled: boolean }
-  | { screen: "signedIn"; device: Enrollment; person: SignedInPerson };
+  | { screen: "signedIn"; device: Enrollment; person: SignedInPerson }
+  | { screen: "status"; device: Enrollment; back: State };
 
 export function App() {
   const { t } = useTranslation();
@@ -79,7 +82,18 @@ export function App() {
           device={state.device}
           justEnrolled={state.justEnrolled}
           onSignedIn={(person) => setState({ screen: "signedIn", device: state.device, person })}
+          onStatus={() =>
+            setState({
+              screen: "status",
+              device: state.device,
+              back: { ...state, justEnrolled: false },
+            })
+          }
         />
+      ) : null;
+    case "status":
+      return bridge ? (
+        <Status shell={bridge} device={state.device} onBack={() => setState(state.back)} />
       ) : null;
     case "signedIn":
       return (
@@ -89,15 +103,23 @@ export function App() {
               {t("register.signin.signedIn", { name: state.person.fullName })}
             </h1>
             <p className="m-0 text-base text-fg-muted">{t("register.signin.signedInLead")}</p>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void bridge?.signOut();
-                setState({ screen: "signin", device: state.device, justEnrolled: false });
-              }}
-            >
-              {t("register.signin.signOut")}
-            </Button>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  void bridge?.signOut();
+                  setState({ screen: "signin", device: state.device, justEnrolled: false });
+                }}
+              >
+                {t("register.signin.signOut")}
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => setState({ screen: "status", device: state.device, back: state })}
+              >
+                {t("register.status.title")}
+              </Button>
+            </div>
           </div>
         </main>
       );

@@ -2,11 +2,29 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-import type { DeviceStatus, Shell, ShellInfo, SignInResult, StaffResult } from "./shell";
+import type {
+  DeviceStatus,
+  RegisterStatus,
+  Shell,
+  ShellInfo,
+  SignInResult,
+  StaffResult,
+} from "./shell";
 
 const GAL01_R01 = { deviceId: "d-1", registerCode: "R01", branchCode: "GAL01" };
 const SACHINI = { userId: "u-1", fullName: "Sachini Kumari", roles: ["Cashier"] };
 const NIMAL = { userId: "u-2", fullName: "Nimal Perera", roles: ["Manager", "Cashier"] };
+const ONLINE: RegisterStatus = {
+  connection: {
+    state: "ONLINE",
+    checkedAt: "2026-12-29T09:00:00Z",
+    latencyMs: 38,
+    lastOnlineAt: "2026-12-29T09:00:00Z",
+  },
+  clockSkewMs: 1_200,
+  storage: { freeMb: 43_622, databaseMb: 1.5 },
+  app: { version: "1.6.0", minimumVersion: "1.6.0", belowMinimum: false },
+};
 
 function withShell({
   database = { ready: true, schemaVersion: 2 },
@@ -14,11 +32,15 @@ function withShell({
   staff = { ok: true, people: [SACHINI, NIMAL] },
   signIn = (userId) =>
     Promise.resolve({ ok: true, person: { userId, fullName: "Sachini Kumari" } }),
+  status = ONLINE,
+  tested = ONLINE,
 }: {
   database?: ShellInfo["database"];
   device?: DeviceStatus;
   staff?: StaffResult;
   signIn?: (userId: string, pin: string) => Promise<SignInResult>;
+  status?: RegisterStatus;
+  tested?: RegisterStatus;
 } = {}) {
   const bridge: Shell = {
     info: () => Promise.resolve({ version: "0.0.0", database }),
@@ -28,6 +50,8 @@ function withShell({
     signIn: vi.fn(signIn),
     person: () => Promise.resolve(null),
     signOut: vi.fn(() => Promise.resolve()),
+    status: vi.fn(() => Promise.resolve(status)),
+    testConnection: vi.fn(() => Promise.resolve(tested)),
   };
   (globalThis as { retailos?: Shell }).retailos = bridge;
   return bridge;
@@ -149,4 +173,80 @@ it("offers to try again when the staff can't be loaded", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach RetailOS");
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(bridge.staff).toHaveBeenCalledTimes(2);
+});
+
+it("shows the register's status without signing in, and goes back (R-19)", async () => {
+  withShell({ device: enrolled });
+  render(<App />);
+
+  await userEvent.click(await screen.findByRole("button", { name: "Register status" }));
+
+  const connection = await screen.findByRole("region", { name: "Connection" });
+  expect(connection).toHaveTextContent("Online · 38 ms");
+  expect(screen.getByRole("region", { name: "Clock" })).toHaveTextContent("In sync");
+  expect(screen.getByRole("region", { name: "Clock" })).toHaveTextContent("by 1 s");
+  expect(screen.getByRole("region", { name: "Storage" })).toHaveTextContent("42.6 GB free");
+  expect(screen.getByRole("region", { name: "Storage" })).toHaveTextContent("1.5 MB");
+  const app = screen.getByRole("region", { name: "App" });
+  expect(app).toHaveTextContent("Version 1.6.0");
+  expect(app).toHaveTextContent("Up to date");
+  expect(app).toHaveTextContent("GAL01 · Register R01");
+  expect(app).toHaveTextContent("Device d-1");
+  expect(screen.queryByText("Needs attention")).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
+  expect(await screen.findByRole("heading", { name: "Who's working?" })).toBeInTheDocument();
+});
+
+it("tests the connection on request, and marks what needs attention", async () => {
+  const bridge = withShell({
+    device: enrolled,
+    tested: {
+      connection: {
+        state: "OFFLINE",
+        checkedAt: "2026-12-29T09:05:00Z",
+        latencyMs: null,
+        lastOnlineAt: "2026-12-29T09:00:00Z",
+      },
+      clockSkewMs: -420_000,
+      storage: { freeMb: 512, databaseMb: 1.5 },
+      app: { version: "1.6.0", minimumVersion: "1.7.0", belowMinimum: true },
+    },
+  });
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: "Register status" }));
+  await screen.findByRole("region", { name: "Connection" });
+
+  await userEvent.click(screen.getByRole("button", { name: "Test connection" }));
+
+  expect(bridge.testConnection).toHaveBeenCalledOnce();
+  const connection = screen.getByRole("region", { name: "Connection" });
+  expect(connection).toHaveTextContent("Offline");
+  expect(connection).toHaveTextContent("last online at");
+  expect(within(connection).getByText("Needs attention")).toBeInTheDocument();
+  const clock = screen.getByRole("region", { name: "Clock" });
+  expect(clock).toHaveTextContent("420 s behind");
+  expect(clock).toHaveTextContent("Fix the date and time in Windows settings.");
+  expect(screen.getByRole("region", { name: "Storage" })).toHaveTextContent("512 MB free");
+  expect(screen.getByRole("region", { name: "App" })).toHaveTextContent(
+    "Update needed: RetailOS works with 1.7.0 or newer.",
+  );
+  expect(screen.getAllByText("Needs attention")).toHaveLength(4);
+});
+
+it("opens the status from the signed-in screen too, and comes back to it", async () => {
+  withShell({ device: enrolled });
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: /Sachini Kumari/ }));
+  for (const digit of "1234") {
+    await userEvent.click(screen.getByRole("button", { name: digit }));
+  }
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await screen.findByRole("heading", { name: "Hello, Sachini Kumari" });
+
+  await userEvent.click(screen.getByRole("button", { name: "Register status" }));
+  await screen.findByRole("region", { name: "Connection" });
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
+
+  expect(await screen.findByRole("heading", { name: "Hello, Sachini Kumari" })).toBeInTheDocument();
 });

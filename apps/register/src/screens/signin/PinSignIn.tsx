@@ -25,11 +25,14 @@ export function PinSignIn({
   device,
   justEnrolled = false,
   onSignedIn,
+  onStatus,
 }: {
   shell: Shell;
   device: Enrollment;
   justEnrolled?: boolean;
   onSignedIn: (person: SignedInPerson) => void;
+  /** Opens the register's status screen (R-19); nobody needs to sign in for it. */
+  onStatus?: () => void;
 }) {
   const { t } = useTranslation();
   const [staff, setStaff] = useState<Staff>({ state: "loading" });
@@ -123,6 +126,11 @@ export function PinSignIn({
           <p role="status" className="m-0 text-sm text-fg-muted">
             {t("register.signin.ready", { register })}
           </p>
+        )}
+        {onStatus && (
+          <Button variant="ghost" onClick={onStatus}>
+            {t("register.status.title")}
+          </Button>
         )}
       </header>
       <div className="grid content-start gap-6 lg:grid-cols-[1fr_360px]">

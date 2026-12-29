@@ -17,6 +17,8 @@ const bridge: Bridge = {
   signIn: (userId, pin) => ipcRenderer.invoke("signin:pin", userId, pin),
   person: () => ipcRenderer.invoke("signin:person"),
   signOut: () => ipcRenderer.invoke("signin:out"),
+  status: () => ipcRenderer.invoke("status:get"),
+  testConnection: () => ipcRenderer.invoke("status:test"),
 };
 
 contextBridge.exposeInMainWorld("retailos", bridge);

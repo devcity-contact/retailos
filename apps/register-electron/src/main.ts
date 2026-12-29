@@ -8,6 +8,7 @@ import { contentSecurityPolicy } from "./csp.js";
 import { openRegisterDatabase, problemOf, type Database } from "./db/database.js";
 import type { KeyProtector } from "./db/key.js";
 import { deviceStatus, enroll, type EnrollResult } from "./device/enroll.js";
+import { Heartbeat, storageOf } from "./device/heartbeat.js";
 import { DeviceServer } from "./device/server.js";
 import { PinSignIn } from "./device/signin.js";
 import { appFile } from "./files.js";
@@ -117,6 +118,14 @@ async function start() {
     return server;
   };
   const signIns = new PinSignIn(deviceServer);
+  // Every minute from start; before enrollment it only notes that (REGA-05).
+  const heartbeat = new Heartbeat({
+    server: deviceServer,
+    storage: () => storageOf(dataDir),
+    appVersion: app.getVersion(),
+  });
+  heartbeat.start();
+  app.on("will-quit", () => heartbeat.stop());
 
   // One enrollment at a time: a second tap waits for the first's answer.
   let enrolling: Promise<EnrollResult> | undefined;
@@ -129,17 +138,23 @@ async function start() {
     }),
     device: () => deviceStatus(database),
     enroll: (code) => {
-      enrolling ??= enroll(code, { db: database, api, appVersion: app.getVersion() }).finally(
-        () => {
+      enrolling ??= enroll(code, { db: database, api, appVersion: app.getVersion() })
+        .then((result) => {
+          // Report at once, rather than at the next minute.
+          if (result.ok) void heartbeat.beat();
+          return result;
+        })
+        .finally(() => {
           enrolling = undefined;
-        },
-      );
+        });
       return enrolling;
     },
     staff: () => signIns.staff(),
     signIn: (userId, pin) => signIns.signIn(userId, pin),
     person: () => signIns.person() ?? null,
     signOut: () => signIns.signOut(),
+    status: () => heartbeat.status(),
+    testConnection: () => heartbeat.beat(),
   });
 
   const window = new BrowserWindow(

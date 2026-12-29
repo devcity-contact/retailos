@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CHANNELS } from "./bridge.js";
 import { contentSecurityPolicy } from "./csp.js";
+import { Heartbeat } from "./device/heartbeat.js";
 import { appFile } from "./files.js";
 import { answerBridge, fromApp } from "./ipc.js";
 import { apiOrigin, isAppUrl, mayRequest } from "./origin.js";
@@ -128,6 +129,11 @@ describe("the bridge", () => {
   });
 
   it("handles exactly the allowlisted channels, and refuses another page", async () => {
+    const STATUS = new Heartbeat({
+      server: () => undefined,
+      storage: () => Promise.resolve({ freeMb: null, databaseMb: null }),
+      appVersion: "1.0.0",
+    }).status();
     const handled = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
     const info = { version: "1.0.0", platform: "win32", packaged: true };
     const ipc = {
@@ -142,6 +148,8 @@ describe("the bridge", () => {
       signIn: () => ({ ok: false, problem: "WRONG_PIN" }),
       person: () => null,
       signOut: () => undefined,
+      status: () => STATUS,
+      testConnection: () => STATUS,
     });
 
     expect([...handled.keys()]).toEqual(Object.values(CHANNELS));
