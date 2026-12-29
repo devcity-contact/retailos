@@ -9,6 +9,7 @@ import { openRegisterDatabase, problemOf, type Database } from "./db/database.js
 import type { KeyProtector } from "./db/key.js";
 import { deviceStatus, enroll, enrolledBranch, type EnrollResult } from "./device/enroll.js";
 import { Heartbeat, storageOf } from "./device/heartbeat.js";
+import { DeviceLock } from "./device/lock.js";
 import { DeviceServer } from "./device/server.js";
 import { DEVICE_MANAGE, readSettings, saveSettings } from "./device/settings.js";
 import { PinSignIn } from "./device/signin.js";
@@ -111,14 +112,29 @@ async function start() {
   }
 
   // The register's calls as itself, once it is enrolled (REGA-04).
+  // A locked register (REGA-07) is remembered, and signs out whoever is on it.
+  const lock = new DeviceLock(() => database);
   let server: DeviceServer | undefined;
   const deviceServer = () => {
     if (!server && database && deviceStatus(database).enrolled) {
-      server = new DeviceServer({ db: database, api, appVersion: app.getVersion() });
+      server = new DeviceServer({
+        db: database,
+        api,
+        appVersion: app.getVersion(),
+        onRefused: () => {
+          lock.refused();
+          signIns.signOut();
+        },
+        onAdmitted: () => lock.admitted(),
+      });
     }
     return server;
   };
-  const signIns = new PinSignIn(deviceServer, () => enrolledBranch(database));
+  const signIns = new PinSignIn(
+    deviceServer,
+    () => enrolledBranch(database),
+    () => lock.isLocked(),
+  );
   // Every minute from start; before enrollment it only notes that (REGA-05).
   const heartbeat = new Heartbeat({
     server: deviceServer,
@@ -166,6 +182,11 @@ async function start() {
           return device.enrolled ? device.deviceId : undefined;
         },
       }),
+    lock: () => lock.status(),
+    checkLock: async () => {
+      await heartbeat.beat();
+      return lock.status();
+    },
   });
 
   const window = new BrowserWindow(

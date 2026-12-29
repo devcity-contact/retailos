@@ -5,6 +5,7 @@ import { App } from "./App";
 import { i18n } from "./i18n";
 import type {
   DeviceSettings,
+  LockStatus,
   DeviceStatus,
   SaveSettingsResult,
   RegisterStatus,
@@ -55,6 +56,8 @@ function withShell({
   tested = ONLINE,
   settings = DEFAULTS,
   save = (sent) => Promise.resolve({ ok: true, settings: sent }),
+  lock = { locked: false },
+  checked = { locked: false },
 }: {
   database?: ShellInfo["database"];
   device?: DeviceStatus;
@@ -64,6 +67,8 @@ function withShell({
   tested?: RegisterStatus;
   settings?: DeviceSettings;
   save?: (settings: DeviceSettings) => Promise<SaveSettingsResult>;
+  lock?: LockStatus;
+  checked?: LockStatus;
 } = {}) {
   const bridge: Shell = {
     info: () => Promise.resolve({ version: "0.0.0", database }),
@@ -77,6 +82,8 @@ function withShell({
     testConnection: vi.fn(() => Promise.resolve(tested)),
     settings: vi.fn(() => Promise.resolve(settings)),
     saveSettings: vi.fn(save),
+    lock: vi.fn(() => Promise.resolve(lock)),
+    checkLock: vi.fn(() => Promise.resolve(checked)),
   };
   (globalThis as { retailos?: Shell }).retailos = bridge;
   return bridge;
@@ -405,4 +412,84 @@ it("switches the language as soon as it is saved", async () => {
     await screen.findByRole("heading", { name: i18n.t("register.settings.title", { lng: "ta" }) }),
   ).toBeInTheDocument();
   expect(document.documentElement.dataset["theme"]).toBe("dark");
+});
+
+const LOCKED: LockStatus = { locked: true, since: "2026-12-29T09:00:00Z" };
+
+it("shows the lock screen from start on a locked register, and asks nobody to sign in (REGA-07)", async () => {
+  const bridge = withShell({ device: enrolled, lock: LOCKED, checked: LOCKED });
+  render(<App />);
+
+  expect(
+    await screen.findByRole("heading", { name: "This register is locked" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/GAL01 · Register R01 · locked since/)).toBeInTheDocument();
+  expect(bridge.staff).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Still locked.");
+  expect(bridge.checkLock).toHaveBeenCalledOnce();
+});
+
+it("opens on sign-in once the server lets the register in again", async () => {
+  withShell({ device: enrolled, lock: LOCKED });
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: "Check again" }));
+  expect(await screen.findByRole("heading", { name: "Who's working?" })).toBeInTheDocument();
+});
+
+it("shows the status screen from the lock screen, and comes back to it", async () => {
+  withShell({ device: enrolled, lock: LOCKED });
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: "Register status" }));
+  await screen.findByRole("region", { name: "Connection" });
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
+  expect(
+    await screen.findByRole("heading", { name: "This register is locked" }),
+  ).toBeInTheDocument();
+});
+
+it("goes to the lock screen as soon as sign-in hears the register was locked", async () => {
+  const bridge = withShell({
+    device: enrolled,
+    staff: { ok: false, problem: "DEVICE_LOCKED" },
+  });
+  vi.mocked(bridge.lock).mockResolvedValueOnce({ locked: false }).mockResolvedValue(LOCKED);
+  render(<App />);
+  expect(
+    await screen.findByRole("heading", { name: "This register is locked" }),
+  ).toBeInTheDocument();
+});
+
+it("goes to the lock screen while signed in, at the next check", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const bridge = withShell({ device: enrolled });
+    render(<App />);
+    await signInAs(/Sachini Kumari/);
+    await screen.findByRole("heading", { name: "Hello, Sachini Kumari" });
+
+    vi.mocked(bridge.lock).mockResolvedValue(LOCKED);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(
+      await screen.findByRole("heading", { name: "This register is locked" }),
+    ).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("opens by itself once the shell hears the register was let in again", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const bridge = withShell({ device: enrolled, lock: LOCKED });
+    render(<App />);
+    await screen.findByRole("heading", { name: "This register is locked" });
+
+    vi.mocked(bridge.lock).mockResolvedValue({ locked: false });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await screen.findByRole("heading", { name: "Who's working?" })).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });

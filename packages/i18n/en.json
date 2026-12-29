@@ -792,6 +792,14 @@
       "INVALID": "One of the values isn't one the register takes. Check them and save again.",
       "DATABASE": "This register's data isn't open, so nothing was saved.",
       "FAILED": "Something went wrong. Try again."
+    },
+    "locked": {
+      "title": "This register is locked",
+      "lead": "It was locked in the back office, replaced or turned off, so nobody can sign in or sell on it. The owner can unlock it in the back office, in Devices.",
+      "since": "{{branch}} · Register {{register}} · locked since {{time}}",
+      "check": "Check again",
+      "checking": "Checking…",
+      "stillLocked": "Still locked. Ask the owner to unlock it, then check again."
     }
   }
 }

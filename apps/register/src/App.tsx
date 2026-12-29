@@ -1,14 +1,16 @@
-// The register's first screens (WEB-08, REGA-02 to REGA-06). In the Windows shell: why the
+// The register's first screens (WEB-08, REGA-02 to REGA-07). In the Windows shell: why the
 // encrypted local database can't be opened, if so; device setup (R-01) until the register is
 // enrolled; then PIN sign-in (R-02), and who is signed in until the shift screen (R-03) takes over.
 // The status screen (R-19) opens from either and goes back to where it was; device settings (R-20)
 // open for someone signed in with device.manage here. The register's theme and language apply at
-// start, from its settings.
+// start, from its settings. A register the server locked shows the lock screen instead, from start
+// and within seconds of the shell hearing of it (REGA-07).
 // Without a shell (a browser, or Android until its bridge), the start screen.
 import { useTranslation } from "@retailos/i18n";
 import { Button } from "@retailos/ui";
 import { useEffect, useState } from "react";
 import { applyDisplay } from "./display";
+import { Locked } from "./screens/locked/Locked";
 import { DeviceSetup } from "./screens/setup/DeviceSetup";
 import { Settings } from "./screens/settings/Settings";
 import { PinSignIn } from "./screens/signin/PinSignIn";
@@ -23,7 +25,11 @@ type State =
   | { screen: "signin"; device: Enrollment; justEnrolled: boolean }
   | { screen: "signedIn"; device: Enrollment; person: SignedInPerson }
   | { screen: "status"; device: Enrollment; back: State }
-  | { screen: "settings"; device: Enrollment; person: SignedInPerson };
+  | { screen: "settings"; device: Enrollment; person: SignedInPerson }
+  | { screen: "locked"; device: Enrollment; since: string };
+
+/** How often the screen asks the shell whether the register was locked. */
+export const LOCK_CHECK_EVERY_MS = 5_000;
 
 export function App() {
   const { t, i18n } = useTranslation();
@@ -45,6 +51,11 @@ export function App() {
         if (current) setState({ screen: "setup" });
         return;
       }
+      const lock = await bridge.lock();
+      if (lock.locked) {
+        if (current) setState({ screen: "locked", device, since: lock.since });
+        return;
+      }
       const person = await bridge.person();
       if (current) {
         setState(
@@ -58,6 +69,30 @@ export function App() {
       current = false;
     };
   }, [bridge]);
+
+  // Once enrolled, the shell may hear at any time that the register was locked.
+  const watching =
+    state.screen === "signin" ||
+    state.screen === "signedIn" ||
+    state.screen === "settings" ||
+    state.screen === "status";
+  const device = "device" in state ? state.device : undefined;
+  useEffect(() => {
+    if (!bridge || !watching || !device) return;
+    const timer = setInterval(() => {
+      void bridge.lock().then((lock) => {
+        if (lock.locked) setState({ screen: "locked", device, since: lock.since });
+      });
+    }, LOCK_CHECK_EVERY_MS);
+    return () => clearInterval(timer);
+  }, [bridge, watching, device]);
+
+  /** A screen heard DEV-002: show the lock screen now, rather than at the next check. */
+  const locked = (on: Enrollment) => {
+    void bridge?.lock().then((lock) => {
+      if (lock.locked) setState({ screen: "locked", device: on, since: lock.since });
+    });
+  };
 
   switch (state.screen) {
     case "loading":
@@ -88,6 +123,7 @@ export function App() {
           device={state.device}
           justEnrolled={state.justEnrolled}
           onSignedIn={(person) => setState({ screen: "signedIn", device: state.device, person })}
+          onLocked={() => locked(state.device)}
           onStatus={() =>
             setState({
               screen: "status",
@@ -100,6 +136,18 @@ export function App() {
     case "status":
       return bridge ? (
         <Status shell={bridge} device={state.device} onBack={() => setState(state.back)} />
+      ) : null;
+    case "locked":
+      return bridge ? (
+        <Locked
+          shell={bridge}
+          device={state.device}
+          since={state.since}
+          onUnlocked={() =>
+            setState({ screen: "signin", device: state.device, justEnrolled: false })
+          }
+          onStatus={() => setState({ screen: "status", device: state.device, back: state })}
+        />
       ) : null;
     case "settings":
       return bridge ? (

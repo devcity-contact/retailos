@@ -67,6 +67,10 @@ export interface ServerDeps {
   appVersion: string;
   fetch?: typeof fetch;
   now?: () => Date;
+  /** The server refused this device (DEV-002): it is locked, replaced or turned off (REGA-07). */
+  onRefused?: () => void;
+  /** The server issued it a device token: it may be used. */
+  onAdmitted?: () => void;
 }
 
 /** The server's answer to a call as this register: what it sent back, or why it refused. */
@@ -114,6 +118,12 @@ export class DeviceServer {
     }
   }
 
+  /** Forgets the token, so the next call signs for one, and says the device was refused. */
+  private refused(): void {
+    this.token = undefined;
+    this.deps.onRefused?.();
+  }
+
   /** This register's own token, from memory or newly signed for. */
   async deviceToken(): Promise<{ token: string; deviceId: string }> {
     const device = identity(this.deps.db);
@@ -136,6 +146,7 @@ export class DeviceServer {
     if (!response.ok) {
       const code = await problemCode(response);
       const problem = deviceProblem(response.status, code);
+      if (problem === "DEVICE_LOCKED") this.refused();
       throw new ServerError(problem ?? (response.status === 401 ? "NOT_ENROLLED" : "FAILED"));
     }
     const body = (await response.json().catch(() => null)) as {
@@ -146,6 +157,7 @@ export class DeviceServer {
       throw new ServerError("FAILED");
     }
     this.token = { value: body.accessToken, expiresAt: Date.parse(body.expiresAt) };
+    this.deps.onAdmitted?.();
     return { token: body.accessToken, deviceId: device.deviceId };
   }
 
@@ -196,6 +208,7 @@ export class DeviceServer {
     }
     const code = await problemCode(response);
     const problem = deviceProblem(response.status, code);
+    if (problem === "DEVICE_LOCKED") this.refused();
     if (problem) throw new ServerError(problem);
     // A device token the server no longer takes: sign for a new one next time.
     if (response.status === 401 && asDevice) this.token = undefined;

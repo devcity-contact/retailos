@@ -77,9 +77,12 @@ export class PinSignIn {
   constructor(
     private readonly server: () => DeviceServer | undefined,
     private readonly branchId: () => string | undefined,
+    /** Whether this register is locked (REGA-07): then nobody signs in, and the server isn't asked. */
+    private readonly locked: () => boolean = () => false,
   ) {}
 
   async staff(): Promise<StaffResult> {
+    if (this.locked()) return { ok: false, problem: "DEVICE_LOCKED" };
     const server = this.server();
     if (!server) return { ok: false, problem: "NOT_ENROLLED" };
     try {
@@ -101,6 +104,7 @@ export class PinSignIn {
     ) {
       return { ok: false, problem: "PIN_FORMAT" };
     }
+    if (this.locked()) return { ok: false, problem: "DEVICE_LOCKED" };
     const server = this.server();
     if (!server) return { ok: false, problem: "NOT_ENROLLED" };
     try {

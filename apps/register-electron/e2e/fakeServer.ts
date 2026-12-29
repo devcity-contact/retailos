@@ -65,8 +65,8 @@ function check(assertion: string, publicKey: string) {
 export async function fakeServer() {
   const seen: Seen = { enrolled: [], assertions: [], pins: [], heartbeats: [] };
   let publicKey: string | undefined;
-  /** What the heartbeat answers: the minimum app version, and whether it answers at all. */
-  const settings = { minimumAppVersion: null as string | null, down: false };
+  /** What the heartbeat answers (the minimum app version, whether it answers), and a lock. */
+  const settings = { minimumAppVersion: null as string | null, down: false, locked: false };
 
   const server = createServer((request, response) => {
     void (async () => {
@@ -86,6 +86,10 @@ export async function fakeServer() {
           nextReceiptSeq: 1,
         });
       }
+      // The server away: no answer the register can use, for anything but enrollment.
+      if (settings.down) return send(response, 503, problem(503, "SYS-001"));
+      // A locked device is refused everywhere, its own token included (DEVC-06).
+      if (settings.locked) return send(response, 403, problem(403, "DEV-002"));
       if (request.method === "POST" && path === `/api/v1/devices/${IDS.device}/token`) {
         const result = publicKey
           ? check(body["assertion"] ?? "", publicKey)
@@ -145,7 +149,6 @@ export async function fakeServer() {
         return send(response, 401, problem(401, "AUTH-001"));
       }
       if (request.method === "POST" && path === "/sync/v1/heartbeat") {
-        if (settings.down) return send(response, 503, problem(503, "SYS-001"));
         if (!deviceToken) return send(response, 401, problem(401, "AUTH-001"));
         seen.heartbeats.push({
           body,

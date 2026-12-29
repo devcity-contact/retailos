@@ -693,7 +693,13 @@
     "register.settings.NOT_ALLOWED",
     "register.settings.INVALID",
     "register.settings.DATABASE",
-    "register.settings.FAILED"
+    "register.settings.FAILED",
+    "register.locked.title",
+    "register.locked.lead",
+    "register.locked.since",
+    "register.locked.check",
+    "register.locked.checking",
+    "register.locked.stillLocked"
   ],
   "ta": [
     "ui.close",
@@ -1388,6 +1394,12 @@
     "register.settings.NOT_ALLOWED",
     "register.settings.INVALID",
     "register.settings.DATABASE",
-    "register.settings.FAILED"
+    "register.settings.FAILED",
+    "register.locked.title",
+    "register.locked.lead",
+    "register.locked.since",
+    "register.locked.check",
+    "register.locked.checking",
+    "register.locked.stillLocked"
   ]
 }
