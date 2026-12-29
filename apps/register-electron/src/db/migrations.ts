@@ -1,7 +1,9 @@
 // The register's local schema (REGA-02), as numbered migrations run in order when the app starts.
 // Like the server's Flyway scripts they are expand-only and never edited once released: the database
 // keeps each one's checksum and refuses to start if one changed. Add the next version at the end.
-// Tables come with their tasks (../Doc/data-model.html#local-schema).
+// Tables come with their tasks (../Doc/data-model.html#local-schema). The Android shell runs the same
+// list from @retailos/register-core (REGA-09); this copy is compiled for Node, and schema.test.ts keeps
+// the two equal, so add a migration to both in one change.
 import { createHash } from "node:crypto";
 import type { Database } from "better-sqlite3-multiple-ciphers";
 import { DatabaseError } from "./problem.js";

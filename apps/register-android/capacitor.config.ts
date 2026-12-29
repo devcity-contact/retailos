@@ -18,6 +18,15 @@ const config: CapacitorConfig = {
     androidScheme: "https",
     cleartext: false,
   },
+  plugins: {
+    // The register's encrypted database (REGA-09): SQLCipher, with the passphrase kept by the plugin
+    // in EncryptedSharedPreferences under an Android Keystore master key. No biometric prompt: a till
+    // is shared by the staff on shift.
+    CapacitorSQLite: {
+      androidIsEncryption: true,
+      androidBiometric: { biometricAuth: false },
+    },
+  },
 };
 
 export default config;

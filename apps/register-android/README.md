@@ -38,5 +38,11 @@ cd apps/register-android/android && ./gradlew assembleDebug
 CI builds the unsigned release APK too, and `infra/ci/android-manifest.py` checks its merged
 manifest, the network config and the packaged Capacitor config for each rule.
 
-Still to come: the encrypted database (REGA-09), the `retailos-device` printer plugin (REGX-12), camera scanning
+## The encrypted database (REGA-09)
+
+`@capacitor-community/sqlite` (SQLCipher) opens `registerSQLite.db` at start, from
+`apps/register/src/android/`. Its passphrase is made once and kept by the plugin under the Android
+Keystore. The schema and migrations are `@retailos/register-core`'s, the same as Windows.
+
+Still to come: the rest of the bridge on Android (enrollment, sign-in, sync), the `retailos-device` printer plugin (REGX-12), camera scanning
 (REGC-09), and signed release builds (deployment).

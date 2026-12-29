@@ -653,7 +653,12 @@
       "WRONG_KEY": "The register's key doesn't match its data. Don't delete anything: call DevCity support.",
       "TOO_NEW": "A newer version of the register has used this data. Install the latest version of the register.",
       "MIGRATION_CHANGED": "This version of the register can't update its data. Install the latest version of the register.",
-      "FAILED": "Something went wrong opening the data, for example the disk is full. Restart the computer; if it happens again, call DevCity support."
+      "FAILED": "Something went wrong opening the data, for example the disk is full. Restart the computer; if it happens again, call DevCity support.",
+      "android": {
+        "NOT_PROTECTED": "This device can't protect the register's data: its secure key store isn't working. Restart the device; if it happens again, call DevCity support.",
+        "KEY_UNREADABLE": "The register's key can't be read on this device, for example after it was reset or restored from a backup. Don't uninstall the app: call DevCity support.",
+        "FAILED": "Something went wrong opening the data, for example the device's storage is full. Restart the device; if it happens again, call DevCity support."
+      }
     },
     "setup": {
       "title": "Set up this register",
