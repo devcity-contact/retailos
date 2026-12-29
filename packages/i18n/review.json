@@ -702,7 +702,9 @@
     "register.locked.stillLocked",
     "register.database.android.NOT_PROTECTED",
     "register.database.android.KEY_UNREADABLE",
-    "register.database.android.FAILED"
+    "register.database.android.FAILED",
+    "admin.localMail.lead",
+    "admin.localMail.open"
   ],
   "ta": [
     "ui.close",
@@ -1406,6 +1408,8 @@
     "register.locked.stillLocked",
     "register.database.android.NOT_PROTECTED",
     "register.database.android.KEY_UNREADABLE",
-    "register.database.android.FAILED"
+    "register.database.android.FAILED",
+    "admin.localMail.lead",
+    "admin.localMail.open"
   ]
 }

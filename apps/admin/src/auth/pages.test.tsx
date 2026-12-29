@@ -273,6 +273,8 @@ describe("A-03 forgot password", () => {
     expect(await screen.findByRole("heading", { name: "Check your e-mail" })).toBeInTheDocument();
     expect(screen.getByText(/If nobody@example.lk has an account/)).toBeInTheDocument();
     expect(await server.sent[0]?.json()).toEqual({ email: "nobody@example.lk" });
+    // A hosted backend sends real e-mail: no Mailpit note (e2e/newShop.spec.ts shows it locally).
+    expect(screen.queryByRole("link", { name: "Open Mailpit" })).not.toBeInTheDocument();
   });
 });
 
@@ -440,6 +442,7 @@ describe("A-05 sign-up", () => {
 
     expect(await screen.findByRole("heading", { name: "Check your e-mail" })).toBeInTheDocument();
     expect(screen.getByText(/sent a link to nadeesha@example.lk/)).toBeInTheDocument();
+    expect(screen.queryByText(/caught by Mailpit/)).not.toBeInTheDocument();
     expect(await server.sent[0]?.json()).toEqual({
       businessName: "Galle Fort Books",
       ownerName: "Nadeesha Silva",

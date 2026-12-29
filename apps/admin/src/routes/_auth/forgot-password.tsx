@@ -7,7 +7,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { publicApi } from "../../auth/api";
-import { CardHeading, Notice } from "../../auth/parts";
+import { CardHeading, LocalMailbox, Notice } from "../../auth/parts";
 
 export const Route = createFileRoute("/_auth/forgot-password")({
   component: ForgotPasswordPage,
@@ -41,6 +41,7 @@ function ForgotPasswordPage() {
           lead={t("admin.forgot.sentLead", { email: sentTo })}
         />
         <Notice>{t("admin.forgot.sameAnswer")}</Notice>
+        <LocalMailbox />
         <Button variant="primary" size="lg" onClick={() => void navigate({ to: "/login" })}>
           {t("admin.forgot.back")}
         </Button>

@@ -1,11 +1,12 @@
-// Pieces the pages before sign-in share (ADMA-01, ADMA-02): the heading, a notice, the two
-// new-password fields, and reading the one-time token of an e-mailed link.
+// Pieces the pages before sign-in share (ADMA-01, ADMA-02): the heading, a notice, where e-mails go
+// on this computer, the two new-password fields, and reading the one-time token of an e-mailed link.
 import { useTranslation } from "@retailos/i18n";
 import { FormTextField } from "@retailos/ui";
 import { useLocation } from "@tanstack/react-router";
 import { Info } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { z } from "zod";
+import { API_URL } from "./api";
 
 export function CardHeading({ title, lead }: { title: ReactNode; lead?: ReactNode }) {
   return (
@@ -25,6 +26,35 @@ export function Notice({ children }: { children: ReactNode }) {
       <Info size={18} aria-hidden className="mt-px flex-none" />
       <span>{children}</span>
     </div>
+  );
+}
+
+/** Mailpit's inbox in the local stack (infra/docker-compose.yml), or VITE_MAILPIT_URL. */
+export const MAILPIT_URL = import.meta.env.VITE_MAILPIT_URL || "http://localhost:8025";
+
+/** Whether the app talks to a backend on this computer, whose e-mails Mailpit catches. */
+export function isLocalBackend(api: string = API_URL): boolean {
+  try {
+    return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(api).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * After an e-mail is sent, on a local backend only: it is in Mailpit, never a real inbox (../Doc/
+ * user-guide.html#try). Staging and production show nothing.
+ */
+export function LocalMailbox({ api = API_URL }: { api?: string }) {
+  const { t } = useTranslation();
+  if (!isLocalBackend(api)) return null;
+  return (
+    <Notice>
+      {t("admin.localMail.lead")}{" "}
+      <a href={MAILPIT_URL} target="_blank" rel="noreferrer" className="font-semibold underline">
+        {t("admin.localMail.open")}
+      </a>
+    </Notice>
   );
 }
 

@@ -7,7 +7,14 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { publicApi } from "../../auth/api";
-import { CardHeading, NewPasswordFields, newPassword, Notice, typedTwice } from "../../auth/parts";
+import {
+  CardHeading,
+  LocalMailbox,
+  NewPasswordFields,
+  newPassword,
+  Notice,
+  typedTwice,
+} from "../../auth/parts";
 
 export const Route = createFileRoute("/_auth/signup")({
   component: SignUpPage,
@@ -87,6 +94,7 @@ function SignUpPage() {
           lead={t("admin.signUp.sentLead", { email: sentTo })}
         />
         <Notice>{t("admin.signUp.sentNote")}</Notice>
+        <LocalMailbox />
         <Button variant="primary" size="lg" onClick={() => void navigate({ to: "/login" })}>
           {t("admin.forgot.back")}
         </Button>
