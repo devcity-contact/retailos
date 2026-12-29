@@ -556,7 +556,16 @@
     "admin.account.browserOn",
     "admin.account.unknownBrowser",
     "admin.account.since",
-    "admin.account.thisBrowser"
+    "admin.account.thisBrowser",
+    "register.database.title",
+    "register.database.code",
+    "register.database.NOT_PROTECTED",
+    "register.database.KEY_MISSING",
+    "register.database.KEY_UNREADABLE",
+    "register.database.WRONG_KEY",
+    "register.database.TOO_NEW",
+    "register.database.MIGRATION_CHANGED",
+    "register.database.FAILED"
   ],
   "ta": [
     "ui.close",
@@ -1114,6 +1123,15 @@
     "admin.account.browserOn",
     "admin.account.unknownBrowser",
     "admin.account.since",
-    "admin.account.thisBrowser"
+    "admin.account.thisBrowser",
+    "register.database.title",
+    "register.database.code",
+    "register.database.NOT_PROTECTED",
+    "register.database.KEY_MISSING",
+    "register.database.KEY_UNREADABLE",
+    "register.database.WRONG_KEY",
+    "register.database.TOO_NEW",
+    "register.database.MIGRATION_CHANGED",
+    "register.database.FAILED"
   ]
 }

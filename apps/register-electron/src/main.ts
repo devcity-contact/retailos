@@ -1,9 +1,12 @@
 // The Windows shell's main process (REGA-01): one hardened window around the register UI.
 // ../Doc/security.html#register-security, ../Doc/architecture.html#register.
-import { BrowserWindow, Menu, app, ipcMain, protocol, session } from "electron";
+import { BrowserWindow, Menu, app, ipcMain, protocol, safeStorage, session } from "electron";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import type { DatabaseStatus } from "./bridge.js";
 import { contentSecurityPolicy } from "./csp.js";
+import { openRegisterDatabase, problemOf, type Database } from "./db/database.js";
+import type { KeyProtector } from "./db/key.js";
 import { appFile } from "./files.js";
 import { answerBridge } from "./ipc.js";
 import { APP_SCHEME, START_URL, apiOrigin, isAppUrl, mayRequest } from "./origin.js";
@@ -16,6 +19,18 @@ const csp = contentSecurityPolicy(api);
 const ui = packaged
   ? join(process.resourcesPath, "register")
   : resolve(import.meta.dirname, "../../register/dist");
+
+// The local database's folder: the app's user data, or a test's own folder when started from the
+// repository (e2e/).
+const dataDir = (!packaged && process.env["RETAILOS_DATA_DIR"]) || app.getPath("userData");
+
+// The database key, wrapped by Windows DPAPI for this user (REGA-02).
+const dpapi: KeyProtector = {
+  available: () => safeStorage.isEncryptionAvailable(),
+  protect: (plain) => safeStorage.encryptString(plain.toString("base64")),
+  unprotect: (wrapped) => Buffer.from(safeStorage.decryptString(wrapped), "base64"),
+};
+let database: Database | undefined;
 
 // Every renderer in Chromium's sandbox, whatever a window asks for.
 app.enableSandbox();
@@ -47,6 +62,7 @@ if (!app.requestSingleInstanceLock()) {
     contents.setWindowOpenHandler(() => ({ action: "deny" }));
   });
   app.on("window-all-closed", () => app.quit());
+  app.on("will-quit", () => database?.close());
   void app.whenReady().then(start);
 }
 
@@ -79,8 +95,23 @@ async function start() {
     }
   });
 
+  // The window opens either way: if the database can't be opened, the register UI says why.
+  let status: DatabaseStatus;
+  try {
+    const opened = openRegisterDatabase(dataDir, dpapi);
+    database = opened.db;
+    status = { ready: true, schemaVersion: opened.schemaVersion };
+  } catch (error) {
+    status = { ready: false, problem: problemOf(error) };
+  }
+
   answerBridge(ipcMain, {
-    info: () => ({ version: app.getVersion(), platform: process.platform, packaged }),
+    info: () => ({
+      version: app.getVersion(),
+      platform: process.platform,
+      packaged,
+      database: status,
+    }),
   });
 
   const window = new BrowserWindow(
