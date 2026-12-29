@@ -8,6 +8,7 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
+  DialogTrigger,
   Form,
   FormError,
   FormSubmit,
@@ -187,16 +188,18 @@ function RoleButton({
   const title = role ? t("admin.staff.editRole", { name: role.name }) : t("admin.staff.newRole");
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      {role ? (
-        <Button variant="ghost" size="sm" onClick={start} aria-label={title}>
-          {t("admin.staff.edit")}
-        </Button>
-      ) : (
-        <Button variant="secondary" size="sm" onClick={start}>
-          <Plus size={16} aria-hidden />
-          {t("admin.staff.newRole")}
-        </Button>
-      )}
+      <DialogTrigger asChild>
+        {role ? (
+          <Button variant="ghost" size="sm" onClick={start} aria-label={title}>
+            {t("admin.staff.edit")}
+          </Button>
+        ) : (
+          <Button variant="secondary" size="sm" onClick={start}>
+            <Plus size={16} aria-hidden />
+            {t("admin.staff.newRole")}
+          </Button>
+        )}
+      </DialogTrigger>
       <DialogContent title={title} wide>
         <Form form={form} onSubmit={submit}>
           <div className="grid gap-4 sm:grid-cols-2">

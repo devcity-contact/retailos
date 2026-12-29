@@ -9,6 +9,7 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
+  DialogTrigger,
   Form,
   FormError,
   FormSubmit,
@@ -444,16 +445,18 @@ function LockButton({ device, name }: { device: Device; name: string }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button
-        variant={locked ? "secondary" : "danger-outline"}
-        className="self-start"
-        onClick={() => {
-          form.reset({ reason: "" });
-          setOpen(true);
-        }}
-      >
-        {t(locked ? "admin.devices.unlock" : "admin.devices.lock")}
-      </Button>
+      <DialogTrigger asChild>
+        <Button
+          variant={locked ? "secondary" : "danger-outline"}
+          className="self-start"
+          onClick={() => {
+            form.reset({ reason: "" });
+            setOpen(true);
+          }}
+        >
+          {t(locked ? "admin.devices.unlock" : "admin.devices.lock")}
+        </Button>
+      </DialogTrigger>
       <DialogContent
         title={t(locked ? "admin.devices.unlockAsk" : "admin.devices.lockAsk", { name })}
         description={t(locked ? "admin.devices.unlockLead" : "admin.devices.lockLead")}

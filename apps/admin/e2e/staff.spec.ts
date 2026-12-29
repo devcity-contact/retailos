@@ -34,3 +34,21 @@ test("someone without user.manage is told the page isn't for them", async ({ pag
 
   await expect(page.getByRole("heading", { name: "This page isn't for you" })).toBeVisible();
 });
+
+test("an owner invites someone by e-mail, and the list shows them as invited", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/settings/users");
+
+  await page.getByRole("button", { name: "Add staff" }).click();
+  const add = page.getByRole("dialog", { name: "Add staff" });
+  await add.getByLabel("Full name").fill("Ruwan Perera");
+  await add.getByLabel("E-mail (optional)").fill("ruwan@example.lk");
+  await add.getByRole("button", { name: "Add staff" }).click();
+
+  await expect(
+    page.getByText("Ruwan Perera invited: a link to choose a password is on its way", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /Ruwan Perera/ })).toContainText("Invited");
+});

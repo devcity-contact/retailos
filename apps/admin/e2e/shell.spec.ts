@@ -17,8 +17,15 @@ test("opens on the dashboard with the tab title", async ({ page }) => {
 
 test("keeps the language after a reload", async ({ page, isMobile }) => {
   if (isMobile) await page.getByRole("button", { name: "Menu" }).click();
-  await page.getByRole("button", { name: "සිංහල" }).click();
-  // The open drawer hides the page from screen readers (it is modal), so close it first.
+  const kept = page.waitForRequest(
+    (request) => request.method() === "PUT" && request.url().endsWith("/api/v1/me/language"),
+  );
+  const sinhala = page.getByRole("button", { name: "සිංහල" }).last();
+  await sinhala.click();
+  // Wait for the switch to take before closing the drawer: the open drawer hides the page from
+  // screen readers (it is modal), and a reload mid-change would race the saved choice.
+  await expect(sinhala).toHaveAttribute("aria-pressed", "true");
+  await kept;
   if (isMobile) await page.keyboard.press("Escape");
   await expect(title(page)).toHaveText("උපකරණ පුවරුව");
 

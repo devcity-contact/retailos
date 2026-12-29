@@ -10,6 +10,7 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
+  DialogTrigger,
   Form,
   FormError,
   FormSubmit,
@@ -187,10 +188,12 @@ function AddBranchButton({ onAdded }: { onAdded: (branch: Branch) => void }) {
         if (!next) form.reset();
       }}
     >
-      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
-        <Plus size={16} aria-hidden />
-        {t("admin.branches.addBranch")}
-      </Button>
+      <DialogTrigger asChild>
+        <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+          <Plus size={16} aria-hidden />
+          {t("admin.branches.addBranch")}
+        </Button>
+      </DialogTrigger>
       <DialogContent title={t("admin.branches.addBranch")}>
         <Form form={form} onSubmit={submit}>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -494,17 +497,19 @@ function AddRegisterButton({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button
-        variant="primary"
-        size="sm"
-        onClick={() => {
-          form.reset({ code: nextRegisterCode(registers), name: "" });
-          setOpen(true);
-        }}
-      >
-        <Plus size={16} aria-hidden />
-        {t("admin.branches.addRegister")}
-      </Button>
+      <DialogTrigger asChild>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => {
+            form.reset({ code: nextRegisterCode(registers), name: "" });
+            setOpen(true);
+          }}
+        >
+          <Plus size={16} aria-hidden />
+          {t("admin.branches.addRegister")}
+        </Button>
+      </DialogTrigger>
       <DialogContent
         title={t("admin.branches.addRegister")}
         description={`${branch.code} · ${branch.name}`}
@@ -554,17 +559,19 @@ function RenameButton({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          form.reset({ name: register.name ?? "" });
-          setOpen(true);
-        }}
-        aria-label={t("admin.branches.renameOne", { register: name })}
-      >
-        {t("admin.branches.rename")}
-      </Button>
+      <DialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            form.reset({ name: register.name ?? "" });
+            setOpen(true);
+          }}
+          aria-label={t("admin.branches.renameOne", { register: name })}
+        >
+          {t("admin.branches.rename")}
+        </Button>
+      </DialogTrigger>
       <DialogContent title={t("admin.branches.renameOne", { register: name })}>
         <Form
           form={form}
@@ -600,14 +607,16 @@ function TurnOffButton({ name, onConfirm }: { name: string; onConfirm: () => Pro
   const [busy, setBusy] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => setOpen(true)}
-        aria-label={t("admin.branches.turnOffOne", { register: name })}
-      >
-        {t("admin.branches.turnOff")}
-      </Button>
+      <DialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setOpen(true)}
+          aria-label={t("admin.branches.turnOffOne", { register: name })}
+        >
+          {t("admin.branches.turnOff")}
+        </Button>
+      </DialogTrigger>
       <DialogContent
         title={t("admin.branches.turnOffAsk", { register: name })}
         description={t("admin.branches.turnOffLead")}
