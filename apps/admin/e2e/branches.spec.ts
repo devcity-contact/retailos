@@ -43,3 +43,17 @@ test("someone without the permissions is told the page isn't for them", async ({
 
   await expect(page.getByRole("heading", { name: "This page isn't for you" })).toBeVisible();
 });
+
+test("a dialog closes with Escape and gives the focus back to its button", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/settings/branches");
+
+  const open = page.getByRole("button", { name: "Add a register" });
+  await open.click();
+  const add = page.getByRole("dialog", { name: "Add a register" });
+  await expect(add.getByLabel("Register code")).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(add).toBeHidden();
+  await expect(open).toBeFocused();
+});

@@ -8,6 +8,7 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
+  DialogTrigger,
   Form,
   FormError,
   FormSubmit,
@@ -437,9 +438,11 @@ function DeactivateButton({ user }: { user: User }) {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant="danger-outline" onClick={() => setOpen(true)}>
-        {t("admin.staff.deactivate")}
-      </Button>
+      <DialogTrigger asChild>
+        <Button variant="danger-outline" onClick={() => setOpen(true)}>
+          {t("admin.staff.deactivate")}
+        </Button>
+      </DialogTrigger>
       <DialogContent
         title={t("admin.staff.deactivateAsk", { name: user.fullName })}
         description={t("admin.staff.deactivateLead")}
@@ -558,10 +561,12 @@ function AddStaffButton({
   if (scopes.length === 0) return null;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
-        <UserPlus size={16} aria-hidden />
-        {t("admin.staff.add")}
-      </Button>
+      <DialogTrigger asChild>
+        <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
+          <UserPlus size={16} aria-hidden />
+          {t("admin.staff.add")}
+        </Button>
+      </DialogTrigger>
       <DialogContent title={t("admin.staff.add")}>
         <Form form={form} onSubmit={submit}>
           <FormTextField name="fullName" label={t("admin.onboarding.staff.name")} autoFocus />

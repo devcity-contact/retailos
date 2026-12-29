@@ -53,7 +53,7 @@ const token = () => ({
   expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
 });
 
-interface Answer {
+export interface Answer {
   status: number;
   body?: unknown;
   problem?: boolean;
@@ -70,6 +70,7 @@ export async function fakeApi(
     login,
     setupDone = true,
     role = { name: "Owner", permissions: ALL },
+    answers,
   }: {
     /** Who GET /api/v1/me says it is (ADMA-04): a role, with its permissions in every branch. */
     role?: { name: string; permissions: string[] };
@@ -77,6 +78,11 @@ export async function fakeApi(
     login?: (body: Record<string, string>) => Answer | undefined;
     /** false: the shop's onboarding (ADMA-03) has every step still to do. */
     setupDone?: boolean;
+    /**
+     * Answers a call before the fake does (ADMA-12), e.g. with a refusal or a server failure;
+     * "offline" drops it as a lost connection would. Undefined lets the fake answer.
+     */
+    answers?: (call: { method: string; path: string }) => Answer | "offline" | undefined;
   } = {},
 ) {
   let session = signedIn;
@@ -173,6 +179,9 @@ export async function fakeApi(
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const path = new URL(request.url()).pathname;
+    const given = answers?.({ method: request.method(), path });
+    if (given === "offline") return route.abort("internetdisconnected");
+    if (given) return answer(route, given);
     const module = /^\/api\/v1\/tenant\/modules\/(\w+)$/.exec(path)?.[1];
     if (module) {
       const { enabled } = request.postDataJSON() as { enabled: boolean };
