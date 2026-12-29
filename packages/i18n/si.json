@@ -618,6 +618,10 @@
       "unknownBrowser": "බ්‍රව්සරයක්",
       "since": "පිවිසුණේ {{start}} · අවසන් භාවිතය {{last}}",
       "thisBrowser": "මෙම බ්‍රව්සරය"
+    },
+    "localMail": {
+      "lead": "මෙම පරිගණකයේ RetailOS සැබෑ ඊමේල් යවන්නේ නැත: Mailpit එය අල්ලා ගනී.",
+      "open": "Mailpit විවෘත කරන්න"
     }
   },
   "form": {

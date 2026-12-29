@@ -19,6 +19,11 @@ test("signs up from sign-in, then confirms the e-mail from its link", async ({ p
   await page.getByLabel("First branch name").fill("Galle Fort");
   await page.getByRole("button", { name: "Create my shop" }).click();
   await expect(heading(page)).toHaveText("Check your e-mail");
+  // The backend is on localhost, as on a developer's PC: the e-mail is in Mailpit.
+  await expect(page.getByRole("link", { name: "Open Mailpit" })).toHaveAttribute(
+    "href",
+    "http://localhost:8025",
+  );
 
   await page.goto("/confirm-email#token=e2e-confirm");
   await expect(page.getByRole("status")).toContainText("Your e-mail is confirmed");

@@ -618,6 +618,10 @@
       "unknownBrowser": "A browser",
       "since": "Signed in {{start}} · last used {{last}}",
       "thisBrowser": "This browser"
+    },
+    "localMail": {
+      "lead": "On this computer, RetailOS sends no real e-mail: it is caught by Mailpit.",
+      "open": "Open Mailpit"
     }
   },
   "form": {
