@@ -19,6 +19,29 @@ export const MIGRATIONS: readonly Migration[] = [
     // Facts about this database itself, e.g. which app version created it.
     sql: "create table local_meta (key text primary key, value text not null) strict;",
   },
+  {
+    version: 2,
+    name: "device_identity",
+    // The register's enrollment (REGA-03): which shop, branch and register it is, and its key pair.
+    // The private key is its credential for device tokens (DEVC-04); it never leaves this database.
+    // One row: a register is enrolled once. receipt_sequence starts where the server says (INV-06).
+    sql: `create table device_identity (
+            id integer primary key check (id = 1),
+            device_id text not null,
+            tenant_id text not null,
+            register_id text not null,
+            register_code text not null,
+            branch_id text not null,
+            branch_code text not null,
+            private_key blob not null,
+            public_key text not null,
+            enrolled_at text not null
+          ) strict;
+          create table receipt_sequence (
+            register_id text primary key,
+            next_seq integer not null check (next_seq >= 1)
+          ) strict;`,
+  },
 ];
 
 const checksum = (migration: Migration) => createHash("sha256").update(migration.sql).digest("hex");

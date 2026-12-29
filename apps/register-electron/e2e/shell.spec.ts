@@ -18,7 +18,8 @@ test.afterAll(async () => {
 });
 
 test("opens the register UI from app://register", async () => {
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("RetailOS Register");
+  // A new register opens on device setup (R-01).
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Set up this register");
   expect(page.url()).toBe("app://register/index.html");
   await expect(page).toHaveTitle("RetailOS Register");
   // Its stylesheet came through the CSP too.
@@ -42,7 +43,7 @@ test("the page gets the bridge's functions and nothing else", async () => {
     const retailos = (window as unknown as { retailos: Record<string, unknown> }).retailos;
     return Object.entries(retailos).map(([name, value]) => `${name}:${typeof value}`);
   });
-  expect(bridge).toEqual(["info:function"]);
+  expect(bridge).toEqual(["info:function", "device:function", "enroll:function"]);
 
   expect(await info(page)).toMatchObject({
     version: "0.0.0",

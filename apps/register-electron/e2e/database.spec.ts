@@ -4,12 +4,16 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { MIGRATIONS } from "../src/db/migrations.js";
 import { info, launch, newDataDir, removeDataDir } from "./launch.js";
 
 test("the first start makes an encrypted database, and the next opens it again", async () => {
   const dir = newDataDir();
   const first = await launch(dir);
-  expect((await info(first.page)).database).toEqual({ ready: true, schemaVersion: 1 });
+  expect((await info(first.page)).database).toEqual({
+    ready: true,
+    schemaVersion: MIGRATIONS.length,
+  });
   await first.app.close();
 
   const database = readFileSync(join(dir, "register.db"));
@@ -18,8 +22,11 @@ test("the first start makes an encrypted database, and the next opens it again",
   expect(readFileSync(join(dir, "register.key")).length).toBeGreaterThan(32);
 
   const again = await launch(dir);
-  expect((await info(again.page)).database).toEqual({ ready: true, schemaVersion: 1 });
-  await expect(again.page.getByText("Set up this device to start selling.")).toBeVisible();
+  expect((await info(again.page)).database).toEqual({
+    ready: true,
+    schemaVersion: MIGRATIONS.length,
+  });
+  await expect(again.page.getByRole("heading", { level: 1 })).toHaveText("Set up this register");
   await again.app.close();
   removeDataDir(dir);
 });
