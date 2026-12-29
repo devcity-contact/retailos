@@ -699,7 +699,10 @@
     "register.locked.since",
     "register.locked.check",
     "register.locked.checking",
-    "register.locked.stillLocked"
+    "register.locked.stillLocked",
+    "register.database.android.NOT_PROTECTED",
+    "register.database.android.KEY_UNREADABLE",
+    "register.database.android.FAILED"
   ],
   "ta": [
     "ui.close",
@@ -1400,6 +1403,9 @@
     "register.locked.since",
     "register.locked.check",
     "register.locked.checking",
-    "register.locked.stillLocked"
+    "register.locked.stillLocked",
+    "register.database.android.NOT_PROTECTED",
+    "register.database.android.KEY_UNREADABLE",
+    "register.database.android.FAILED"
   ]
 }

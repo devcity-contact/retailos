@@ -5,6 +5,8 @@
   "description": "Register UI (React), bundled into the Windows (Electron) and Android (Capacitor) shells.",
   "type": "module",
   "dependencies": {
+    "@capacitor-community/sqlite": "9.0.0",
+    "@capacitor/core": "9.2.0",
     "@retailos/api-client": "workspace:*",
     "@retailos/i18n": "workspace:*",
     "@retailos/register-core": "workspace:*",

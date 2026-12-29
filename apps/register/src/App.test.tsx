@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
@@ -491,5 +492,36 @@ it("opens by itself once the shell hears the register was let in again", async (
     expect(await screen.findByRole("heading", { name: "Who's working?" })).toBeInTheDocument();
   } finally {
     vi.useRealTimers();
+  }
+});
+
+it("opens the encrypted database on Android first, then the start screen (REGA-09)", async () => {
+  const platform = vi.spyOn(Capacitor, "getPlatform").mockReturnValue("android");
+  vi.doMock("./android/start", () => ({
+    startAndroid: () => Promise.resolve({ ready: true, schemaVersion: 3 }),
+  }));
+  try {
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "RetailOS Register" })).toBeInTheDocument();
+  } finally {
+    platform.mockRestore();
+    vi.doUnmock("./android/start");
+  }
+});
+
+it("says on Android why the data can't be opened, in the device's terms", async () => {
+  const platform = vi.spyOn(Capacitor, "getPlatform").mockReturnValue("android");
+  vi.doMock("./android/start", () => ({
+    startAndroid: () => Promise.resolve({ ready: false, problem: "KEY_UNREADABLE" }),
+  }));
+  try {
+    render(<App />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("can't be read on this device");
+    expect(alert).not.toHaveTextContent("Windows");
+    expect(alert).toHaveTextContent("Code for support: KEY_UNREADABLE");
+  } finally {
+    platform.mockRestore();
+    vi.doUnmock("./android/start");
   }
 });
