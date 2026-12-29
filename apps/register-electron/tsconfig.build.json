@@ -1,0 +1,12 @@
+{
+  // What runs in Electron: src/ without its tests, to dist/ (main.js, preload.cjs).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "sourceMap": true
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}
