@@ -1,0 +1,66 @@
+// The register's local schema (REGA-02), as numbered migrations run in order when the app starts.
+// Like the server's Flyway scripts they are expand-only and never edited once released: the database
+// keeps each one's checksum and refuses to start if one changed. Add the next version at the end.
+// Tables come with their tasks (../Doc/data-model.html#local-schema).
+import { createHash } from "node:crypto";
+import type { Database } from "better-sqlite3-multiple-ciphers";
+import { DatabaseError } from "./problem.js";
+
+export interface Migration {
+  version: number;
+  name: string;
+  sql: string;
+}
+
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    version: 1,
+    name: "local_meta",
+    // Facts about this database itself, e.g. which app version created it.
+    sql: "create table local_meta (key text primary key, value text not null) strict;",
+  },
+];
+
+const checksum = (migration: Migration) => createHash("sha256").update(migration.sql).digest("hex");
+
+/** Runs the migrations the database hasn't had, each in its own transaction; returns its version. */
+export function migrate(db: Database, migrations: readonly Migration[] = MIGRATIONS): number {
+  migrations.forEach((migration, index) => {
+    if (migration.version !== index + 1) {
+      throw new Error(`Migration ${migration.name} should be version ${index + 1}`);
+    }
+  });
+  db.exec(
+    `create table if not exists schema_migration (
+       version integer primary key,
+       name text not null,
+       checksum text not null,
+       applied_at text not null
+     ) strict`,
+  );
+  const applied = db
+    .prepare("select version, name, checksum from schema_migration order by version")
+    .all() as { version: number; name: string; checksum: string }[];
+  for (const row of applied) {
+    const known = migrations[row.version - 1];
+    if (!known) {
+      throw new DatabaseError(
+        "TOO_NEW",
+        `The database is at version ${applied.length}; this app knows ${migrations.length}`,
+      );
+    }
+    if (known.name !== row.name || checksum(known) !== row.checksum) {
+      throw new DatabaseError("MIGRATION_CHANGED", `Migration ${row.version} was changed`);
+    }
+  }
+  const record = db.prepare(
+    "insert into schema_migration (version, name, checksum, applied_at) values (?, ?, ?, ?)",
+  );
+  for (const migration of migrations.slice(applied.length)) {
+    db.transaction(() => {
+      db.exec(migration.sql);
+      record.run(migration.version, migration.name, checksum(migration), new Date().toISOString());
+    })();
+  }
+  return migrations.length;
+}

@@ -1,7 +1,14 @@
 // What the register UI may ask the Windows shell (REGA-01): the typed IPC allowlist. The preload
 // exposes exactly these functions as `window.retailos`; the main process answers exactly these
 // channels, and only from the register's own page (../Doc/security.html#register-security).
-// Later tasks add theirs here: the local database (REGA-02), enrollment (REGA-03), devices.
+// Later tasks add theirs here: enrollment (REGA-03), devices. The database stays in the main
+// process; the page only learns whether it opened.
+
+import type { DatabaseProblem } from "./db/problem.js";
+
+/** Whether the encrypted local database (REGA-02) opened, and at which schema version. */
+export type DatabaseStatus =
+  { ready: true; schemaVersion: number } | { ready: false; problem: DatabaseProblem };
 
 /** The shell's version and platform, e.g. for the status screen (R-19) and support. */
 export interface AppInfo {
@@ -9,6 +16,7 @@ export interface AppInfo {
   platform: string;
   /** false when started from the repository (`pnpm --filter register-electron dev`). */
   packaged: boolean;
+  database: DatabaseStatus;
 }
 
 /** `window.retailos` in the register UI. Every member is a function that returns a promise. */

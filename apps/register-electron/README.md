@@ -1,8 +1,8 @@
 # apps/register-electron
 
 Windows shell for the register (REGA-01): an Electron main process and preload around the register
-UI (`apps/register`). Device adapters, the encrypted database (REGA-02) and the signed installer with
-auto-update (release pipeline) come later.
+UI (`apps/register`), and its encrypted local database (REGA-02). Device adapters and the signed
+installer with auto-update (release pipeline) come later.
 
 ```bash
 pnpm --filter register-electron dev     # builds the register UI and the shell, opens the window
@@ -15,6 +15,11 @@ pnpm --filter register-electron e2e     # starts the built app and checks what t
   allowlist in `src/bridge.ts` (../Doc/security.html#register-security).
 - It may leave the app only to call its server, `RETAILOS_API_URL` (HTTPS once installed;
   `http://localhost:8080` when started from the repository).
+- The local database is SQLite with SQLCipher (`better-sqlite3-multiple-ciphers`), in the main process
+  only: `register.db` in the app's user data, with its 32-byte key in `register.key`, wrapped by Windows
+  DPAPI for the signed-in Windows user (Electron's `safeStorage`). The schema is `src/db/migrations.ts`:
+  numbered, expand-only, never edited once released. If it can't be opened, the UI says why
+  (`register.database.*`). Started from the repository, `RETAILOS_DATA_DIR` puts it in another folder.
 - pnpm doesn't run Electron's install script. Fetch the Electron binary once with
   `node apps/register-electron/node_modules/electron/install.js`. Set `electron_config_cache` to keep its
   download off a full C: drive.

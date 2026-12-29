@@ -129,22 +129,19 @@ describe("the bridge", () => {
 
   it("handles exactly the allowlisted channels, and refuses another page", async () => {
     const handled = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
+    const info = { version: "1.0.0", platform: "win32", packaged: true };
     const ipc = {
       handle: (channel: string, listener: (event: unknown, ...args: unknown[]) => unknown) =>
         void handled.set(channel, listener),
     };
     answerBridge(ipc as never, {
-      info: () => ({ version: "1.0.0", platform: "win32", packaged: true }),
+      info: () => ({ ...info, database: { ready: true, schemaVersion: 1 } }),
     });
 
     expect([...handled.keys()]).toEqual(Object.values(CHANNELS));
-    const info = handled.get("app:info");
-    expect(info?.(frame("app://register/index.html"))).toEqual({
-      version: "1.0.0",
-      platform: "win32",
-      packaged: true,
-    });
-    expect(() => info?.(frame("https://example.com/"))).toThrow(/Refused app:info/);
+    const answer = handled.get("app:info");
+    expect(answer?.(frame("app://register/index.html"))).toMatchObject(info);
+    expect(() => answer?.(frame("https://example.com/"))).toThrow(/Refused app:info/);
   });
 
   it("is what the preload exposes, channel for channel", () => {

@@ -1,30 +1,20 @@
 // The hardened register window (REGA-01), in the real Electron: what the page can and can't reach.
 // ../Doc/security.html#register-security.
-import {
-  _electron as electron,
-  expect,
-  test,
-  type ElectronApplication,
-  type Page,
-} from "@playwright/test";
-import { resolve } from "node:path";
+import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { contentSecurityPolicy } from "../src/csp.js";
+import { info, launch, newDataDir, removeDataDir } from "./launch.js";
 
 let app: ElectronApplication;
 let page: Page;
+const dataDir = newDataDir();
 
 test.beforeAll(async () => {
-  app = await electron.launch({
-    // No trailing separator: on Windows a final "\\" would escape the closing quote of the argument.
-    args: [resolve(import.meta.dirname, "..")],
-    env: { ...process.env, RETAILOS_API_URL: "http://localhost:8080" },
-  });
-  page = await app.firstWindow();
-  await page.waitForLoadState("domcontentloaded");
+  ({ app, page } = await launch(dataDir));
 });
 
 test.afterAll(async () => {
   await app.close();
+  removeDataDir(dataDir);
 });
 
 test("opens the register UI from app://register", async () => {
@@ -54,10 +44,11 @@ test("the page gets the bridge's functions and nothing else", async () => {
   });
   expect(bridge).toEqual(["info:function"]);
 
-  const info = await page.evaluate(() =>
-    (window as unknown as { retailos: { info(): Promise<unknown> } }).retailos.info(),
-  );
-  expect(info).toEqual({ version: "0.0.0", platform: process.platform, packaged: false });
+  expect(await info(page)).toMatchObject({
+    version: "0.0.0",
+    platform: process.platform,
+    packaged: false,
+  });
 });
 
 // Playwright's evaluate goes through DevTools, which Chromium lets past the CSP's eval rule, so

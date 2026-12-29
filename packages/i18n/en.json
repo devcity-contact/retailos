@@ -643,6 +643,17 @@
   "register": {
     "start": {
       "setUp": "Set up this device to start selling."
+    },
+    "database": {
+      "title": "This register's data can't be opened",
+      "code": "Code for support: {{code}}",
+      "NOT_PROTECTED": "Windows can't protect the data on this computer. Sign in to Windows with your own account, not a guest account, and start the register again.",
+      "KEY_MISSING": "The register's key is missing, so its data can't be read. Don't delete anything: call DevCity support.",
+      "KEY_UNREADABLE": "This data belongs to another Windows user or another computer. Sign in to Windows as the user who set up this register, or call DevCity support.",
+      "WRONG_KEY": "The register's key doesn't match its data. Don't delete anything: call DevCity support.",
+      "TOO_NEW": "A newer version of the register has used this data. Install the latest version of the register.",
+      "MIGRATION_CHANGED": "This version of the register can't update its data. Install the latest version of the register.",
+      "FAILED": "Something went wrong opening the data, for example the disk is full. Restart the computer; if it happens again, call DevCity support."
     }
   }
 }
