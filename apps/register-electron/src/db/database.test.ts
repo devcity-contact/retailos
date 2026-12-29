@@ -111,27 +111,28 @@ describe("the database", () => {
 
 describe("migrations", () => {
   const open = () => openEncrypted(join(dir, "m.db"), Buffer.alloc(KEY_BYTES, 7));
-  const two: Migration[] = [
+  const next = MIGRATIONS.length + 1;
+  const more: Migration[] = [
     ...MIGRATIONS,
-    { version: 2, name: "note", sql: "create table note (id integer primary key) strict;" },
+    { version: next, name: "note", sql: "create table note (id integer primary key) strict;" },
   ];
 
   it("run in order, once each", () => {
     const db = open();
     expect(migrate(db)).toBe(MIGRATIONS.length);
-    expect(migrate(db, two)).toBe(2);
-    expect(migrate(db, two)).toBe(2);
+    expect(migrate(db, more)).toBe(next);
+    expect(migrate(db, more)).toBe(next);
     const versions = db.prepare("select version, name from schema_migration").all();
     expect(versions).toEqual([
-      { version: 1, name: "local_meta" },
-      { version: 2, name: "note" },
+      ...MIGRATIONS.map(({ version, name }) => ({ version, name })),
+      { version: next, name: "note" },
     ]);
     db.close();
   });
 
   it("refuse a database a newer app has used", () => {
     const db = open();
-    migrate(db, two);
+    migrate(db, more);
     expect(() => migrate(db)).toThrow(expect.objectContaining({ problem: "TOO_NEW" }));
     db.close();
   });
@@ -150,10 +151,10 @@ describe("migrations", () => {
 
   it("leave nothing behind when one fails", () => {
     const db = open();
-    const broken = [...MIGRATIONS, { version: 2, name: "broken", sql: "create table oops (;" }];
+    const broken = [...MIGRATIONS, { version: next, name: "broken", sql: "create table oops (;" }];
     expect(() => migrate(db, broken)).toThrow();
     expect(db.prepare("select max(version) as version from schema_migration").get()).toEqual({
-      version: 1,
+      version: MIGRATIONS.length,
     });
     db.close();
   });

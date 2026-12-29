@@ -136,6 +136,8 @@ describe("the bridge", () => {
     };
     answerBridge(ipc as never, {
       info: () => ({ ...info, database: { ready: true, schemaVersion: 1 } }),
+      device: () => ({ enrolled: false }),
+      enroll: () => ({ ok: false, problem: "CODE_FORMAT" }),
     });
 
     expect([...handled.keys()]).toEqual(Object.values(CHANNELS));

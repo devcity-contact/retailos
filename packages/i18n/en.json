@@ -654,6 +654,25 @@
       "TOO_NEW": "A newer version of the register has used this data. Install the latest version of the register.",
       "MIGRATION_CHANGED": "This version of the register can't update its data. Install the latest version of the register.",
       "FAILED": "Something went wrong opening the data, for example the disk is full. Restart the computer; if it happens again, call DevCity support."
+    },
+    "setup": {
+      "title": "Set up this register",
+      "lead": "Enter the enrollment code from the back office, in Branches › Add a register. It works once and for 15 minutes. You need the internet this once; after that the register works offline.",
+      "code": "Enrollment code",
+      "codeHint": "12 letters and numbers, like K7QM-3XZP-9WTB",
+      "enroll": "Enroll this register",
+      "enrolling": "Enrolling…",
+      "CODE_FORMAT": "The code has 12 letters and numbers, like K7QM-3XZP-9WTB.",
+      "CODE_INVALID": "That code doesn't work: it's mistyped, used or expired. Ask the owner for a new one in Branches.",
+      "PLAN": "The shop's plan has no Windows registers. The owner can change the plan, or set up an Android tablet instead.",
+      "RATE_LIMITED": "Too many tries. Wait a few minutes, then try again.",
+      "APP_TOO_OLD": "This version of the register is too old. Install the latest version, then enroll.",
+      "OFFLINE": "Can't reach RetailOS. Check the internet connection, then try again.",
+      "ALREADY_ENROLLED": "This register is enrolled already.",
+      "DATABASE": "The register's data isn't open, so it can't be enrolled.",
+      "FAILED": "Something went wrong. Try again.",
+      "doneTitle": "{{register}} is set up",
+      "doneLead": "This register belongs to branch {{branch}}. Next, staff sign in with their PIN."
     }
   }
 }

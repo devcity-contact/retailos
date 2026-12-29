@@ -11,6 +11,8 @@ const { contextBridge, ipcRenderer } = electron;
 
 const bridge: Bridge = {
   info: () => ipcRenderer.invoke("app:info"),
+  device: () => ipcRenderer.invoke("device:status"),
+  enroll: (code) => ipcRenderer.invoke("device:enroll", code),
 };
 
 contextBridge.exposeInMainWorld("retailos", bridge);

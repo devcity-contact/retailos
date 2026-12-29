@@ -14,7 +14,8 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "better-sqlite3-multiple-ciphers": "13.2.0"
+    "better-sqlite3-multiple-ciphers": "13.2.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

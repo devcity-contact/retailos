@@ -7,6 +7,7 @@ import type { DatabaseStatus } from "./bridge.js";
 import { contentSecurityPolicy } from "./csp.js";
 import { openRegisterDatabase, problemOf, type Database } from "./db/database.js";
 import type { KeyProtector } from "./db/key.js";
+import { deviceStatus, enroll, type EnrollResult } from "./device/enroll.js";
 import { appFile } from "./files.js";
 import { answerBridge } from "./ipc.js";
 import { APP_SCHEME, START_URL, apiOrigin, isAppUrl, mayRequest } from "./origin.js";
@@ -105,6 +106,8 @@ async function start() {
     status = { ready: false, problem: problemOf(error) };
   }
 
+  // One enrollment at a time: a second tap waits for the first's answer.
+  let enrolling: Promise<EnrollResult> | undefined;
   answerBridge(ipcMain, {
     info: () => ({
       version: app.getVersion(),
@@ -112,6 +115,15 @@ async function start() {
       packaged,
       database: status,
     }),
+    device: () => deviceStatus(database),
+    enroll: (code) => {
+      enrolling ??= enroll(code, { db: database, api, appVersion: app.getVersion() }).finally(
+        () => {
+          enrolling = undefined;
+        },
+      );
+      return enrolling;
+    },
   });
 
   const window = new BrowserWindow(

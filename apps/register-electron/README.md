@@ -20,6 +20,10 @@ pnpm --filter register-electron e2e     # starts the built app and checks what t
   DPAPI for the signed-in Windows user (Electron's `safeStorage`). The schema is `src/db/migrations.ts`:
   numbered, expand-only, never edited once released. If it can't be opened, the UI says why
   (`register.database.*`). Started from the repository, `RETAILOS_DATA_DIR` puts it in another folder.
+- Device setup (R-01, REGA-03): the page sends only the enrollment code (`window.retailos.enroll`). The
+  main process makes an EC P-256 key pair, calls `POST /api/v1/devices/enroll` with the public half, and
+  keeps the answer and the private key in `device_identity`, in the encrypted database. The private key
+  never reaches the page or the network.
 - pnpm doesn't run Electron's install script. Fetch the Electron binary once with
   `node apps/register-electron/node_modules/electron/install.js`. Set `electron_config_cache` to keep its
   download off a full C: drive.
