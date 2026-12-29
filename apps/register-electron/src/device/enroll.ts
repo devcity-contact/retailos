@@ -83,6 +83,13 @@ export function deviceStatus(db: Database | undefined): DeviceStatus {
     : { enrolled: false };
 }
 
+/** This register's branch id from enrollment, for what a person may do here (REGA-06). */
+export function enrolledBranch(db: Database | undefined): string | undefined {
+  const row = db?.prepare("select branch_id from device_identity where id = 1").get() as
+    { branch_id: string } | undefined;
+  return row?.branch_id;
+}
+
 export async function enroll(typed: unknown, deps: EnrollDeps): Promise<EnrollResult> {
   const { db, api, appVersion, fetch: send = fetch, now = () => new Date() } = deps;
   const code = codeOf(typed);

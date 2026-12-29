@@ -7,9 +7,10 @@ import type { DatabaseStatus } from "./bridge.js";
 import { contentSecurityPolicy } from "./csp.js";
 import { openRegisterDatabase, problemOf, type Database } from "./db/database.js";
 import type { KeyProtector } from "./db/key.js";
-import { deviceStatus, enroll, type EnrollResult } from "./device/enroll.js";
+import { deviceStatus, enroll, enrolledBranch, type EnrollResult } from "./device/enroll.js";
 import { Heartbeat, storageOf } from "./device/heartbeat.js";
 import { DeviceServer } from "./device/server.js";
+import { DEVICE_MANAGE, readSettings, saveSettings } from "./device/settings.js";
 import { PinSignIn } from "./device/signin.js";
 import { appFile } from "./files.js";
 import { answerBridge } from "./ipc.js";
@@ -117,7 +118,7 @@ async function start() {
     }
     return server;
   };
-  const signIns = new PinSignIn(deviceServer);
+  const signIns = new PinSignIn(deviceServer, () => enrolledBranch(database));
   // Every minute from start; before enrollment it only notes that (REGA-05).
   const heartbeat = new Heartbeat({
     server: deviceServer,
@@ -155,6 +156,16 @@ async function start() {
     signOut: () => signIns.signOut(),
     status: () => heartbeat.status(),
     testConnection: () => heartbeat.beat(),
+    settings: () => readSettings(database),
+    saveSettings: (settings) =>
+      saveSettings(settings, {
+        db: database,
+        manager: () => signIns.holds(DEVICE_MANAGE),
+        deviceId: () => {
+          const device = deviceStatus(database);
+          return device.enrolled ? device.deviceId : undefined;
+        },
+      }),
   });
 
   const window = new BrowserWindow(

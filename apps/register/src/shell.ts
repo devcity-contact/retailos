@@ -1,4 +1,4 @@
-// What the Windows shell tells the register UI through `window.retailos` (REGA-01 to REGA-05): the
+// What the Windows shell tells the register UI through `window.retailos` (REGA-01 to REGA-06): the
 // contract is apps/register-electron/src/bridge.ts; this is the part the UI reads. In a browser or on
 // Android (no bridge yet) there is none.
 
@@ -51,6 +51,8 @@ export interface StaffMember {
 export interface SignedInPerson {
   userId: string;
   fullName: string;
+  /** The permission keys they hold at this register's branch. */
+  permissions: string[];
 }
 
 export type StaffResult =
@@ -76,6 +78,26 @@ export interface RegisterStatus {
   app: { version: string; minimumVersion: string | null; belowMinimum: boolean };
 }
 
+/** This register's settings (R-20, REGA-06). */
+export interface DeviceSettings {
+  printer: {
+    connection: "usb" | "network";
+    address: string | null;
+    port: number;
+    paperWidth: 80 | 58;
+    rasterScripts: boolean;
+    drawerOnCash: boolean;
+    copies: 1 | 2;
+  };
+  scanner: { suffix: "enter" | "tab" | "none"; prefix: string; beep: boolean };
+  display: { theme: "light" | "dark" | "system"; language: "en" | "si" | "ta" };
+}
+
+export type SettingsProblem = "NOT_ALLOWED" | "INVALID" | "DATABASE";
+
+export type SaveSettingsResult =
+  { ok: true; settings: DeviceSettings } | { ok: false; problem: SettingsProblem };
+
 export interface Shell {
   info(): Promise<ShellInfo>;
   device(): Promise<DeviceStatus>;
@@ -86,6 +108,8 @@ export interface Shell {
   signOut(): Promise<void>;
   status(): Promise<RegisterStatus>;
   testConnection(): Promise<RegisterStatus>;
+  settings(): Promise<DeviceSettings>;
+  saveSettings(settings: DeviceSettings): Promise<SaveSettingsResult>;
 }
 
 export function shell(): Shell | undefined {

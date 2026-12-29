@@ -1,12 +1,16 @@
-// The register's first screens (WEB-08, REGA-02 to REGA-05). In the Windows shell: why the
+// The register's first screens (WEB-08, REGA-02 to REGA-06). In the Windows shell: why the
 // encrypted local database can't be opened, if so; device setup (R-01) until the register is
 // enrolled; then PIN sign-in (R-02), and who is signed in until the shift screen (R-03) takes over.
-// The status screen (R-19) opens from either and goes back to where it was.
+// The status screen (R-19) opens from either and goes back to where it was; device settings (R-20)
+// open for someone signed in with device.manage here. The register's theme and language apply at
+// start, from its settings.
 // Without a shell (a browser, or Android until its bridge), the start screen.
 import { useTranslation } from "@retailos/i18n";
 import { Button } from "@retailos/ui";
 import { useEffect, useState } from "react";
+import { applyDisplay } from "./display";
 import { DeviceSetup } from "./screens/setup/DeviceSetup";
+import { Settings } from "./screens/settings/Settings";
 import { PinSignIn } from "./screens/signin/PinSignIn";
 import { Status } from "./screens/status/Status";
 import { shell, type DatabaseProblem, type Enrollment, type SignedInPerson } from "./shell";
@@ -18,10 +22,11 @@ type State =
   | { screen: "setup" }
   | { screen: "signin"; device: Enrollment; justEnrolled: boolean }
   | { screen: "signedIn"; device: Enrollment; person: SignedInPerson }
-  | { screen: "status"; device: Enrollment; back: State };
+  | { screen: "status"; device: Enrollment; back: State }
+  | { screen: "settings"; device: Enrollment; person: SignedInPerson };
 
 export function App() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const bridge = shell();
   const [state, setState] = useState<State>(bridge ? { screen: "loading" } : { screen: "start" });
 
@@ -34,6 +39,7 @@ export function App() {
         if (current) setState({ screen: "database", problem: database.problem });
         return;
       }
+      await applyDisplay((await bridge.settings()).display, i18n);
       const device = await bridge.device();
       if (!device.enrolled) {
         if (current) setState({ screen: "setup" });
@@ -95,6 +101,14 @@ export function App() {
       return bridge ? (
         <Status shell={bridge} device={state.device} onBack={() => setState(state.back)} />
       ) : null;
+    case "settings":
+      return bridge ? (
+        <Settings
+          shell={bridge}
+          onBack={() => setState({ ...state, screen: "signedIn" })}
+          onSaved={(settings) => void applyDisplay(settings.display, i18n)}
+        />
+      ) : null;
     case "signedIn":
       return (
         <main className="grid min-h-dvh place-items-center p-6">
@@ -119,6 +133,11 @@ export function App() {
               >
                 {t("register.status.title")}
               </Button>
+              {state.person.permissions.includes("device.manage") && (
+                <Button variant="ghost" onClick={() => setState({ ...state, screen: "settings" })}>
+                  {t("register.settings.title")}
+                </Button>
+              )}
             </div>
           </div>
         </main>

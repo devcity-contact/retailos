@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { CHANNELS } from "./bridge.js";
 import { contentSecurityPolicy } from "./csp.js";
 import { Heartbeat } from "./device/heartbeat.js";
+import { DEFAULT_SETTINGS } from "./device/settings.js";
 import { appFile } from "./files.js";
 import { answerBridge, fromApp } from "./ipc.js";
 import { apiOrigin, isAppUrl, mayRequest } from "./origin.js";
@@ -150,6 +151,8 @@ describe("the bridge", () => {
       signOut: () => undefined,
       status: () => STATUS,
       testConnection: () => STATUS,
+      settings: () => DEFAULT_SETTINGS,
+      saveSettings: () => ({ ok: false, problem: "NOT_ALLOWED" }),
     });
 
     expect([...handled.keys()]).toEqual(Object.values(CHANNELS));

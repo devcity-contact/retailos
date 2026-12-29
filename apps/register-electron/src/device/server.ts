@@ -155,6 +155,33 @@ export class DeviceServer {
    */
   async request<T>(method: string, path: string, body?: unknown): Promise<Reply<T>> {
     const { token, deviceId } = await this.deviceToken();
+    return this.answer<T>(token, deviceId, method, path, body);
+  }
+
+  /**
+   * A call as a person signed in on this register (REGA-06), with their token, which is bound to
+   * this device and so comes with its id. Refusals as for request().
+   */
+  async requestAs<T>(
+    personToken: string,
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<Reply<T>> {
+    const device = identity(this.deps.db);
+    if (!device) throw new ServerError("NOT_ENROLLED");
+    device.privateKey.fill(0);
+    return this.answer<T>(personToken, device.deviceId, method, path, body, false);
+  }
+
+  private async answer<T>(
+    token: string,
+    deviceId: string,
+    method: string,
+    path: string,
+    body: unknown,
+    asDevice = true,
+  ): Promise<Reply<T>> {
     const response = await this.call(`${this.deps.api}${path}`, {
       method,
       headers: {
@@ -170,8 +197,8 @@ export class DeviceServer {
     const code = await problemCode(response);
     const problem = deviceProblem(response.status, code);
     if (problem) throw new ServerError(problem);
-    // A token the server no longer takes: sign for a new one next time.
-    if (response.status === 401) this.token = undefined;
+    // A device token the server no longer takes: sign for a new one next time.
+    if (response.status === 401 && asDevice) this.token = undefined;
     const retryAfter = Number(response.headers.get("retry-after")) || undefined;
     return {
       ok: false,
