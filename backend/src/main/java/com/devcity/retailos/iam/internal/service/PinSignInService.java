@@ -3,10 +3,12 @@ package com.devcity.retailos.iam.internal.service;
 import com.devcity.retailos.audit.AuditApi;
 import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.iam.IamError;
+import com.devcity.retailos.iam.internal.model.PinStaff;
 import com.devcity.retailos.iam.internal.model.SignedInProfile;
 import com.devcity.retailos.iam.internal.repository.SignInRepository;
 import com.devcity.retailos.iam.internal.repository.UserRoleRepository;
 import com.devcity.retailos.platform.error.DomainException;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -44,6 +46,14 @@ public class PinSignInService {
     this.people = people;
     this.tokens = tokens;
     this.audit = audit;
+  }
+
+  /**
+   * Who can sign in with a PIN on a register at the branch (REGA-04): the staff screen's people.
+   */
+  @Transactional(readOnly = true)
+  public List<PinStaff> staff(UUID branchId) {
+    return userRoles.pinStaffAt(branchId);
   }
 
   /** The person's token and name. */
