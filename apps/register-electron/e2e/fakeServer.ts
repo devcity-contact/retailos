@@ -1,6 +1,6 @@
 // A stand-in for the RetailOS server in the shell's e2e tests (REGA-03 to REGA-05): enrollment, the
 // device token (whose assertion it checks against the enrolled public key, as DEVC-04 does), the
-// staff list, PIN sign-in and the heartbeat. One real HTTP server on a free port; the shell calls it from its main
+// staff list, PIN sign-in, the person's permissions and the heartbeat. One real HTTP server on a free port; the shell calls it from its main
 // process as it would the real one.
 import { createPublicKey, verify } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -17,6 +17,8 @@ export const IDS = {
 
 export const CODE = "K7QM3XZP9WTB";
 export const PIN = "4831";
+/** Nimal is a manager: device.manage at the register's branch (REGA-06). */
+export const MANAGER_PIN = "2580";
 
 export interface Seen {
   enrolled: { code: string; publicKey: string; platform: string }[];
@@ -112,15 +114,35 @@ export async function fakeServer() {
           deviceToken: request.headers.authorization,
         });
         if (!deviceToken) return send(response, 401, problem(401, "AUTH-001"));
-        if (body["userId"] !== IDS.sachini || body["pin"] !== PIN) {
+        const nimal = body["userId"] === IDS.nimal && body["pin"] === MANAGER_PIN;
+        if (!nimal && (body["userId"] !== IDS.sachini || body["pin"] !== PIN)) {
           return send(response, 401, problem(401, "AUTH-010"));
         }
         return send(response, 200, {
-          accessToken: "sachini-token",
+          accessToken: nimal ? "nimal-token" : "sachini-token",
           expiresAt: new Date(Date.now() + 600_000).toISOString(),
-          userId: IDS.sachini,
-          fullName: "Sachini Kumari",
+          userId: nimal ? IDS.nimal : IDS.sachini,
+          fullName: nimal ? "Nimal Perera" : "Sachini Kumari",
         });
+      }
+      if (request.method === "GET" && path === "/api/v1/me") {
+        // A person's token on this register, with its id.
+        if (request.headers["x-device-id"] !== IDS.device) {
+          return send(response, 401, problem(401, "AUTH-001"));
+        }
+        const here = { allBranches: false, branchIds: [IDS.branch] };
+        if (request.headers.authorization === "Bearer nimal-token") {
+          return send(response, 200, {
+            permissions: [
+              { permission: "device.manage", ...here },
+              { permission: "sale.create", ...here },
+            ],
+          });
+        }
+        if (request.headers.authorization === "Bearer sachini-token") {
+          return send(response, 200, { permissions: [{ permission: "sale.create", ...here }] });
+        }
+        return send(response, 401, problem(401, "AUTH-001"));
       }
       if (request.method === "POST" && path === "/sync/v1/heartbeat") {
         if (settings.down) return send(response, 503, problem(503, "SYS-001"));

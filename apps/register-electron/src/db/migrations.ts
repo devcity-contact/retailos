@@ -42,6 +42,31 @@ export const MIGRATIONS: readonly Migration[] = [
             next_seq integer not null check (next_seq >= 1)
           ) strict;`,
   },
+  {
+    // REGA-06: this register's settings (R-20), one JSON value per section, and its own audit
+    // entries for push sync to send to the server's audit log. An entry is never changed; push sync
+    // may remove one once the server has it.
+    version: 3,
+    name: "device_setting",
+    sql: `create table device_setting (
+            key text primary key,
+            value text not null,
+            updated_at text not null,
+            updated_by text not null
+          ) strict;
+          create table local_audit (
+            id text primary key,
+            occurred_at text not null,
+            actor_id text not null,
+            action text not null,
+            entity text not null,
+            entity_id text not null,
+            before text,
+            after text
+          ) strict;
+          create trigger local_audit_append_only_update before update on local_audit
+            begin select raise(abort, 'local_audit is append-only'); end;`,
+  },
 ];
 
 const checksum = (migration: Migration) => createHash("sha256").update(migration.sql).digest("hex");

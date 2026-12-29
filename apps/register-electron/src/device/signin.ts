@@ -1,8 +1,9 @@
 // Staff PIN sign-in on this register, online (REGA-04, R-02): who can sign in here
 // (GET /api/v1/auth/pin/staff) and their PIN checked by the server (POST /api/v1/auth/pin), both as
 // the register itself. The person's token stays in the main process, in memory only: a restart
-// signs them out. The page learns who is signed in, never a token. Offline sign-in, with the
-// synced PIN hashes, comes with PULL-06.
+// signs them out. The page learns who is signed in, never a token. Right after, it reads their
+// permissions with their token (GET /api/v1/me) and keeps those held at this register's branch
+// (REGA-06). Offline sign-in, with the synced PIN hashes, comes with PULL-06.
 import { z } from "zod";
 import { ServerError, type DeviceServer, type ServerProblem } from "./server.js";
 
@@ -15,6 +16,8 @@ export interface StaffMember {
 export interface SignedInPerson {
   userId: string;
   fullName: string;
+  /** The permission keys they hold at this register's branch, e.g. device.manage. */
+  permissions: string[];
 }
 
 export type SignInProblem =
@@ -50,13 +53,31 @@ const signedIn = z.object({
   fullName: z.string().min(1).max(200),
 });
 
+const me = z.object({
+  permissions: z
+    .array(
+      z.object({
+        permission: z.string().max(100),
+        allBranches: z.boolean(),
+        branchIds: z.array(z.uuid()).max(1000),
+      }),
+    )
+    .max(200),
+});
+
 const PIN = /^\d{4,6}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export class PinSignIn {
   private session: (SignedInPerson & { token: string; expiresAt: number }) | undefined;
 
-  constructor(private readonly server: () => DeviceServer | undefined) {}
+  /**
+   * @param branchId this register's branch, from enrollment
+   */
+  constructor(
+    private readonly server: () => DeviceServer | undefined,
+    private readonly branchId: () => string | undefined,
+  ) {}
 
   async staff(): Promise<StaffResult> {
     const server = this.server();
@@ -99,16 +120,51 @@ export class PinSignIn {
       const answer = signedIn.safeParse(reply.body);
       if (!answer.success) return { ok: false, problem: "FAILED" };
       const { accessToken, expiresAt, userId: id, fullName } = answer.data;
-      this.session = { userId: id, fullName, token: accessToken, expiresAt: Date.parse(expiresAt) };
-      return { ok: true, person: { userId: id, fullName } };
+      const permissions = await this.permissionsHere(server, accessToken);
+      if (!permissions) return { ok: false, problem: "FAILED" };
+      this.session = {
+        userId: id,
+        fullName,
+        permissions,
+        token: accessToken,
+        expiresAt: Date.parse(expiresAt),
+      };
+      return { ok: true, person: { userId: id, fullName, permissions } };
     } catch (error) {
       return { ok: false, problem: error instanceof ServerError ? error.problem : "FAILED" };
     }
   }
 
+  /** Their permissions here, sorted; undefined if they can't be read. Nothing else is kept. */
+  private async permissionsHere(server: DeviceServer, token: string) {
+    const branch = this.branchId();
+    const reply = await server.requestAs<unknown>(token, "GET", "/api/v1/me");
+    const body = reply.ok ? me.safeParse(reply.body) : undefined;
+    if (!branch || !body?.success) return undefined;
+    return [
+      ...new Set(
+        body.data.permissions
+          .filter((held) => held.allBranches || held.branchIds.includes(branch))
+          .map((held) => held.permission),
+      ),
+    ].sort();
+  }
+
   /** Who is signed in on this register now, if anyone. */
   person(): SignedInPerson | undefined {
-    return this.session && { userId: this.session.userId, fullName: this.session.fullName };
+    return (
+      this.session && {
+        userId: this.session.userId,
+        fullName: this.session.fullName,
+        permissions: this.session.permissions,
+      }
+    );
+  }
+
+  /** Whether the person signed in now holds this permission here. */
+  holds(permission: string): SignedInPerson | undefined {
+    const person = this.person();
+    return person?.permissions.includes(permission) ? person : undefined;
   }
 
   signOut(): void {

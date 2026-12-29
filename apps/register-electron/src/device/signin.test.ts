@@ -21,6 +21,8 @@ const DEVICE = "0193f6c2-0000-7000-8000-0000000000d1";
 const TENANT = "0193f6c2-0000-7000-8000-0000000000aa";
 const SACHINI = "0193f6c2-0000-7000-8000-000000000001";
 const NOW = new Date("2026-12-29T09:00:00Z");
+const BRANCH = "0193f6c2-0000-7000-8000-0000000000b1";
+const OTHER_BRANCH = "0193f6c2-0000-7000-8000-0000000000b2";
 
 interface Call {
   method: string;
@@ -30,6 +32,7 @@ interface Call {
 }
 
 type Handler = (call: Call) => { status: number; body?: unknown; headers?: Record<string, string> };
+type Answer = ReturnType<Handler>;
 
 /** A stand-in server: enroll answers as DEVC-03 does; the rest as `handle` says. */
 function server(handle: Handler) {
@@ -100,7 +103,14 @@ async function enrolled(handle: Handler) {
     fetch: api.fetch,
     now: () => NOW,
   });
-  return { api, device, signIns: new PinSignIn(() => device) };
+  return {
+    api,
+    device,
+    signIns: new PinSignIn(
+      () => device,
+      () => BRANCH,
+    ),
+  };
 }
 
 describe("the device token", () => {
@@ -170,7 +180,12 @@ describe("staff", () => {
   });
 
   it("need an enrolled register", async () => {
-    expect(await new PinSignIn(() => undefined).staff()).toEqual({
+    expect(
+      await new PinSignIn(
+        () => undefined,
+        () => undefined,
+      ).staff(),
+    ).toEqual({
       ok: false,
       problem: "NOT_ENROLLED",
     });
@@ -185,21 +200,59 @@ describe("signing in with a PIN", () => {
     fullName: "Sachini Kumari",
   };
 
+  /** The PIN answers ok; /me as `me` says, by default a cashier here and a manager elsewhere. */
+  const answers =
+    (me: Answer = { status: 200, body: { permissions: HERE_AND_THERE } }): Handler =>
+    (call) =>
+      call.url.endsWith("/api/v1/me") ? me : { status: 200, body: ok };
+  const HERE_AND_THERE = [
+    { permission: "sale.create", allBranches: false, branchIds: [BRANCH] },
+    { permission: "device.manage", allBranches: false, branchIds: [OTHER_BRANCH] },
+    { permission: "shift.open_close", allBranches: true, branchIds: [] },
+  ];
+  const SACHINI_HERE = {
+    userId: SACHINI,
+    fullName: "Sachini Kumari",
+    permissions: ["sale.create", "shift.open_close"],
+  };
+
   it("sends the PIN as the register, and keeps the person's token out of the answer", async () => {
-    const { api, signIns } = await enrolled(withToken(() => ({ status: 200, body: ok })));
+    const { api, signIns } = await enrolled(withToken(answers()));
 
     const result = await signIns.signIn(SACHINI, "4831");
-    expect(result).toEqual({ ok: true, person: { userId: SACHINI, fullName: "Sachini Kumari" } });
+    expect(result).toEqual({ ok: true, person: SACHINI_HERE });
     expect(JSON.stringify(result)).not.toContain("sachini-token");
-    expect(api.calls.at(-1)).toMatchObject({
+    expect(api.calls.find((c) => c.url.endsWith("/api/v1/auth/pin"))).toMatchObject({
       method: "POST",
-      url: "https://api.example.lk/api/v1/auth/pin",
       body: { userId: SACHINI, pin: "4831" },
     });
-    expect(signIns.person()).toEqual({ userId: SACHINI, fullName: "Sachini Kumari" });
+    expect(signIns.person()).toEqual(SACHINI_HERE);
 
     signIns.signOut();
     expect(signIns.person()).toBeUndefined();
+  });
+
+  it("reads their permissions with their own token, and keeps those held at this branch", async () => {
+    const { api, signIns } = await enrolled(withToken(answers()));
+    await signIns.signIn(SACHINI, "4831");
+
+    expect(api.calls.at(-1)).toMatchObject({
+      method: "GET",
+      url: "https://api.example.lk/api/v1/me",
+      headers: { authorization: "Bearer sachini-token", "x-device-id": DEVICE },
+    });
+    expect(signIns.holds("sale.create")).toEqual(SACHINI_HERE);
+    // device.manage is theirs at another branch only.
+    expect(signIns.holds("device.manage")).toBeUndefined();
+  });
+
+  it("isn't signed in when their permissions can't be read", async () => {
+    const { signIns } = await enrolled(withToken(answers({ status: 500 })));
+    expect(await signIns.signIn(SACHINI, "4831")).toEqual({ ok: false, problem: "OFFLINE" });
+    expect(signIns.person()).toBeUndefined();
+
+    const odd = await enrolled(withToken(answers({ status: 200, body: { permissions: "all" } })));
+    expect(await odd.signIns.signIn(SACHINI, "4831")).toEqual({ ok: false, problem: "FAILED" });
   });
 
   it("checks the PIN's shape and the person first", async () => {

@@ -2,8 +2,11 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { i18n } from "./i18n";
 import type {
+  DeviceSettings,
   DeviceStatus,
+  SaveSettingsResult,
   RegisterStatus,
   Shell,
   ShellInfo,
@@ -14,6 +17,19 @@ import type {
 const GAL01_R01 = { deviceId: "d-1", registerCode: "R01", branchCode: "GAL01" };
 const SACHINI = { userId: "u-1", fullName: "Sachini Kumari", roles: ["Cashier"] };
 const NIMAL = { userId: "u-2", fullName: "Nimal Perera", roles: ["Manager", "Cashier"] };
+const DEFAULTS: DeviceSettings = {
+  printer: {
+    connection: "usb",
+    address: null,
+    port: 9100,
+    paperWidth: 80,
+    rasterScripts: true,
+    drawerOnCash: true,
+    copies: 1,
+  },
+  scanner: { suffix: "enter", prefix: "", beep: true },
+  display: { theme: "light", language: "en" },
+};
 const ONLINE: RegisterStatus = {
   connection: {
     state: "ONLINE",
@@ -31,9 +47,14 @@ function withShell({
   device = { enrolled: false },
   staff = { ok: true, people: [SACHINI, NIMAL] },
   signIn = (userId) =>
-    Promise.resolve({ ok: true, person: { userId, fullName: "Sachini Kumari" } }),
+    Promise.resolve({
+      ok: true,
+      person: { userId, fullName: "Sachini Kumari", permissions: ["sale.create"] },
+    }),
   status = ONLINE,
   tested = ONLINE,
+  settings = DEFAULTS,
+  save = (sent) => Promise.resolve({ ok: true, settings: sent }),
 }: {
   database?: ShellInfo["database"];
   device?: DeviceStatus;
@@ -41,6 +62,8 @@ function withShell({
   signIn?: (userId: string, pin: string) => Promise<SignInResult>;
   status?: RegisterStatus;
   tested?: RegisterStatus;
+  settings?: DeviceSettings;
+  save?: (settings: DeviceSettings) => Promise<SaveSettingsResult>;
 } = {}) {
   const bridge: Shell = {
     info: () => Promise.resolve({ version: "0.0.0", database }),
@@ -52,6 +75,8 @@ function withShell({
     signOut: vi.fn(() => Promise.resolve()),
     status: vi.fn(() => Promise.resolve(status)),
     testConnection: vi.fn(() => Promise.resolve(tested)),
+    settings: vi.fn(() => Promise.resolve(settings)),
+    saveSettings: vi.fn(save),
   };
   (globalThis as { retailos?: Shell }).retailos = bridge;
   return bridge;
@@ -59,8 +84,10 @@ function withShell({
 
 const enrolled = { enrolled: true as const, ...GAL01_R01 };
 
-afterEach(() => {
+afterEach(async () => {
   delete (globalThis as { retailos?: Shell }).retailos;
+  delete document.documentElement.dataset["theme"];
+  await i18n.changeLanguage("en");
 });
 
 it("starts with the register's name and the next step, without a shell", () => {
@@ -249,4 +276,133 @@ it("opens the status from the signed-in screen too, and comes back to it", async
   await userEvent.click(screen.getByRole("button", { name: "Back" }));
 
   expect(await screen.findByRole("heading", { name: "Hello, Sachini Kumari" })).toBeInTheDocument();
+});
+
+const MANAGER = (userId: string) =>
+  Promise.resolve({
+    ok: true as const,
+    person: { userId, fullName: "Nimal Perera", permissions: ["device.manage", "sale.create"] },
+  });
+
+async function signInAs(name: RegExp) {
+  await userEvent.click(await screen.findByRole("button", { name }));
+  for (const digit of "1234") {
+    await userEvent.click(screen.getByRole("button", { name: digit }));
+  }
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+}
+
+it("shows device settings to a manager only (R-20)", async () => {
+  withShell({ device: enrolled });
+  render(<App />);
+  await signInAs(/Sachini Kumari/);
+  await screen.findByRole("heading", { name: "Hello, Sachini Kumari" });
+  expect(screen.queryByRole("button", { name: "Device settings" })).not.toBeInTheDocument();
+});
+
+it("saves a network printer, after asking for its address", async () => {
+  const bridge = withShell({ device: enrolled, signIn: MANAGER });
+  render(<App />);
+  await signInAs(/Nimal Perera/);
+  await userEvent.click(await screen.findByRole("button", { name: "Device settings" }));
+  await screen.findByRole("heading", { name: "Device settings" });
+
+  const save = screen.getByRole("button", { name: "Save" });
+  expect(save).toBeDisabled();
+  await userEvent.click(
+    within(screen.getByRole("group", { name: "Connection" })).getByRole("button", {
+      name: "Network",
+    }),
+  );
+  expect(screen.getByText("You have unsaved changes on this register.")).toBeInTheDocument();
+  await userEvent.click(save);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Type the network printer's address.");
+  expect(bridge.saveSettings).not.toHaveBeenCalled();
+
+  await userEvent.type(screen.getByLabelText("Printer address"), " 192.168.1.50 ");
+  await userEvent.click(
+    within(screen.getByRole("group", { name: "Paper width" })).getByRole("button", {
+      name: "58 mm",
+    }),
+  );
+  await userEvent.click(screen.getByRole("switch", { name: "Open the cash drawer on cash sales" }));
+  await userEvent.click(save);
+
+  expect(bridge.saveSettings).toHaveBeenCalledWith({
+    ...DEFAULTS,
+    printer: {
+      ...DEFAULTS.printer,
+      connection: "network",
+      address: "192.168.1.50",
+      paperWidth: 58,
+      drawerOnCash: false,
+    },
+  });
+  expect(await screen.findByText("Saved on this register.")).toBeInTheDocument();
+  expect(save).toBeDisabled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Back" }));
+  expect(await screen.findByRole("heading", { name: "Hello, Nimal Perera" })).toBeInTheDocument();
+});
+
+it("says when the shell refuses the save, and discards changes on request", async () => {
+  withShell({
+    device: enrolled,
+    signIn: MANAGER,
+    save: () => Promise.resolve({ ok: false, problem: "NOT_ALLOWED" }),
+  });
+  render(<App />);
+  await signInAs(/Nimal Perera/);
+  await userEvent.click(await screen.findByRole("button", { name: "Device settings" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Scanner" }));
+  await userEvent.click(screen.getByRole("switch", { name: "Beep on scan" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Only an owner or manager at this branch can change these settings.",
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+  expect(screen.getByRole("switch", { name: "Beep on scan" })).toBeChecked();
+});
+
+it("tests the scanner: shows what arrived and the key that ended it", async () => {
+  withShell({ device: enrolled, signIn: MANAGER });
+  render(<App />);
+  await signInAs(/Nimal Perera/);
+  await userEvent.click(await screen.findByRole("button", { name: "Device settings" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Scanner" }));
+
+  await userEvent.type(screen.getByLabelText("Test the scanner"), "4791111000011{Enter}");
+  expect(screen.getByText("Read 4791111000011, ended with Enter")).toBeInTheDocument();
+  expect(screen.getByLabelText("Test the scanner")).toHaveValue("");
+});
+
+it("shows the register in its saved language and theme from the start", async () => {
+  withShell({
+    device: enrolled,
+    signIn: MANAGER,
+    settings: { ...DEFAULTS, display: { theme: "dark", language: "si" } },
+  });
+  render(<App />);
+
+  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(
+    i18n.t("register.signin.title", { lng: "si" }),
+  );
+  expect(document.documentElement.dataset["theme"]).toBe("dark");
+});
+
+it("switches the language as soon as it is saved", async () => {
+  withShell({ device: enrolled, signIn: MANAGER });
+  render(<App />);
+  await signInAs(/Nimal Perera/);
+  await userEvent.click(await screen.findByRole("button", { name: "Device settings" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Display & language" }));
+  await userEvent.click(screen.getByRole("button", { name: "தமிழ்" }));
+  await userEvent.click(screen.getByRole("button", { name: "Dark" }));
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(
+    await screen.findByRole("heading", { name: i18n.t("register.settings.title", { lng: "ta" }) }),
+  ).toBeInTheDocument();
+  expect(document.documentElement.dataset["theme"]).toBe("dark");
 });
