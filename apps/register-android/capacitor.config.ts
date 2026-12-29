@@ -1,6 +1,7 @@
 // The Android shell (WEB-08, ADR-003): Capacitor wraps the register UI's build (apps/register/dist)
-// into an Android app. Hardening for release builds (no WebView debugging, minimal exported
-// components) is REGA-08; ../Doc/security.html#register-security.
+// into an Android app, hardened for release (REGA-08, ../Doc/security.html#register-security): https
+// only, no mixed content, WebView debugging only in debug builds (MainActivity enforces it too). The
+// manifest and network_security_config.xml do the rest; infra/ci/android-manifest.py checks them.
 import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
@@ -10,6 +11,8 @@ const config: CapacitorConfig = {
   android: {
     // The UI is served from the app itself over https://localhost; never load plain HTTP content.
     allowMixedContent: false,
+    // Off here; MainActivity turns it on in debuggable (debug) builds only.
+    webContentsDebuggingEnabled: false,
   },
   server: {
     androidScheme: "https",

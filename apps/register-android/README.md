@@ -26,6 +26,17 @@ cd apps/register-android/android && ./gradlew assembleDebug
 `pnpm --filter register-android sync` must run before Gradle or Android Studio: it writes
 `capacitor.settings.gradle`, `app/capacitor.build.gradle` and the web assets, which aren't committed.
 
-Still to come: release hardening (no WebView debugging, minimal exported components, REGA-08), the
-encrypted database (REGA-09), the `retailos-device` printer plugin (REGX-12), camera scanning
+## Release hardening (REGA-08)
+
+| Rule                                   | Where                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| WebView debugging only in debug builds | `MainActivity.java` (and `webContentsDebuggingEnabled: false` in config) |
+| HTTPS only, system CAs only            | `usesCleartextTraffic`, `res/xml/network_security_config.xml`            |
+| No backup or device-to-device copy     | `allowBackup`, `res/xml/data_extraction_rules.xml`                       |
+| One exported component, the launcher   | `AndroidManifest.xml` (no FileProvider, AndroidX's profile receiver off) |
+
+CI builds the unsigned release APK too, and `infra/ci/android-manifest.py` checks its merged
+manifest, the network config and the packaged Capacitor config for each rule.
+
+Still to come: the encrypted database (REGA-09), the `retailos-device` printer plugin (REGX-12), camera scanning
 (REGC-09), and signed release builds (deployment).
