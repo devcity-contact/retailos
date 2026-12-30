@@ -59,6 +59,11 @@ fi
 echo "== Settings in /opt/retailos/.env"
 if [[ -f /opt/retailos/.env ]]; then
   echo "/opt/retailos/.env exists; left as it is (it holds the database's passwords)."
+  # A VM set up before file storage (CATL-07) gets its storage key added, once.
+  if ! grep -q '^S3_SECRET_KEY=' /opt/retailos/.env; then
+    echo "S3_SECRET_KEY=$(openssl rand -hex 32)" >>/opt/retailos/.env
+    echo "Added a new file storage key (S3_SECRET_KEY, not shown)."
+  fi
 else
   # Half the VM's memory for the backend, at least 1 GB, at most 2 GB.
   memory_mb=$(awk '/MemTotal/ { print int($2 / 1024) }' /proc/meminfo)
@@ -73,12 +78,13 @@ DB_MIGRATION_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=')
 DB_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=')
 JWT_SIGNING_KEY=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A)
 MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)
+S3_SECRET_KEY=$(openssl rand -hex 32)
 BACKEND_MEMORY=${backend_memory}
 EOF
   )
   chown retailos:retailos /opt/retailos/.env
   chmod 600 /opt/retailos/.env
-  echo "Written, with new random database passwords and a new token signing key (not shown)."
+  echo "Written, with new random database passwords, a new token signing key and a new file storage key (not shown)."
 fi
 
 cat <<EOF

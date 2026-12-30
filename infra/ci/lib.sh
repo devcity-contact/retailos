@@ -13,6 +13,9 @@ TRIVY_IMAGE="ghcr.io/aquasecurity/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be
 # The database for the image smoke test; same major version as docker compose and Testcontainers.
 # renovate: datasource=docker depName=postgres
 POSTGRES_IMAGE="postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71"
+# File storage for the image smoke test (CATL-07): the SeaweedFS of docker compose and staging.
+# renovate: datasource=docker depName=chrislusf/seaweedfs
+SEAWEEDFS_IMAGE="chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9"
 
 # The stand-in staging VM for deploy-test.sh (DEPL-02): Docker-in-Docker, and a registry inside it.
 # renovate: datasource=docker depName=docker

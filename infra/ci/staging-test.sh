@@ -3,8 +3,9 @@
 # staging VM runs it, with the backend image from image-build.sh and STAGING_DOMAIN=localhost (Caddy
 # then uses its own local certificates). It checks, through Caddy over HTTPS, that the API answers,
 # that HTTP redirects to HTTPS, that the admin site serves its single-page app, that Actuator isn't
-# reachable, that only Caddy publishes ports, and that the migration step (DEPL-03) ran first and the
-# backend connects as retailos_app.
+# reachable, that only Caddy publishes ports, that the migration step (DEPL-03) ran first and the
+# backend connects as retailos_app, and that file storage (CATL-07) is reachable as files.<domain>
+# but refuses what isn't signed.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -24,6 +25,7 @@ DB_MIGRATION_PASSWORD=$(openssl rand -hex 16)
 DB_PASSWORD=$(openssl rand -hex 16)
 JWT_SIGNING_KEY=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A)
 MFA_ENCRYPTION_KEY=$(openssl rand -base64 32)
+S3_SECRET_KEY=$(openssl rand -hex 32)
 BACKEND_IMAGE=$BACKEND_IMAGE
 BACKEND_MEMORY=1g
 HTTP_PORT=$http_port
@@ -79,6 +81,11 @@ body="$(fetch admin.localhost /settings/users)"
 grep -q 'staging-test admin' <<<"$body" || fail "the admin site doesn't serve index.html for an app route."
 echo "Admin site serves the app for any route"
 
+# File storage (CATL-07): Caddy reaches it, and the storage refuses a request that isn't signed.
+code="$(fetch files.localhost /retailos-staging/ -o /dev/null -w '%{http_code}')"
+[[ "$code" == 403 ]] || fail "files.localhost doesn't refuse an unsigned request ($code)."
+echo "File storage answers through Caddy and refuses unsigned requests ($code)"
+
 while read -r service ports; do
   if [[ "$service" != caddy && "$ports" == *"->"* ]]; then
     fail "$service publishes a port ($ports); only Caddy may."
@@ -95,10 +102,10 @@ app_connections="$(compose exec -T postgres psql -U retailos_migrator -d retailo
 [[ "$app_connections" -gt 0 ]] || fail "the backend isn't connected as retailos_app."
 echo "Migration step exited with 0; the backend is connected as retailos_app"
 
-for service in backend caddy; do
+for service in backend caddy s3; do
   id="$(compose ps -q "$service")"
   [[ "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$id")" == true ]] ||
     fail "$service doesn't run with a read-only filesystem."
 done
-echo "Backend and Caddy run read-only"
+echo "Backend, Caddy and the storage run read-only"
 echo "Staging stack test passed: $BACKEND_IMAGE"

@@ -36,6 +36,13 @@ public class RequiredSettingsCheck
           "retailos.mail.smtp.host",
           "retailos.mail.smtp.password",
           "retailos.mail.from",
+          // File storage (CATL-07): the bucket and its keys; the endpoint on staging (its own
+          // SeaweedFS), the region in production. The secret key has no default anywhere.
+          "retailos.storage.bucket",
+          "retailos.storage.endpoint",
+          "retailos.storage.region",
+          "retailos.storage.access-key",
+          "retailos.storage.secret-key",
           // The migration step (profile migrate, DEPL-03).
           "retailos.database.app-user",
           "retailos.database.app-password");

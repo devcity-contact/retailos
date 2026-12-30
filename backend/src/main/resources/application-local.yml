@@ -31,5 +31,11 @@ retailos:
       host: ${MAIL_HOST:localhost}
       port: ${SMTP_PORT:1025}
       starttls: false
+  storage:
+    # SeaweedFS in docker compose (SET-08): the bucket and keys of infra/seaweedfs/s3.json.
+    bucket: ${S3_BUCKET:retailos-local}
+    endpoint: ${S3_ENDPOINT:http://localhost:8333}
+    access-key: ${S3_ACCESS_KEY:retailos-local}
+    secret-key: ${S3_SECRET_KEY:retailos-local-secret}
   web:
     allowed-origins: http://localhost:5173

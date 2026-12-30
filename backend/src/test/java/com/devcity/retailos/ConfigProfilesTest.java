@@ -33,7 +33,12 @@ class ConfigProfilesTest {
     "MFA_ENCRYPTION_KEY=from-the-secret-store",
     "MAIL_HOST=smtp.example.lk",
     "MAIL_PASSWORD=from-the-secret-store",
-    "MAIL_FROM=RetailOS <no-reply@example.lk>"
+    "MAIL_FROM=RetailOS <no-reply@example.lk>",
+    "S3_BUCKET=retailos",
+    "S3_ENDPOINT=http://s3:8333",
+    "S3_REGION=auto",
+    "S3_ACCESS_KEY=retailos",
+    "S3_SECRET_KEY=from-the-secret-store"
   };
 
   @EnableConfigurationProperties(RetailOsProperties.class)
@@ -120,10 +125,13 @@ class ConfigProfilesTest {
       delimiter = '|',
       value = {
         // Staging may run without a mail server (AUTN-13); production may not.
+        // Staging has its own storage, with a default region; production names its region
+        // (CATL-07).
         "staging | DB_URL, DB_USER, DB_PASSWORD, ADMIN_ORIGIN, JWT_SIGNING_KEY, MFA_ENCRYPTION_KEY,"
-            + " MAIL_PASSWORD.",
+            + " MAIL_PASSWORD, S3_BUCKET, S3_ENDPOINT, S3_ACCESS_KEY, S3_SECRET_KEY.",
         "prod    | DB_URL, DB_USER, DB_PASSWORD, ADMIN_ORIGIN, JWT_SIGNING_KEY, MFA_ENCRYPTION_KEY,"
-            + " MAIL_HOST, MAIL_PASSWORD, MAIL_FROM."
+            + " MAIL_HOST, MAIL_PASSWORD, MAIL_FROM, S3_BUCKET, S3_REGION, S3_ACCESS_KEY,"
+            + " S3_SECRET_KEY."
       })
   void stagingAndProdRefuseToStartWithoutTheVariablesAndNameThem(String profile, String missing) {
     withProfile(profile)

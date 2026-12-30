@@ -1,5 +1,5 @@
 # Staging reverse proxy (DEPL-01). Caddy gets and renews a Let's Encrypt certificate for each host
-# on its own, as long as both names point at this VM in DNS and ports 80 and 443 are open.
+# on its own, as long as the three names point at this VM in DNS and ports 80 and 443 are open.
 # With STAGING_DOMAIN=localhost (infra/ci/staging-test.sh) it uses its own local certificates.
 
 api.{$STAGING_DOMAIN} {
@@ -26,4 +26,13 @@ admin.{$STAGING_DOMAIN} {
 	root * /srv/admin/current
 	try_files {path} /index.html
 	file_server
+}
+
+files.{$STAGING_DOMAIN} {
+	header -Server
+
+	# File storage (CATL-07): the s3 service, for the signed links the backend hands out after a
+	# permission check. They last 5 minutes; anything unsigned is refused by the storage itself.
+	# The host name is passed on as it is, which the links' signatures cover.
+	reverse_proxy s3:8333
 }
