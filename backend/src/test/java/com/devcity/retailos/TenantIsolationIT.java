@@ -521,7 +521,8 @@ class TenantIsolationIT extends WebIntegrationTest {
                   unitConversions.replace(
                       sku,
                       List.of(
-                          new UnitConversionRepository.Conversion(strip, java.math.BigDecimal.TEN)),
+                          new com.devcity.retailos.catalog.internal.model.PackSize(
+                              strip, java.math.BigDecimal.TEN)),
                       null);
                   return null;
                 }))

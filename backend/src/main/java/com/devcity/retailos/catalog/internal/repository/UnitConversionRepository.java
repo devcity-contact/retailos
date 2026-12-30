@@ -1,6 +1,6 @@
 package com.devcity.retailos.catalog.internal.repository;
 
-import java.math.BigDecimal;
+import com.devcity.retailos.catalog.internal.model.PackSize;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,9 +28,6 @@ public class UnitConversionRepository {
   /** What a SKU's conversions are checked against. */
   public record SkuUnit(UUID skuId, UUID baseUnitId, int baseDecimals, long version) {}
 
-  /** One pack: {@code factor} base units in one {@code unitId}. */
-  public record Conversion(UUID unitId, BigDecimal factor) {}
-
   public Optional<SkuUnit> sku(UUID skuId) {
     return jdbc.sql(
             """
@@ -44,7 +41,7 @@ public class UnitConversionRepository {
   }
 
   /** The SKU's packs, by unit name. */
-  public List<Conversion> conversions(UUID skuId) {
+  public List<PackSize> conversions(UUID skuId) {
     return jdbc.sql(
             """
             select c.unit_id, c.factor
@@ -53,7 +50,7 @@ public class UnitConversionRepository {
              order by u.name
             """)
         .param("sku", skuId)
-        .query(Conversion.class)
+        .query(PackSize.class)
         .list();
   }
 
@@ -76,9 +73,9 @@ public class UnitConversionRepository {
   }
 
   /** Replaces the SKU's packs with these. */
-  public void replace(UUID skuId, List<Conversion> conversions, UUID by) {
+  public void replace(UUID skuId, List<PackSize> conversions, UUID by) {
     jdbc.sql("delete from unit_conversion where sku_id = :sku").param("sku", skuId).update();
-    for (Conversion conversion : conversions) {
+    for (PackSize conversion : conversions) {
       jdbc.sql(
               ("insert into unit_conversion (tenant_id, sku_id, unit_id, factor, created_by)"
                       + " values (%s, :sku, :unit, :factor, :by)")

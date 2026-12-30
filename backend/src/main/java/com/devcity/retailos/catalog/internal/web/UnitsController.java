@@ -1,7 +1,7 @@
 package com.devcity.retailos.catalog.internal.web;
 
+import com.devcity.retailos.catalog.internal.model.PackSize;
 import com.devcity.retailos.catalog.internal.model.Unit;
-import com.devcity.retailos.catalog.internal.repository.UnitConversionRepository.Conversion;
 import com.devcity.retailos.catalog.internal.service.UnitService;
 import com.devcity.retailos.catalog.internal.service.UnitService.SkuConversions;
 import com.devcity.retailos.catalog.internal.service.UnitService.UnitInUse;
@@ -113,7 +113,7 @@ class UnitsController {
         units.setConversions(
             id,
             expected,
-            request.packs().stream().map(p -> new Conversion(p.unitId(), p.factor())).toList(),
+            request.packs().stream().map(p -> new PackSize(p.unitId(), p.factor())).toList(),
             RequestContext.current().map(RequestContext::userId).orElse(null));
     return ETags.ok(ConversionsView.of(saved), saved.version());
   }

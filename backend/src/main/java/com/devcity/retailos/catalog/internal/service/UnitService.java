@@ -2,9 +2,9 @@ package com.devcity.retailos.catalog.internal.service;
 
 import com.devcity.retailos.audit.AuditApi;
 import com.devcity.retailos.audit.AuditEntry;
+import com.devcity.retailos.catalog.internal.model.PackSize;
 import com.devcity.retailos.catalog.internal.model.Unit;
 import com.devcity.retailos.catalog.internal.repository.UnitConversionRepository;
-import com.devcity.retailos.catalog.internal.repository.UnitConversionRepository.Conversion;
 import com.devcity.retailos.catalog.internal.repository.UnitConversionRepository.SkuUnit;
 import com.devcity.retailos.catalog.internal.repository.UnitRepository;
 import com.devcity.retailos.platform.error.CommonError;
@@ -51,7 +51,7 @@ public class UnitService {
   public record UnitInUse(Unit unit, boolean inUse) {}
 
   /** An SKU's base unit and its packs, at the SKU's version. */
-  public record SkuConversions(UUID skuId, UUID baseUnitId, long version, List<Conversion> packs) {}
+  public record SkuConversions(UUID skuId, UUID baseUnitId, long version, List<PackSize> packs) {}
 
   /**
    * The units by name.
@@ -133,16 +133,16 @@ public class UnitService {
    */
   @Transactional
   public SkuConversions setConversions(
-      UUID skuId, ExpectedVersion expected, List<Conversion> packs, UUID by) {
+      UUID skuId, ExpectedVersion expected, List<PackSize> packs, UUID by) {
     SkuUnit sku = sku(skuId);
     expected.check(sku.version());
     Map<UUID, Unit> known = new LinkedHashMap<>();
     units.findAll().forEach(u -> known.put(u.getId(), u));
     List<InvalidField> invalid = new ArrayList<>();
     Set<UUID> seen = new HashSet<>();
-    List<Conversion> clean = new ArrayList<>();
+    List<PackSize> clean = new ArrayList<>();
     for (int i = 0; i < packs.size(); i++) {
-      Conversion pack = packs.get(i);
+      PackSize pack = packs.get(i);
       Unit unit = known.get(pack.unitId());
       if (unit == null
           || unit.isArchived()
@@ -156,12 +156,12 @@ public class UnitService {
             InvalidField.of(
                 "packs[" + i + "].factor", InvalidField.TOO_MANY_DECIMALS, sku.baseDecimals()));
       }
-      clean.add(new Conversion(pack.unitId(), pack.factor()));
+      clean.add(new PackSize(pack.unitId(), pack.factor()));
     }
     if (!invalid.isEmpty()) {
       throw new InvalidRequestException(invalid);
     }
-    List<Conversion> before = conversions.conversions(skuId);
+    List<PackSize> before = conversions.conversions(skuId);
     if (!conversions.touchSku(skuId, expected.version(), by)) {
       throw new DomainException(CommonError.CHANGED);
     }
@@ -193,7 +193,7 @@ public class UnitService {
   }
 
   /** "Box = 10", readable in the audit log. */
-  private static List<String> describe(List<Conversion> packs, Map<UUID, Unit> known) {
+  private static List<String> describe(List<PackSize> packs, Map<UUID, Unit> known) {
     return packs.stream()
         .map(p ->
             (known.containsKey(p.unitId()) ? known.get(p.unitId()).getName() : p.unitId())
