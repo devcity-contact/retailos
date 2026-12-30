@@ -8,6 +8,8 @@ import com.devcity.retailos.audit.internal.repository.AuditLogRepository;
 import com.devcity.retailos.audit.internal.service.AuditSearchService;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.catalog.internal.repository.CategoryRepository;
+import com.devcity.retailos.catalog.internal.repository.UnitConversionRepository;
+import com.devcity.retailos.catalog.internal.repository.UnitRepository;
 import com.devcity.retailos.devices.internal.model.Heartbeat;
 import com.devcity.retailos.devices.internal.repository.DeviceRepository;
 import com.devcity.retailos.devices.internal.repository.EnrollmentRepository;
@@ -115,6 +117,8 @@ class TenantIsolationIT extends WebIntegrationTest {
           TenantRepository.class,
           TokenVersionRepository.class,
           TwoStepRepository.class,
+          UnitConversionRepository.class,
+          UnitRepository.class,
           UserRepository.class,
           UserRoleRepository.class);
 
@@ -147,6 +151,20 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "PUT /api/v1/categories/order",
               "test: anotherShopsTokenReachesNoneOfThisShopsCategoriesOrBrands (not its own)"),
+          Map.entry(
+              "GET /api/v1/units", "test: anotherShopsTokenReachesNoneOfThisShopsUnitsOrPacks"),
+          Map.entry(
+              "POST /api/v1/units",
+              "test: anotherShopsTokenReachesNoneOfThisShopsUnitsOrPacks (made in its own shop)"),
+          Map.entry(
+              "PUT /api/v1/units/{id}",
+              "test: anotherShopsTokenReachesNoneOfThisShopsUnitsOrPacks (404)"),
+          Map.entry(
+              "GET /api/v1/skus/{id}/unit-conversions",
+              "test: anotherShopsTokenReachesNoneOfThisShopsUnitsOrPacks (404)"),
+          Map.entry(
+              "PUT /api/v1/skus/{id}/unit-conversions",
+              "test: anotherShopsTokenReachesNoneOfThisShopsUnitsOrPacks (404)"),
           Map.entry(
               "GET /api/v1/brands",
               "test: anotherShopsTokenReachesNoneOfThisShopsCategoriesOrBrands"),
@@ -349,6 +367,8 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired HeartbeatRepository heartbeats;
   @Autowired BranchRepository branchRepository;
   @Autowired CategoryRepository categories;
+  @Autowired UnitRepository unitRepository;
+  @Autowired UnitConversionRepository unitConversions;
   @Autowired AuditLogRepository auditLog;
   @Autowired RoleRepository roles;
   @Autowired UserRepository users;
@@ -476,6 +496,46 @@ class TenantIsolationIT extends WebIntegrationTest {
     int listed = asApp(grocer, db -> categories.findAllByOrderBySortOrderAscNameAsc().size());
     assertThat(listed).isZero();
     assertThat(children).isFalse();
+  }
+
+  @Test
+  void unitsAndPacksAnotherShopFindsNoneOfThisShops() {
+    UUID strip = pharmacy.unit();
+    UUID sku = pharmacySku();
+
+    boolean unitSeen = asApp(grocer, db -> unitRepository.findById(strip).isPresent());
+    boolean inUse = asApp(grocer, db -> unitRepository.inUse().contains(strip));
+    boolean skuSeen = asApp(grocer, db -> unitConversions.sku(sku).isPresent());
+    boolean touched = asApp(grocer, db -> unitConversions.touchSku(sku, 0, null));
+    int packs = asApp(grocer, db -> unitConversions.conversions(sku).size());
+
+    assertThat(unitSeen).isFalse();
+    assertThat(inUse).isFalse();
+    assertThat(skuSeen).isFalse();
+    assertThat(touched).isFalse();
+    assertThat(packs).isZero();
+    assertThatThrownBy(() ->
+            asApp(
+                grocer,
+                db -> {
+                  unitConversions.replace(
+                      sku,
+                      List.of(
+                          new com.devcity.retailos.catalog.internal.model.PackSize(
+                              strip, java.math.BigDecimal.TEN)),
+                      null);
+                  return null;
+                }))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  /** The SKU of the pharmacy's product, kept in the shop's unit Strip. */
+  UUID pharmacySku() {
+    return owner
+        .sql("select id from sku where tenant_id = :t limit 1")
+        .param("t", pharmacy.tenant())
+        .query(UUID.class)
+        .single();
   }
 
   @Test
@@ -1392,6 +1452,39 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(brandChanged.statusCode()).isEqualTo(404);
     // The pharmacy's Panadol doesn't take the name in the grocer's shop.
     assertThat(brandAdded.statusCode()).as(brandAdded.body()).isEqualTo(201);
+  }
+
+  @Test
+  void anotherShopsTokenReachesNoneOfThisShopsUnitsOrPacks() throws Exception {
+    UUID strip = pharmacy.unit();
+    String packs = "/api/v1/skus/" + pharmacySku() + "/unit-conversions";
+    String grocerEditor = tokenWith(grocer, "catalog.edit");
+
+    HttpResponse<String> listed = send("GET", "/api/v1/units", grocerEditor, null, null);
+    HttpResponse<String> changed =
+        send(
+            "PUT",
+            "/api/v1/units/" + strip,
+            grocerEditor,
+            "{\"name\":\"Taken\",\"symbol\":\"t\",\"decimals\":0,\"archived\":true}",
+            "\"0\"");
+    HttpResponse<String> read = send("GET", packs, grocerEditor, null, null);
+    HttpResponse<String> set = send("PUT", packs, grocerEditor, "{\"packs\":[]}", "\"0\"");
+    HttpResponse<String> added =
+        send(
+            "POST",
+            "/api/v1/units",
+            grocerEditor,
+            "{\"name\":\"Strip\",\"symbol\":\"str\",\"decimals\":0}",
+            null);
+
+    assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
+    assertThat(listed.body()).doesNotContain(strip.toString());
+    assertThat(changed.statusCode()).isEqualTo(404);
+    assertThat(read.statusCode()).isEqualTo(404);
+    assertThat(set.statusCode()).isEqualTo(404);
+    // The pharmacy's Strip doesn't take the name in the grocer's shop.
+    assertThat(added.statusCode()).as(added.body()).isEqualTo(201);
   }
 
   @Test

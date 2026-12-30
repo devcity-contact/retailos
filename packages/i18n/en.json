@@ -683,6 +683,27 @@
       "brandAdded": "{{name}} added",
       "brandSaved": "{{name}} saved",
       "brandNote": "Brand names are unique in your shop. Archiving hides a brand from lists; its products keep it."
+    },
+    "units": {
+      "title": "Units",
+      "add": "Add unit",
+      "change": "Change unit",
+      "changeShort": "Change",
+      "changeNamed": "Change {{name}}",
+      "symbol": "Symbol",
+      "counted": "How it's counted",
+      "whole": "Whole numbers",
+      "decimals_one": "Up to {{count}} decimal ({{sample}})",
+      "decimals_other": "Up to {{count}} decimals ({{sample}})",
+      "countedHint": "Whole numbers for pieces and packs; 3 decimals for kilograms or litres to the gram or millilitre.",
+      "countedLocked": "Stock is kept in this unit, so how it's counted can't change.",
+      "inUse": "In use",
+      "inUseNote": "A unit stock is kept in can be renamed or archived, but how it's counted stays: past stock and sales are stored in it.",
+      "editorsChange": "Only someone who edits the catalog can change units.",
+      "packsTitle": "Packs",
+      "packsNote": "Stock is always counted in a product's base unit. A pack, such as 1 box = 10 strips, is set on each product in the product editor, and receiving converts it: 2 boxes add 20 strips.",
+      "added": "{{name}} added",
+      "saved": "{{name}} saved"
     }
   },
   "form": {

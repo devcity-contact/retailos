@@ -39,6 +39,32 @@ test("a manager adds a subcategory, reorders the register's buttons and adds a b
   await expect(page.getByRole("list", { name: "Brands" })).toContainText("Munchee");
 });
 
+test("a manager adds a unit and archives one nothing is kept in (A-24)", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/products/categories");
+  await page.getByRole("link", { name: "Units" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Units");
+
+  await page.getByRole("button", { name: "Add unit" }).click();
+  const add = page.getByRole("dialog", { name: "Add unit" });
+  await add.getByLabel("Name").fill("Litre");
+  await add.getByLabel("Symbol").fill("L");
+  await add.getByLabel("How it's counted").selectOption({ label: "Up to 3 decimals (1.250)" });
+  await add.getByRole("button", { name: "Add unit" }).click();
+  const list = page.getByRole("list", { name: "Units" });
+  await expect(list).toContainText("Litre");
+
+  await page.getByRole("button", { name: "Change Strip" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Change unit" }).getByLabel("How it's counted"),
+  ).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  const pack = list.getByRole("listitem").filter({ hasText: /^Pack/ });
+  await pack.getByRole("button", { name: "Archive" }).click();
+  await expect(pack).toContainText("Archived");
+});
+
 test("a cashier is told the page isn't for them", async ({ page }) => {
   await fakeApi(page, { role: { name: "Cashier", permissions: ["sale.create"] } });
   await page.goto("/products/categories");
