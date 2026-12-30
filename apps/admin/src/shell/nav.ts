@@ -71,6 +71,9 @@ export const BRANCHES_PAGE: Needs = [
   { anyOf: ["device.manage"] },
 ];
 
+/** A-22: whoever may read the categories and brands (GET /api/v1/categories). */
+export const CATALOG_PAGE: Needs = { anyOf: ["catalog.edit", "price.edit"] };
+
 export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
   {
     group: "main",
@@ -98,7 +101,9 @@ export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
         key: "products",
         icon: Package,
         screen: "A-20",
-        needs: { anyOf: ["catalog.edit", "price.edit"] },
+        // Categories & brands (A-22) until the products list (A-20, CATL-03) is built.
+        to: "/products/categories",
+        needs: CATALOG_PAGE,
       },
       {
         key: "stock",

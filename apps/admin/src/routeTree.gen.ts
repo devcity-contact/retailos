@@ -22,6 +22,7 @@ import { Route as AuthMfaRouteImport } from './routes/_auth/mfa'
 import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password'
 import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
 import { Route as DevUiRouteImport } from './routes/dev/ui'
+import { Route as AppProductsCategoriesRouteImport } from './routes/_app/products/categories'
 import { Route as AppSettingsAuditRouteImport } from './routes/_app/settings/audit'
 import { Route as AppSettingsBranchesRouteImport } from './routes/_app/settings/branches'
 import { Route as AppSettingsBusinessRouteImport } from './routes/_app/settings/business'
@@ -92,6 +93,11 @@ const DevUiRoute = DevUiRouteImport.update({
   path: '/dev/ui',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppProductsCategoriesRoute = AppProductsCategoriesRouteImport.update({
+  id: '/products/categories',
+  path: '/products/categories',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsAuditRoute = AppSettingsAuditRouteImport.update({
   id: '/settings/audit',
   path: '/settings/audit',
@@ -135,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
+  '/products/categories': typeof AppProductsCategoriesRoute
   '/settings/audit': typeof AppSettingsAuditRoute
   '/settings/branches': typeof AppSettingsBranchesRoute
   '/settings/business': typeof AppSettingsBusinessRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
+  '/products/categories': typeof AppProductsCategoriesRoute
   '/settings/audit': typeof AppSettingsAuditRoute
   '/settings/branches': typeof AppSettingsBranchesRoute
   '/settings/business': typeof AppSettingsBusinessRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/_auth/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/products/categories': typeof AppProductsCategoriesRoute
   '/_app/settings/audit': typeof AppSettingsAuditRoute
   '/_app/settings/branches': typeof AppSettingsBranchesRoute
   '/_app/settings/business': typeof AppSettingsBusinessRoute
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/dev/ui'
+    | '/products/categories'
     | '/settings/audit'
     | '/settings/branches'
     | '/settings/business'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/dev/ui'
+    | '/products/categories'
     | '/settings/audit'
     | '/settings/branches'
     | '/settings/business'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/_auth/signup'
     | '/dev/ui'
     | '/_app/'
+    | '/_app/products/categories'
     | '/_app/settings/audit'
     | '/_app/settings/branches'
     | '/_app/settings/business'
@@ -345,6 +357,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevUiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/products/categories': {
+      id: '/_app/products/categories'
+      path: '/products/categories'
+      fullPath: '/products/categories'
+      preLoaderRoute: typeof AppProductsCategoriesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/audit': {
       id: '/_app/settings/audit'
       path: '/settings/audit'
@@ -393,6 +412,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppProductsCategoriesRoute: typeof AppProductsCategoriesRoute
   AppSettingsAuditRoute: typeof AppSettingsAuditRoute
   AppSettingsBranchesRoute: typeof AppSettingsBranchesRoute
   AppSettingsBusinessRoute: typeof AppSettingsBusinessRoute
@@ -404,6 +424,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppIndexRoute: AppIndexRoute,
+  AppProductsCategoriesRoute: AppProductsCategoriesRoute,
   AppSettingsAuditRoute: AppSettingsAuditRoute,
   AppSettingsBranchesRoute: AppSettingsBranchesRoute,
   AppSettingsBusinessRoute: AppSettingsBusinessRoute,

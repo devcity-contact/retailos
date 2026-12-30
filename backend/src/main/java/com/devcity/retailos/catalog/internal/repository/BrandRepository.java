@@ -13,4 +13,10 @@ public interface BrandRepository extends JpaRepository<Brand, UUID> {
 
   /** The brands to offer in lists and pickers: not archived, by name. */
   List<Brand> findByArchivedAtIsNullOrderByName();
+
+  /** Every brand, archived ones too, by name (CATL-01). */
+  List<Brand> findAllByOrderByName();
+
+  /** Whether another brand already has this name, in any case (CATL-01). */
+  boolean existsByNameIgnoreCaseAndIdNot(String name, UUID id);
 }

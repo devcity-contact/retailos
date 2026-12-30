@@ -57,6 +57,11 @@ public class Brand extends TenantEntity {
     }
   }
 
+  /** Shows it in lists and pickers again. */
+  public void restore() {
+    archivedAt = null;
+  }
+
   private static String checkedName(String name) {
     String trimmed = Objects.requireNonNull(name, "name").strip();
     if (trimmed.isEmpty()) {

@@ -1,5 +1,5 @@
 // The back office's user stories, step by step, as pictures for the User guide (ADMA-01 to
-// ADMA-11). Each test is one story; each shot() is one numbered step in ../Doc/user-guide.html.
+// ADMA-11, CATL-01). Each test is one story; each shot() is one numbered step in ../Doc/user-guide.html.
 // Names are <screen>-<step>-<what>, e.g. a05-1-create-shop.
 import { expect, test, type Page } from "@playwright/test";
 import { fakeApi } from "../e2e/fakeApi";
@@ -178,6 +178,49 @@ test("branches and registers (A-81)", async ({ page }) => {
   const enroll = page.getByRole("dialog", { name: "Enroll a device" });
   await expect(enroll.getByText("K7QM-3XZP-9WTB")).toBeVisible();
   await shot(page, "a81-3-enrollment-code");
+});
+
+test("categories and brands (A-22)", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/products/categories");
+  await expect(heading(page)).toHaveText("Categories & brands");
+  await expect(page.getByRole("button", { name: /^Pharmacy/ })).toBeVisible();
+  await shot(page, "a22-1-categories");
+
+  await page.getByRole("button", { name: "Add subcategory" }).click();
+  const add = page.getByRole("dialog", { name: "Add subcategory" });
+  await add.getByLabel("Name").fill("Baby care");
+  // The swatch is the radio's label: click it, as a person does.
+  await add.getByRole("radio", { name: "Pink" }).locator("..").click();
+  await shot(page, "a22-2-add-subcategory");
+  await add.getByRole("button", { name: "Add subcategory" }).click();
+  await expect(page.getByRole("list", { name: "Subcategories" })).toContainText("Baby care");
+
+  await page.getByRole("button", { name: /^Dairy/ }).click();
+  await page.getByRole("radio", { name: "Yellow" }).locator("..").click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Dairy saved")).toBeVisible();
+  await page.getByRole("button", { name: "Move Dairy up" }).click();
+  await expect(
+    page.getByRole("list", { name: "Register preview" }).getByRole("listitem"),
+  ).toHaveText(["All", "Pharmacy", "Dairy", "Grocery"]);
+  // Toasts wait for the window's focus to close, which a headless one never has: hide them, so
+  // they don't cover the preview.
+  await page.addStyleTag({ content: "[data-swipe-direction] { display: none !important; }" });
+  await page.getByRole("region", { name: "Register preview" }).scrollIntoViewIfNeeded();
+  await shot(page, "a22-3-order-and-colour");
+
+  await page.getByRole("tab", { name: "Brands" }).click();
+  await page.getByRole("button", { name: "Add brand" }).click();
+  const brand = page.getByRole("dialog", { name: "Add brand" });
+  await brand.getByLabel("Name").fill("anchor");
+  await brand.getByRole("button", { name: "Add brand" }).click();
+  await expect(brand.getByText("This name is already in use")).toBeVisible();
+  await shot(page, "a22-4-brand-name-taken");
+  await brand.getByLabel("Name").fill("Munchee");
+  await brand.getByRole("button", { name: "Add brand" }).click();
+  await expect(page.getByRole("list", { name: "Brands" })).toContainText("Munchee");
+  await shot(page, "a22-5-brands");
 });
 
 test("devices (A-83)", async ({ page }) => {

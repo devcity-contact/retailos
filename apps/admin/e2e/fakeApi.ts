@@ -86,6 +86,7 @@ export async function fakeApi(
   } = {},
 ) {
   let session = signedIn;
+  const catalog = catalogFake();
   const STEPS = ["BUSINESS", "TAX", "BRANCH", "REGISTER", "PRODUCTS", "STAFF"];
   const steps: Record<string, string> = Object.fromEntries(
     STEPS.map((step) => [step, setupDone ? "DONE" : "PENDING"]),
@@ -404,12 +405,157 @@ export async function fakeApi(
         if (result.status === 200) session = true;
         return answer(route, result);
       }
-      default:
+      default: {
+        const known = catalog(request.method(), path, request.postData());
+        if (known) return answer(route, known);
         return answer(route, {
           status: 404,
           problem: true,
           body: { title: "Not found", status: 404, code: "REQ-001" },
         });
+      }
     }
   });
+}
+
+/**
+ * The shop's categories and brands (CATL-01): a pharmacy's tree, in the register's order, that the
+ * page adds to, reorders, changes and archives as the server would.
+ */
+function catalogFake() {
+  type Row = Record<string, unknown> & { id: string; version: number };
+  const categories: Row[] = [
+    {
+      id: "c-pharmacy",
+      name: "Pharmacy",
+      sortOrder: 0,
+      colour: "#3772FF",
+      archived: false,
+      version: 0,
+    },
+    {
+      id: "c-pain",
+      parentId: "c-pharmacy",
+      name: "Pain relief",
+      sortOrder: 0,
+      archived: false,
+      version: 0,
+    },
+    {
+      id: "c-vitamins",
+      parentId: "c-pharmacy",
+      name: "Vitamins",
+      sortOrder: 1,
+      archived: false,
+      version: 0,
+    },
+    {
+      id: "c-grocery",
+      name: "Grocery",
+      sortOrder: 1,
+      colour: "#15803D",
+      archived: false,
+      version: 0,
+    },
+    {
+      id: "c-rice",
+      parentId: "c-grocery",
+      name: "Rice & grains",
+      sortOrder: 0,
+      archived: false,
+      version: 0,
+    },
+    { id: "c-dairy", name: "Dairy", sortOrder: 2, colour: "#0F8B8D", archived: false, version: 0 },
+  ];
+  const brands: Row[] = [
+    { id: "br-anchor", name: "Anchor", archived: false, version: 0 },
+    { id: "br-maliban", name: "Maliban", archived: false, version: 0 },
+    { id: "br-panadol", name: "Panadol", archived: false, version: 0 },
+  ];
+  const taken = (list: Row[], name: string, self?: string): Answer | undefined =>
+    list.some((r) => r.id !== self && String(r["name"]).toLowerCase() === name.toLowerCase())
+      ? {
+          status: 400,
+          problem: true,
+          body: {
+            title: "Invalid request",
+            status: 400,
+            code: "VAL-001",
+            errors: [{ field: "name", code: "NAME_TAKEN", message: "This name is already in use" }],
+          },
+        }
+      : undefined;
+  /** Each top-level category, then its own, as GET /api/v1/categories lists them. */
+  const tree = () => {
+    const order = (a: Row, b: Row) => Number(a["sortOrder"]) - Number(b["sortOrder"]);
+    const tops = categories.filter((c) => !c["parentId"]).sort(order);
+    return tops.flatMap((top) => [
+      top,
+      ...categories.filter((c) => c["parentId"] === top.id).sort(order),
+    ]);
+  };
+  return (method: string, path: string, data: string | null): Answer | undefined => {
+    const body = (data ? JSON.parse(data) : {}) as Record<string, unknown>;
+    const name = String(body["name"] ?? "").trim();
+    if (path === "/api/v1/categories" && method === "GET") return { status: 200, body: tree() };
+    if (path === "/api/v1/categories" && method === "POST") {
+      const parentId = body["parentId"] as string | undefined;
+      const siblings = categories.filter((c) => c["parentId"] === parentId);
+      const refused = taken(siblings, name);
+      if (refused) return refused;
+      const made: Row = {
+        id: `c-${categories.length + 1}`,
+        ...body,
+        name,
+        sortOrder: siblings.length,
+        archived: false,
+        version: 0,
+      };
+      categories.push(made);
+      return { status: 201, body: made };
+    }
+    if (path === "/api/v1/categories/order" && method === "PUT") {
+      (body["ids"] as string[]).forEach((id, place) => {
+        const row = categories.find((c) => c.id === id);
+        if (row) Object.assign(row, { sortOrder: place, version: row.version + 1 });
+      });
+      return { status: 204 };
+    }
+    const category = /^\/api\/v1\/categories\/([^/]+)$/.exec(path)?.[1];
+    if (category && method === "PUT") {
+      const at = categories.findIndex((c) => c.id === category);
+      const before = categories[at] as Row;
+      categories[at] = {
+        id: before.id,
+        sortOrder: before["sortOrder"],
+        ...body,
+        name,
+        version: before.version + 1,
+      };
+      return { status: 200, body: categories[at] };
+    }
+    if (path === "/api/v1/brands" && method === "GET") {
+      return {
+        status: 200,
+        body: [...brands].sort((a, b) => String(a["name"]).localeCompare(String(b["name"]))),
+      };
+    }
+    if (path === "/api/v1/brands" && method === "POST") {
+      const refused = taken(brands, name);
+      if (refused) return refused;
+      const made: Row = { id: `br-${brands.length + 1}`, name, archived: false, version: 0 };
+      brands.push(made);
+      return { status: 201, body: made };
+    }
+    const brand = /^\/api\/v1\/brands\/([^/]+)$/.exec(path)?.[1];
+    if (brand && method === "PUT") {
+      const at = brands.findIndex((b) => b.id === brand);
+      const refused = taken(brands, name, brand);
+      if (refused) return refused;
+      const before = brands[at] as Row;
+      brands[at] = { ...before, ...body, name, version: before.version + 1 };
+      return { status: 200, body: brands[at] };
+    }
+    return undefined;
+  };
 }
