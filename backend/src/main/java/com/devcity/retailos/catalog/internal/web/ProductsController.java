@@ -13,9 +13,12 @@ import com.devcity.retailos.platform.paging.PageParams;
 import com.devcity.retailos.platform.web.ETags;
 import com.devcity.retailos.platform.web.ExpectedVersion;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
@@ -78,9 +81,7 @@ class ProductsController {
   public ResponseEntity<ProductView> createProduct(@Valid @RequestBody NewProduct request) {
     Found made =
         products.create(
-            request.details(),
-            new FirstSku(
-                request.sku().skuCode(), request.sku().variantLabel(), request.sku().baseUnitId()));
+            request.details(), new FirstSku(request.sku().baseUnitId(), request.sku().details()));
     return ResponseEntity.created(URI.create("/api/v1/products/" + made.product().getId()))
         .eTag(ETags.of(made.product().getVersion()))
         .body(ProductView.of(made));
@@ -151,16 +152,26 @@ class ProductsController {
   }
 
   /**
-   * A product's first SKU.
+   * A new SKU: a product's first, or a variant added to it.
    *
-   * @param skuCode the shop's own code, e.g. MP-400; unique in the shop
+   * @param skuCode the shop's own code, e.g. MP-400; unique in the shop, whatever the case
    * @param variantLabel e.g. 400 g, 500 ml, Red; empty for none
-   * @param baseUnitId the unit its stock is always kept in
+   * @param baseUnitId the unit its stock is always kept in; it never changes
+   * @param soldByWeight true when it is weighed, in a unit counted in decimals such as Kilogram
+   * @param reorderLevel the stock, in the base unit, that raises a low-stock alert; empty for none
    */
   record NewSku(
       @NotBlank @Size(max = 40) String skuCode,
       @Size(max = 60) String variantLabel,
-      @NotNull UUID baseUnitId) {}
+      @NotNull UUID baseUnitId,
+      Boolean soldByWeight,
+      @DecimalMin("0") @Digits(integer = 11, fraction = 3) BigDecimal reorderLevel) {
+
+    Sku.Details details() {
+      return new Sku.Details(
+          skuCode, variantLabel, Boolean.TRUE.equals(soldByWeight), reorderLevel);
+    }
+  }
 
   /** What a product becomes. */
   record ProductChange(
@@ -178,12 +189,19 @@ class ProductsController {
     }
   }
 
-  /** One SKU of a product. */
+  /**
+   * One SKU of a product.
+   *
+   * @param reorderLevel the low-stock alert level in the base unit; empty for none
+   * @param version send it back as If-Match to change the SKU
+   */
   record SkuView(
       UUID id,
       String skuCode,
       String variantLabel,
       UUID baseUnitId,
+      boolean soldByWeight,
+      BigDecimal reorderLevel,
       boolean archived,
       long version) {
 
@@ -193,6 +211,8 @@ class ProductsController {
           sku.getSkuCode(),
           sku.getVariantLabel(),
           sku.getBaseUnitId(),
+          sku.isSoldByWeight(),
+          sku.getReorderLevel(),
           sku.isArchived(),
           sku.getVersion());
     }

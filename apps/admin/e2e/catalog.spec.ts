@@ -84,7 +84,7 @@ test("a manager adds a product with its first SKU and gives it a pack (A-20, A-2
   await page.getByLabel("Tax rate").selectOption({ label: "VAT exempt" });
   await page.getByLabel("SKU code").fill("SAM-200");
   await page.getByLabel("Variant").fill("200 g");
-  await page.getByLabel("Counted in").selectOption({ label: "Piece" });
+  await page.getByLabel("Counted in", { exact: true }).selectOption({ label: "Piece" });
   await page.getByRole("button", { name: "Create product" }).click();
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Product");
@@ -94,6 +94,25 @@ test("a manager adds a product with its first SKU and gives it a pack (A-20, A-2
   await packs.getByLabel("Holds").fill("24");
   await page.getByRole("button", { name: "Save packs" }).click();
   await expect(page.getByText("Packs of SAM-200 saved").first()).toBeVisible();
+});
+
+test("a manager adds a loose variant sold by weight (A-21)", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/products/p-rice");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Product");
+
+  await page.getByRole("button", { name: "Add variant" }).click();
+  const add = page.getByRole("dialog", { name: "Add variant" });
+  await add.getByLabel("SKU code").fill("RICE-5KG");
+  await add.getByLabel("Variant").fill("5 kg bag");
+  await add.getByLabel("Counted in", { exact: true }).selectOption({ label: "Piece" });
+  await add.getByLabel("Reorder level").fill("10");
+  await add.getByRole("button", { name: "Add variant" }).click();
+
+  const bag = page.getByRole("listitem", { name: "RICE-5KG" });
+  await expect(bag).toContainText("5 kg bag");
+  await expect(bag).toContainText("Reorder at 10 pcs");
+  await expect(page.getByRole("listitem", { name: "RICE-SMB" })).toBeVisible();
 });
 
 test("a cashier is told the page isn't for them", async ({ page }) => {

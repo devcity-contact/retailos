@@ -17,4 +17,10 @@ public interface SkuRepository extends JpaRepository<Sku, UUID> {
 
   /** Whether an SKU already has this code, in any case: codes are unique in a shop. */
   boolean existsBySkuCodeIgnoreCase(String skuCode);
+
+  /** Whether another SKU already has this code, in any case. */
+  boolean existsBySkuCodeIgnoreCaseAndIdNot(String skuCode, UUID id);
+
+  /** How many of the product's SKUs are active. */
+  long countByProductIdAndArchivedAtIsNull(UUID productId);
 }

@@ -683,6 +683,39 @@ function catalogFake() {
       });
       return { status: 200, body: toArchive };
     }
+    const skusOf = /^\/api\/v1\/products\/([^/]+)\/skus$/.exec(path)?.[1];
+    const parent = products.find((p) => p.id === skusOf);
+    if (parent && method === "POST") {
+      const added: Row = {
+        ...sku(
+          `s-${String(body["skuCode"])}`,
+          String(body["skuCode"]),
+          String(body["variantLabel"] ?? ""),
+          String(body["baseUnitId"]),
+        ),
+        soldByWeight: Boolean(body["soldByWeight"]),
+        ...(body["reorderLevel"] ? { reorderLevel: `${String(body["reorderLevel"])}` } : {}),
+      };
+      (parent["skus"] as Row[]).push(added);
+      return { status: 201, body: added };
+    }
+    const skuId = /^\/api\/v1\/skus\/([^/]+)$/.exec(path)?.[1];
+    if (skuId && method === "PUT") {
+      for (const p of products) {
+        const list = p["skus"] as Row[];
+        const at = list.findIndex((x) => x.id === skuId);
+        if (at < 0) continue;
+        const before = list[at] as Row;
+        list[at] = {
+          ...before,
+          reorderLevel: undefined,
+          variantLabel: undefined,
+          ...body,
+          version: before.version + 1,
+        };
+        return { status: 200, body: list[at] };
+      }
+    }
     const packsOf = /^\/api\/v1\/skus\/([^/]+)\/unit-conversions$/.exec(path)?.[1];
     if (packsOf) {
       const owner = products.find((p) => (p["skus"] as Row[]).some((s) => s.id === packsOf));

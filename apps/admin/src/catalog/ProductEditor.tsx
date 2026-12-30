@@ -5,6 +5,11 @@
 import { useTranslation } from "@retailos/i18n";
 import {
   Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogTrigger,
   Form,
   FormError,
   FormSubmit,
@@ -21,6 +26,7 @@ import { z } from "zod";
 import { useSession } from "../session";
 import { Card, Note, Problem, useProblem } from "../shell/page";
 import {
+  addSku,
   archiveProduct,
   categoryLabel,
   createProduct,
@@ -28,6 +34,7 @@ import {
   productKeys,
   saveProduct,
   savePacks,
+  saveSku,
   useBrands,
   useCategories,
   usePacks,
@@ -98,6 +105,7 @@ const detailsSchema = z.object({
   skuCode: z.string().trim().max(40),
   variantLabel: z.string().trim().max(60),
   baseUnitId: z.string(),
+  soldByWeight: z.boolean(),
 });
 
 type DetailsValues = z.infer<typeof detailsSchema>;
@@ -139,6 +147,7 @@ function DetailsForm({ product }: { product?: Product }) {
     skuCode: "",
     variantLabel: "",
     baseUnitId: "",
+    soldByWeight: false,
   };
   const form = useZodForm(
     isNew
@@ -174,6 +183,7 @@ function DetailsForm({ product }: { product?: Product }) {
       skuCode: values.skuCode,
       variantLabel: values.variantLabel,
       baseUnitId: values.baseUnitId,
+      soldByWeight: values.soldByWeight,
     });
     await queryClient.invalidateQueries({ queryKey: productKeys.all });
     if (made) {
@@ -337,6 +347,17 @@ function DetailsForm({ product }: { product?: Product }) {
                   </select>
                 </Select>
               </div>
+              <label className="flex items-start gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1 h-4 w-4"
+                  {...form.register("soldByWeight")}
+                />
+                <span className="flex flex-col">
+                  <b className="font-semibold text-fg">{t("admin.products.soldByWeight")}</b>
+                  <span className="text-fg-muted">{t("admin.products.soldByWeightHint")}</span>
+                </span>
+              </label>
             </div>
           )}
         </fieldset>
@@ -381,27 +402,240 @@ function DetailsForm({ product }: { product?: Product }) {
 
 function SkusCard({ product }: { product: Product }) {
   const { t } = useTranslation();
-  const units = useUnits().data ?? [];
+  const mayEdit = useSession().can({ anyOf: ["catalog.edit"] });
   return (
-    <Card title={t("admin.products.skus")}>
+    <Card
+      title={t("admin.products.skus")}
+      action={mayEdit && !product.archived && <SkuDialog productId={product.id ?? ""} />}
+    >
       <ul className="flex flex-col gap-4">
         {(product.skus ?? []).map((sku) => (
-          <li key={sku.id} className="flex flex-col gap-3 rounded-control border border-border p-4">
-            <span className="flex flex-wrap items-baseline gap-x-3 text-sm">
-              <b className="font-mono font-semibold text-fg">{sku.skuCode}</b>
-              {sku.variantLabel && <span className="text-fg">{sku.variantLabel}</span>}
-              <span className="text-fg-muted">
-                {t("admin.products.keptIn", {
-                  unit: units.find((u) => u.id === sku.baseUnitId)?.name ?? "",
-                })}
-              </span>
-            </span>
-            <PacksEditor sku={sku} />
-          </li>
+          <SkuItem key={`${sku.id}-${sku.version}`} productId={product.id ?? ""} sku={sku} />
         ))}
       </ul>
-      <Note>{t("admin.products.moreSkusLater")}</Note>
+      <Note>{t("admin.products.unitFixed")}</Note>
     </Card>
+  );
+}
+
+function SkuItem({ productId, sku }: { productId: string; sku: Sku }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const mayEdit = useSession().can({ anyOf: ["catalog.edit"] });
+  const units = useUnits().data ?? [];
+  const unit = units.find((u) => u.id === sku.baseUnitId);
+  const [error, show, clear] = useProblem();
+
+  async function setArchived(archived: boolean) {
+    clear();
+    try {
+      await saveSku(sku, { archived });
+      toast({
+        title: t(archived ? "admin.catalog.archived" : "admin.catalog.restored", {
+          name: sku.skuCode,
+        }),
+      });
+    } catch (failure) {
+      show(failure);
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: productKeys.one(productId) });
+    }
+  }
+
+  return (
+    <li
+      aria-label={sku.skuCode}
+      className="flex flex-col gap-3 rounded-control border border-border p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+          <b className="font-mono font-semibold text-fg">{sku.skuCode}</b>
+          {sku.variantLabel && <span className="text-fg">{sku.variantLabel}</span>}
+          <span className="text-fg-muted">
+            {t("admin.products.keptIn", { unit: unit?.name ?? "" })}
+          </span>
+          {sku.soldByWeight && <Tag>{t("admin.products.weighed")}</Tag>}
+          {sku.reorderLevel && (
+            <Tag>
+              {t("admin.products.reorderAt", {
+                level: plainFactor(sku.reorderLevel),
+                unit: unit?.symbol ?? "",
+              })}
+            </Tag>
+          )}
+          {sku.archived && <Tag>{t("admin.catalog.archivedTag")}</Tag>}
+        </span>
+        {mayEdit && (
+          <span className="flex gap-1">
+            {!sku.archived && <SkuDialog productId={productId} sku={sku} />}
+            <Button variant="ghost" size="sm" onClick={() => void setArchived(!sku.archived)}>
+              {t(sku.archived ? "admin.catalog.restore" : "admin.catalog.archive")}
+            </Button>
+          </span>
+        )}
+      </div>
+      <Problem error={error} />
+      {!sku.archived && <PacksEditor sku={sku} />}
+    </li>
+  );
+}
+
+function Tag({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-medium text-fg-muted">
+      {children}
+    </span>
+  );
+}
+
+/** Adds a variant to the product, or changes the one given; its unit is chosen once. */
+function SkuDialog({ productId, sku }: { productId: string; sku?: Sku }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const units = useUnits().data ?? [];
+  const unitId = useId();
+  const [open, setOpen] = useState(false);
+  const defaults = {
+    skuCode: sku?.skuCode ?? "",
+    variantLabel: sku?.variantLabel ?? "",
+    baseUnitId: sku?.baseUnitId ?? "",
+    soldByWeight: sku?.soldByWeight ?? false,
+    reorderLevel: plainFactor(sku?.reorderLevel),
+  };
+  const form = useZodForm(
+    z.object({
+      skuCode: z.string().trim().min(1).max(40),
+      variantLabel: z.string().trim().max(60),
+      baseUnitId: sku ? z.string() : z.string().min(1),
+      soldByWeight: z.boolean(),
+      reorderLevel: z
+        .string()
+        .trim()
+        .refine((v) => v === "" || DECIMAL.test(v), t("admin.products.levelRule")),
+    }),
+    { defaultValues: defaults },
+  );
+  const title = sku ? t("admin.products.changeSku") : t("admin.products.addSku");
+
+  async function submit(values: typeof defaults) {
+    const details = {
+      skuCode: values.skuCode,
+      variantLabel: values.variantLabel,
+      soldByWeight: values.soldByWeight,
+      reorderLevel: values.reorderLevel,
+    };
+    const saved = sku
+      ? await saveSku(sku, details)
+      : await addSku(productId, values.baseUnitId, details);
+    await queryClient.invalidateQueries({ queryKey: productKeys.one(productId) });
+    await queryClient.invalidateQueries({ queryKey: productKeys.all });
+    setOpen(false);
+    form.reset(defaults);
+    if (saved) {
+      toast({
+        title: t(sku ? "admin.products.saved" : "admin.products.added", { name: saved.skuCode }),
+      });
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) form.reset(defaults);
+      }}
+    >
+      <DialogTrigger asChild>
+        {sku ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("admin.products.changeNamed", { sku: sku.skuCode })}
+            onClick={() => setOpen(true)}
+          >
+            {t("admin.units.changeShort")}
+          </Button>
+        ) : (
+          <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+            <Plus size={16} aria-hidden />
+            {title}
+          </Button>
+        )}
+      </DialogTrigger>
+      <DialogContent title={title}>
+        <Form form={form} onSubmit={submit}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormTextField
+              name="skuCode"
+              label={t("admin.products.skuCode")}
+              placeholder="PAN-1000"
+              maxLength={40}
+              autoFocus
+            />
+            <FormTextField
+              name="variantLabel"
+              label={t("admin.products.variant")}
+              hint={t("admin.products.optional")}
+              placeholder="1000 mg"
+              maxLength={60}
+            />
+          </div>
+          <Select
+            id={unitId}
+            label={t("admin.products.baseUnit")}
+            hint={t(sku ? "admin.products.unitFixed" : "admin.products.baseUnitHint")}
+          >
+            <select
+              id={unitId}
+              className={selectClass}
+              disabled={Boolean(sku)}
+              defaultValue={defaults.baseUnitId}
+              {...(sku ? {} : form.register("baseUnitId"))}
+            >
+              <option value="" disabled>
+                {t("admin.products.choose")}
+              </option>
+              {units
+                .filter((u) => !u.archived || u.id === sku?.baseUnitId)
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+            </select>
+          </Select>
+          <label className="flex items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4"
+              defaultChecked={defaults.soldByWeight}
+              {...form.register("soldByWeight")}
+            />
+            <span className="flex flex-col">
+              <b className="font-semibold text-fg">{t("admin.products.soldByWeight")}</b>
+              <span className="text-fg-muted">{t("admin.products.soldByWeightHint")}</span>
+            </span>
+          </label>
+          <FormTextField
+            name="reorderLevel"
+            label={t("admin.products.reorderLevel")}
+            hint={t("admin.products.reorderLevelHint")}
+            inputMode="decimal"
+            maxLength={16}
+          />
+          <FormError />
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="secondary">{t("admin.branches.cancel")}</Button>
+            </DialogClose>
+            <FormSubmit>{sku ? t("admin.catalog.save") : title}</FormSubmit>
+          </DialogFooter>
+        </Form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

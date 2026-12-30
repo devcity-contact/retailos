@@ -64,6 +64,45 @@ vi.mock("../auth/api", () => {
       });
       return json(product);
     }
+    const skuOf = /^\/api\/v1\/products\/([^/]+)\/skus$/.exec(path)?.[1];
+    const skuId = /^\/api\/v1\/skus\/([^/]+)$/.exec(path)?.[1];
+    if (skuOf) {
+      const sku: Row = { id: "s-2", archived: false, version: 0, soldByWeight: false, ...body };
+      (find(skuOf)?.["skus"] as Row[]).push(sku);
+      server.packs["s-2"] = {
+        skuId: "s-2",
+        baseUnitId: body?.["baseUnitId"],
+        packs: [],
+        version: 0,
+      };
+      return json(sku, 201);
+    }
+    if (skuId) {
+      for (const product of server.products) {
+        const skus = product["skus"] as Row[];
+        const at = skus.findIndex((x) => x["id"] === skuId);
+        if (at < 0) continue;
+        if (body?.["archived"] && skus.filter((x) => !x["archived"]).length <= 1) {
+          return new Response(
+            JSON.stringify({
+              title: "Invalid request",
+              status: 400,
+              code: "VAL-001",
+              errors: [
+                {
+                  field: "archived",
+                  code: "LAST_SKU",
+                  message: "A product keeps at least one active SKU: archive the product instead",
+                },
+              ],
+            }),
+            { status: 400, headers: { "content-type": "application/problem+json" } },
+          );
+        }
+        skus[at] = { ...skus[at], ...body, version: Number(skus[at]?.["version"]) + 1 };
+        return json(skus[at]);
+      }
+    }
     if (packsOf && request.method === "GET") return json(server.packs[packsOf]);
     if (packsOf && request.method === "PUT") {
       const before = server.packs[packsOf] as Row;
@@ -288,7 +327,8 @@ describe("A-21 product editor", () => {
     const user = userEvent.setup();
     await renderAt("/products/p-pan");
 
-    await user.click(await screen.findByRole("button", { name: "Archive" }));
+    const details = await screen.findByRole("region", { name: "Panadol 500mg" });
+    await user.click(within(details).getByRole("button", { name: "Archive" }));
 
     await waitFor(() => expect(sent("POST", "/api/v1/products/p-pan/archive")).toHaveLength(1));
     expect(await screen.findByText(/This product is archived/)).toBeInTheDocument();
@@ -314,6 +354,64 @@ describe("A-21 product editor", () => {
     });
   });
 
+  it("adds a variant sold by weight", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    await user.click(await screen.findByRole("button", { name: "Add variant" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("SKU code"), "PAN-LOOSE");
+    await user.selectOptions(within(dialog).getByLabelText("Counted in"), "Box");
+    await user.click(within(dialog).getByLabelText(/Sold by weight/));
+    await user.type(within(dialog).getByLabelText(/Reorder level/), "12.5");
+    await user.click(within(dialog).getByRole("button", { name: "Add variant" }));
+
+    await waitFor(() => expect(sent("POST", "/api/v1/products/p-pan/skus")).toHaveLength(1));
+    expect(sent("POST", "/api/v1/products/p-pan/skus")[0]?.body).toEqual({
+      skuCode: "PAN-LOOSE",
+      baseUnitId: "u-box",
+      soldByWeight: true,
+      reorderLevel: "12.5",
+    });
+  });
+
+  it("changes a variant but not its unit, from the version read", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    await user.click(await screen.findByRole("button", { name: "Change PAN-500" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Counted in")).toBeDisabled();
+    await user.clear(within(dialog).getByLabelText("Variant"));
+    await user.type(within(dialog).getByLabelText("Variant"), "500 mg strip");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(sent("PUT", "/api/v1/skus/s-pan")).toHaveLength(1));
+    expect(sent("PUT", "/api/v1/skus/s-pan")[0]).toMatchObject({
+      ifMatch: '"3"',
+      body: {
+        skuCode: "PAN-500",
+        variantLabel: "500 mg strip",
+        soldByWeight: false,
+        archived: false,
+      },
+    });
+  });
+
+  it("says why the last active variant can't be archived", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    const sku = await screen.findByRole("listitem", { name: "PAN-500" });
+    await user.click(within(sku).getByRole("button", { name: "Archive" }));
+
+    expect(
+      await within(sku).findByText(
+        "A product keeps at least one active SKU: archive the product instead",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("is read-only for someone who receives stock", async () => {
     await renderAt("/products/p-pan", profileWith("stock.receive"));
 
@@ -323,5 +421,6 @@ describe("A-21 product editor", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save packs" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add variant" })).not.toBeInTheDocument();
   });
 });

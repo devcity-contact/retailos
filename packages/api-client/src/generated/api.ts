@@ -612,6 +612,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/{id}/skus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addSku"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/registers/{id}": {
         parameters: {
             query?: never;
@@ -734,6 +750,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skus/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["changeSku"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1270,7 +1302,13 @@ export interface components {
         NewSku: {
             /** Format: uuid */
             baseUnitId: string;
+            /**
+             * @description A decimal number. A string, never a JSON number.
+             * @example 0.18
+             */
+            reorderLevel?: string;
             skuCode: string;
+            soldByWeight?: boolean;
             variantLabel?: string;
         };
         NewUnit: {
@@ -1636,13 +1674,30 @@ export interface components {
             /** Format: uuid */
             tenantId?: string;
         };
+        SkuChange: {
+            archived: boolean;
+            /**
+             * @description A decimal number. A string, never a JSON number.
+             * @example 0.18
+             */
+            reorderLevel?: string;
+            skuCode: string;
+            soldByWeight: boolean;
+            variantLabel?: string;
+        };
         SkuView: {
             archived?: boolean;
             /** Format: uuid */
             baseUnitId?: string;
             /** Format: uuid */
             id?: string;
+            /**
+             * @description A decimal number. A string, never a JSON number.
+             * @example 0.18
+             */
+            reorderLevel?: string;
             skuCode?: string;
+            soldByWeight?: boolean;
             variantLabel?: string;
             /** Format: int64 */
             version?: number;
@@ -3138,6 +3193,41 @@ export interface operations {
             };
         };
     };
+    addSku: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewSku"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     changeRegister: {
         parameters: {
             query?: never;
@@ -3423,6 +3513,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeSku: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkuChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuView"];
+                };
             };
             /** @description The request failed: Problem Details (RFC 9457). */
             default: {
