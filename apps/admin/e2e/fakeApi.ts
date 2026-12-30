@@ -519,6 +519,64 @@ function catalogFake() {
       version: 0,
     },
   ];
+  const rates = [
+    { id: "t-vat", name: "VAT standard", rate: "18.0000", validFrom: "2024-01-01" },
+    { id: "t-zero", name: "VAT zero-rated", rate: "0.0000", validFrom: "2024-01-01" },
+    { id: "t-exempt", name: "VAT exempt", rate: "0.0000", validFrom: "2024-01-01" },
+  ];
+  const sku = (id: string, skuCode: string, variantLabel: string, baseUnitId: string) => ({
+    id,
+    skuCode,
+    variantLabel,
+    baseUnitId,
+    archived: false,
+    version: 0,
+  });
+  const products: Row[] = [
+    {
+      id: "p-anchor",
+      name: "Anchor milk powder",
+      nameSi: "ඇන්කර් කිරි පිටි",
+      categoryId: "c-dairy",
+      brandId: "br-anchor",
+      taxRateId: "t-vat",
+      batchTracked: true,
+      archived: false,
+      skus: [sku("s-anchor", "ANC-400", "400 g", "u-pcs")],
+      version: 0,
+    },
+    {
+      id: "p-panadol",
+      name: "Panadol 500mg",
+      nameSi: "පැනඩෝල්",
+      nameTa: "பனடோல்",
+      categoryId: "c-pain",
+      brandId: "br-panadol",
+      taxRateId: "t-exempt",
+      batchTracked: true,
+      archived: false,
+      skus: [sku("s-panadol", "PAN-500", "500 mg", "u-strip")],
+      version: 0,
+    },
+    {
+      id: "p-rice",
+      name: "Samba rice",
+      categoryId: "c-rice",
+      taxRateId: "t-exempt",
+      batchTracked: false,
+      archived: false,
+      skus: [sku("s-rice", "RICE-SMB", "", "u-kg")],
+      version: 0,
+    },
+  ];
+  const packs: Record<string, Record<string, unknown>> = {
+    "s-panadol": {
+      skuId: "s-panadol",
+      baseUnitId: "u-strip",
+      packs: [{ unitId: "u-box", factor: "10.000" }],
+      version: 0,
+    },
+  };
   const taken = (list: Row[], name: string, self?: string): Answer | undefined =>
     list.some((r) => r.id !== self && String(r["name"]).toLowerCase() === name.toLowerCase())
       ? {
@@ -580,6 +638,67 @@ function catalogFake() {
         version: before.version + 1,
       };
       return { status: 200, body: categories[at] };
+    }
+    if (path === "/api/v1/tax-rates" && method === "GET") return { status: 200, body: rates };
+    if (path === "/api/v1/products" && method === "GET") {
+      return { status: 200, body: { items: products.filter((p) => !p["archived"]), last: true } };
+    }
+    if (path === "/api/v1/products" && method === "POST") {
+      const first = body["sku"] as Record<string, string>;
+      const id = `p-${products.length + 1}`;
+      const made: Row = {
+        id,
+        ...body,
+        name,
+        skus: [
+          sku(
+            `s-${id}`,
+            first["skuCode"] ?? "",
+            first["variantLabel"] ?? "",
+            first["baseUnitId"] ?? "",
+          ),
+        ],
+        archived: false,
+        version: 0,
+      };
+      products.push(made);
+      return { status: 201, body: made };
+    }
+    const product = /^\/api\/v1\/products\/([^/]+)$/.exec(path)?.[1];
+    const found = products.find((p) => p.id === product);
+    if (found && method === "GET") return { status: 200, body: found };
+    if (found && method === "PUT") {
+      Object.assign(found, { nameSi: undefined, nameTa: undefined, brandId: undefined }, body, {
+        name,
+        version: found.version + 1,
+      });
+      return { status: 200, body: found };
+    }
+    const archiving = /^\/api\/v1\/products\/([^/]+)\/(archive|restore)$/.exec(path);
+    const toArchive = products.find((p) => p.id === archiving?.[1]);
+    if (archiving && toArchive) {
+      Object.assign(toArchive, {
+        archived: archiving[2] === "archive",
+        version: toArchive.version + 1,
+      });
+      return { status: 200, body: toArchive };
+    }
+    const packsOf = /^\/api\/v1\/skus\/([^/]+)\/unit-conversions$/.exec(path)?.[1];
+    if (packsOf) {
+      const owner = products.find((p) => (p["skus"] as Row[]).some((s) => s.id === packsOf));
+      const base = (owner?.["skus"] as Row[] | undefined)?.find((s) => s.id === packsOf)?.[
+        "baseUnitId"
+      ];
+      const current = packs[packsOf] ?? { skuId: packsOf, baseUnitId: base, packs: [], version: 0 };
+      if (method === "PUT") {
+        packs[packsOf] = {
+          ...current,
+          packs: body["packs"],
+          version: Number(current["version"]) + 1,
+        };
+        return { status: 200, body: packs[packsOf] };
+      }
+      return { status: 200, body: current };
     }
     if (path === "/api/v1/units" && method === "GET") {
       return {

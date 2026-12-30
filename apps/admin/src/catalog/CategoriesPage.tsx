@@ -21,7 +21,7 @@ import {
 } from "@retailos/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Plus, Ruler } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Plus, Ruler } from "lucide-react";
 import { useId, useState } from "react";
 import { z } from "zod";
 import { useSession } from "../session";
@@ -49,6 +49,13 @@ export function CategoriesPage() {
   const tabs: Tab[] = ["categories", "brands"];
   return (
     <div className="flex flex-col gap-4">
+      <Link
+        to="/products"
+        className="flex h-10 w-fit items-center gap-1.5 rounded-control px-3 text-sm font-semibold text-primary hover:bg-hover"
+      >
+        <ArrowLeft size={16} aria-hidden />
+        {t("admin.products.title")}
+      </Link>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label={t("admin.catalog.title")} className="flex gap-2">
           {tabs.map((key) => (

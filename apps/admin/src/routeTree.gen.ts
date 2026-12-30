@@ -22,7 +22,10 @@ import { Route as AuthMfaRouteImport } from './routes/_auth/mfa'
 import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password'
 import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
 import { Route as DevUiRouteImport } from './routes/dev/ui'
+import { Route as AppProductsIndexRouteImport } from './routes/_app/products/index'
+import { Route as AppProductsProductIdRouteImport } from './routes/_app/products/$productId'
 import { Route as AppProductsCategoriesRouteImport } from './routes/_app/products/categories'
+import { Route as AppProductsNewRouteImport } from './routes/_app/products/new'
 import { Route as AppProductsUnitsRouteImport } from './routes/_app/products/units'
 import { Route as AppSettingsAuditRouteImport } from './routes/_app/settings/audit'
 import { Route as AppSettingsBranchesRouteImport } from './routes/_app/settings/branches'
@@ -94,9 +97,24 @@ const DevUiRoute = DevUiRouteImport.update({
   path: '/dev/ui',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppProductsIndexRoute = AppProductsIndexRouteImport.update({
+  id: '/products/',
+  path: '/products/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProductsProductIdRoute = AppProductsProductIdRouteImport.update({
+  id: '/products/$productId',
+  path: '/products/$productId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProductsCategoriesRoute = AppProductsCategoriesRouteImport.update({
   id: '/products/categories',
   path: '/products/categories',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProductsNewRoute = AppProductsNewRouteImport.update({
+  id: '/products/new',
+  path: '/products/new',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProductsUnitsRoute = AppProductsUnitsRouteImport.update({
@@ -147,7 +165,9 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
+  '/products/$productId': typeof AppProductsProductIdRoute
   '/products/categories': typeof AppProductsCategoriesRoute
+  '/products/new': typeof AppProductsNewRoute
   '/products/units': typeof AppProductsUnitsRoute
   '/settings/audit': typeof AppSettingsAuditRoute
   '/settings/branches': typeof AppSettingsBranchesRoute
@@ -155,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/settings/devices': typeof AppSettingsDevicesRoute
   '/settings/receipts': typeof AppSettingsReceiptsRoute
   '/settings/users': typeof AppSettingsUsersRoute
+  '/products/': typeof AppProductsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
@@ -168,7 +189,9 @@ export interface FileRoutesByTo {
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
+  '/products/$productId': typeof AppProductsProductIdRoute
   '/products/categories': typeof AppProductsCategoriesRoute
+  '/products/new': typeof AppProductsNewRoute
   '/products/units': typeof AppProductsUnitsRoute
   '/settings/audit': typeof AppSettingsAuditRoute
   '/settings/branches': typeof AppSettingsBranchesRoute
@@ -176,6 +199,7 @@ export interface FileRoutesByTo {
   '/settings/devices': typeof AppSettingsDevicesRoute
   '/settings/receipts': typeof AppSettingsReceiptsRoute
   '/settings/users': typeof AppSettingsUsersRoute
+  '/products': typeof AppProductsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -192,7 +216,9 @@ export interface FileRoutesById {
   '/_auth/signup': typeof AuthSignupRoute
   '/dev/ui': typeof DevUiRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/products/$productId': typeof AppProductsProductIdRoute
   '/_app/products/categories': typeof AppProductsCategoriesRoute
+  '/_app/products/new': typeof AppProductsNewRoute
   '/_app/products/units': typeof AppProductsUnitsRoute
   '/_app/settings/audit': typeof AppSettingsAuditRoute
   '/_app/settings/branches': typeof AppSettingsBranchesRoute
@@ -200,6 +226,7 @@ export interface FileRoutesById {
   '/_app/settings/devices': typeof AppSettingsDevicesRoute
   '/_app/settings/receipts': typeof AppSettingsReceiptsRoute
   '/_app/settings/users': typeof AppSettingsUsersRoute
+  '/_app/products/': typeof AppProductsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -215,7 +242,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/dev/ui'
+    | '/products/$productId'
     | '/products/categories'
+    | '/products/new'
     | '/products/units'
     | '/settings/audit'
     | '/settings/branches'
@@ -223,6 +252,7 @@ export interface FileRouteTypes {
     | '/settings/devices'
     | '/settings/receipts'
     | '/settings/users'
+    | '/products/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -236,7 +266,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/dev/ui'
+    | '/products/$productId'
     | '/products/categories'
+    | '/products/new'
     | '/products/units'
     | '/settings/audit'
     | '/settings/branches'
@@ -244,6 +276,7 @@ export interface FileRouteTypes {
     | '/settings/devices'
     | '/settings/receipts'
     | '/settings/users'
+    | '/products'
   id:
     | '__root__'
     | '/_app'
@@ -259,7 +292,9 @@ export interface FileRouteTypes {
     | '/_auth/signup'
     | '/dev/ui'
     | '/_app/'
+    | '/_app/products/$productId'
     | '/_app/products/categories'
+    | '/_app/products/new'
     | '/_app/products/units'
     | '/_app/settings/audit'
     | '/_app/settings/branches'
@@ -267,6 +302,7 @@ export interface FileRouteTypes {
     | '/_app/settings/devices'
     | '/_app/settings/receipts'
     | '/_app/settings/users'
+    | '/_app/products/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -369,11 +405,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevUiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/products/': {
+      id: '/_app/products/'
+      path: '/products'
+      fullPath: '/products/'
+      preLoaderRoute: typeof AppProductsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/products/$productId': {
+      id: '/_app/products/$productId'
+      path: '/products/$productId'
+      fullPath: '/products/$productId'
+      preLoaderRoute: typeof AppProductsProductIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/products/categories': {
       id: '/_app/products/categories'
       path: '/products/categories'
       fullPath: '/products/categories'
       preLoaderRoute: typeof AppProductsCategoriesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/products/new': {
+      id: '/_app/products/new'
+      path: '/products/new'
+      fullPath: '/products/new'
+      preLoaderRoute: typeof AppProductsNewRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/products/units': {
@@ -431,7 +488,9 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppProductsProductIdRoute: typeof AppProductsProductIdRoute
   AppProductsCategoriesRoute: typeof AppProductsCategoriesRoute
+  AppProductsNewRoute: typeof AppProductsNewRoute
   AppProductsUnitsRoute: typeof AppProductsUnitsRoute
   AppSettingsAuditRoute: typeof AppSettingsAuditRoute
   AppSettingsBranchesRoute: typeof AppSettingsBranchesRoute
@@ -439,12 +498,15 @@ interface AppRouteChildren {
   AppSettingsDevicesRoute: typeof AppSettingsDevicesRoute
   AppSettingsReceiptsRoute: typeof AppSettingsReceiptsRoute
   AppSettingsUsersRoute: typeof AppSettingsUsersRoute
+  AppProductsIndexRoute: typeof AppProductsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
   AppIndexRoute: AppIndexRoute,
+  AppProductsProductIdRoute: AppProductsProductIdRoute,
   AppProductsCategoriesRoute: AppProductsCategoriesRoute,
+  AppProductsNewRoute: AppProductsNewRoute,
   AppProductsUnitsRoute: AppProductsUnitsRoute,
   AppSettingsAuditRoute: AppSettingsAuditRoute,
   AppSettingsBranchesRoute: AppSettingsBranchesRoute,
@@ -452,6 +514,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsDevicesRoute: AppSettingsDevicesRoute,
   AppSettingsReceiptsRoute: AppSettingsReceiptsRoute,
   AppSettingsUsersRoute: AppSettingsUsersRoute,
+  AppProductsIndexRoute: AppProductsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

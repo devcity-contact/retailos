@@ -6,10 +6,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.devcity.retailos.audit.internal.model.AuditFilter;
 import com.devcity.retailos.audit.internal.repository.AuditLogRepository;
 import com.devcity.retailos.audit.internal.service.AuditSearchService;
+import com.devcity.retailos.catalog.internal.model.ProductFilter;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.catalog.internal.repository.CategoryRepository;
+import com.devcity.retailos.catalog.internal.repository.ProductRepository;
+import com.devcity.retailos.catalog.internal.repository.ProductSearchRepository;
+import com.devcity.retailos.catalog.internal.repository.SkuRepository;
 import com.devcity.retailos.catalog.internal.repository.UnitConversionRepository;
 import com.devcity.retailos.catalog.internal.repository.UnitRepository;
+import com.devcity.retailos.catalog.internal.service.ProductService;
 import com.devcity.retailos.devices.internal.model.Heartbeat;
 import com.devcity.retailos.devices.internal.repository.DeviceRepository;
 import com.devcity.retailos.devices.internal.repository.EnrollmentRepository;
@@ -37,6 +42,7 @@ import com.devcity.retailos.inventory.internal.repository.StockLedgerRepository;
 import com.devcity.retailos.platform.money.Money;
 import com.devcity.retailos.platform.money.Quantity;
 import com.devcity.retailos.platform.paging.PageParams;
+import com.devcity.retailos.tax.internal.repository.TaxRateRepository;
 import com.devcity.retailos.tenancy.internal.repository.BranchRepository;
 import com.devcity.retailos.tenancy.internal.repository.LogoRepository;
 import com.devcity.retailos.tenancy.internal.repository.OnboardingRepository;
@@ -107,13 +113,17 @@ class TenantIsolationIT extends WebIntegrationTest {
           HeartbeatRepository.class,
           LogoRepository.class,
           OnboardingRepository.class,
+          ProductRepository.class,
+          ProductSearchRepository.class,
           PinRepository.class,
           ReceiptSettingsRepository.class,
           RefreshTokenRepository.class,
           RoleLimitRepository.class,
           RoleRepository.class,
           SignInRepository.class,
+          SkuRepository.class,
           StockLedgerRepository.class,
+          TaxRateRepository.class,
           TenantRepository.class,
           TokenVersionRepository.class,
           TwoStepRepository.class,
@@ -153,6 +163,26 @@ class TenantIsolationIT extends WebIntegrationTest {
               "test: anotherShopsTokenReachesNoneOfThisShopsCategoriesOrBrands (not its own)"),
           Map.entry(
               "GET /api/v1/units", "test: anotherShopsTokenReachesNoneOfThisShopsUnitsOrPacks"),
+          Map.entry(
+              "GET /api/v1/products", "test: anotherShopsTokenReachesNoneOfThisShopsProducts"),
+          Map.entry(
+              "POST /api/v1/products",
+              "test: anotherShopsTokenReachesNoneOfThisShopsProducts (this shop's category,"
+                  + " tax rate and unit are invalid)"),
+          Map.entry(
+              "GET /api/v1/products/{id}",
+              "test: anotherShopsTokenReachesNoneOfThisShopsProducts (404)"),
+          Map.entry(
+              "PUT /api/v1/products/{id}",
+              "test: anotherShopsTokenReachesNoneOfThisShopsProducts (404)"),
+          Map.entry(
+              "POST /api/v1/products/{id}/archive",
+              "test: anotherShopsTokenReachesNoneOfThisShopsProducts (404)"),
+          Map.entry(
+              "POST /api/v1/products/{id}/restore",
+              "test: anotherShopsTokenReachesNoneOfThisShopsProducts (404)"),
+          Map.entry(
+              "GET /api/v1/tax-rates", "test: anotherShopsTokenReachesNoneOfThisShopsProducts"),
           Map.entry(
               "POST /api/v1/units",
               "test: anotherShopsTokenReachesNoneOfThisShopsUnitsOrPacks (made in its own shop)"),
@@ -368,6 +398,10 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired BranchRepository branchRepository;
   @Autowired CategoryRepository categories;
   @Autowired UnitRepository unitRepository;
+  @Autowired ProductRepository productRepository;
+  @Autowired ProductSearchRepository productSearch;
+  @Autowired SkuRepository skuRepository;
+  @Autowired TaxRateRepository taxRates;
   @Autowired UnitConversionRepository unitConversions;
   @Autowired AuditLogRepository auditLog;
   @Autowired RoleRepository roles;
@@ -527,6 +561,90 @@ class TenantIsolationIT extends WebIntegrationTest {
                   return null;
                 }))
         .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void productsSkusAndTaxRatesAnotherShopFindsNoneOfThisShops() {
+    UUID product = pharmacyProduct();
+    UUID sku = pharmacySku();
+    UUID vat = pharmacy.taxRate();
+
+    boolean productSeen = asApp(grocer, db -> productRepository.findById(product).isPresent());
+    boolean skuSeen = asApp(grocer, db -> skuRepository.findById(sku).isPresent());
+    String code =
+        owner
+            .sql("select sku_code from sku where id = :id")
+            .param("id", sku)
+            .query(String.class)
+            .single();
+    boolean codeTaken = asApp(grocer, db -> skuRepository.existsBySkuCodeIgnoreCase(code));
+    boolean codeTakenHere =
+        asApp(pharmacy.tenant(), db -> skuRepository.existsBySkuCodeIgnoreCase(code));
+    int found =
+        asApp(
+            grocer,
+            db ->
+                productSearch
+                    .page(
+                        new ProductFilter(null, null, null, false),
+                        ProductService.SORTING.query(
+                            new com.devcity.retailos.platform.paging.PageParams(null, null, null)))
+                    .size());
+    boolean rateSeen = asApp(grocer, db -> taxRates.find(vat).isPresent());
+    int rates = asApp(grocer, db -> taxRates.all().size());
+
+    assertThat(productSeen).isFalse();
+    assertThat(skuSeen).isFalse();
+    assertThat(codeTaken).isFalse();
+    assertThat(codeTakenHere).isTrue();
+    assertThat(found).isZero();
+    assertThat(rateSeen).isFalse();
+    assertThat(rates).isZero();
+  }
+
+  UUID pharmacyProduct() {
+    return owner
+        .sql("select id from product where tenant_id = :t limit 1")
+        .param("t", pharmacy.tenant())
+        .query(UUID.class)
+        .single();
+  }
+
+  @Test
+  void anotherShopsTokenReachesNoneOfThisShopsProducts() throws Exception {
+    UUID product = pharmacyProduct();
+    String path = "/api/v1/products/" + product;
+    String grocerEditor = tokenWith(grocer, "catalog.edit");
+    String change =
+        "{\"name\":\"Taken\",\"categoryId\":\"%s\",\"taxRateId\":\"%s\",\"batchTracked\":false}"
+            .formatted(pharmacy.category(), pharmacy.taxRate());
+
+    HttpResponse<String> listed = send("GET", "/api/v1/products", grocerEditor, null, null);
+    HttpResponse<String> read = send("GET", path, grocerEditor, null, null);
+    HttpResponse<String> changed = send("PUT", path, grocerEditor, change, "\"0\"");
+    HttpResponse<String> archived = send("POST", path + "/archive", grocerEditor, null, null);
+    HttpResponse<String> restored = send("POST", path + "/restore", grocerEditor, null, null);
+    HttpResponse<String> made =
+        send(
+            "POST",
+            "/api/v1/products",
+            grocerEditor,
+            ("{\"name\":\"Mine\",\"categoryId\":\"%s\",\"taxRateId\":\"%s\",\"batchTracked\":false,"
+                    + "\"sku\":{\"skuCode\":\"MINE-1\",\"baseUnitId\":\"%s\"}}")
+                .formatted(pharmacy.category(), pharmacy.taxRate(), pharmacy.unit()),
+            null);
+    HttpResponse<String> rates = send("GET", "/api/v1/tax-rates", grocerEditor, null, null);
+
+    assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
+    assertThat(listed.body()).doesNotContain(product.toString());
+    assertThat(read.statusCode()).isEqualTo(404);
+    assertThat(changed.statusCode()).isEqualTo(404);
+    assertThat(archived.statusCode()).isEqualTo(404);
+    assertThat(restored.statusCode()).isEqualTo(404);
+    assertThat(made.statusCode()).as(made.body()).isEqualTo(400);
+    assertThat(made.body()).contains("categoryId", "taxRateId", "sku.baseUnitId");
+    assertThat(rates.statusCode()).isEqualTo(200);
+    assertThat(rates.body()).doesNotContain(pharmacy.taxRate().toString());
   }
 
   /** The SKU of the pharmacy's product, kept in the shop's unit Strip. */

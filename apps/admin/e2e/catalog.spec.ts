@@ -10,6 +10,8 @@ test("a manager adds a subcategory, reorders the register's buttons and adds a b
   await page.goto("/");
   if (isMobile) await page.getByRole("button", { name: "Menu" }).click();
   await page.getByRole("link", { name: "Products" }).last().click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Products");
+  await page.getByRole("link", { name: "Categories & brands" }).click();
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Categories & brands");
   await expect(page.getByRole("button", { name: /^Pharmacy/ })).toHaveAttribute(
@@ -58,11 +60,40 @@ test("a manager adds a unit and archives one nothing is kept in (A-24)", async (
   await expect(
     page.getByRole("dialog", { name: "Change unit" }).getByLabel("How it's counted"),
   ).toBeDisabled();
-  await page.keyboard.press("Escape");
+  await page
+    .getByRole("dialog", { name: "Change unit" })
+    .getByRole("button", { name: "Cancel" })
+    .click();
 
   const pack = list.getByRole("listitem").filter({ hasText: /^Pack/ });
   await pack.getByRole("button", { name: "Archive" }).click();
   await expect(pack).toContainText("Archived");
+});
+
+test("a manager adds a product with its first SKU and gives it a pack (A-20, A-21)", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await page.goto("/products");
+  await expect(page.getByRole("list", { name: "Products" })).toContainText("Panadol 500mg");
+
+  await page.getByRole("link", { name: "Add product" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("New product");
+  await page.getByLabel("Name in English").fill("Samaposha");
+  await page.getByLabel("Category").selectOption({ label: "Grocery" });
+  await page.getByLabel("Tax rate").selectOption({ label: "VAT exempt" });
+  await page.getByLabel("SKU code").fill("SAM-200");
+  await page.getByLabel("Variant").fill("200 g");
+  await page.getByLabel("Counted in").selectOption({ label: "Piece" });
+  await page.getByRole("button", { name: "Create product" }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Product");
+  const packs = page.getByRole("list", { name: "Packs of SAM-200" });
+  await page.getByRole("button", { name: "Add pack" }).click();
+  await packs.getByLabel("Pack unit").selectOption({ label: "Box" });
+  await packs.getByLabel("Holds").fill("24");
+  await page.getByRole("button", { name: "Save packs" }).click();
+  await expect(page.getByText("Packs of SAM-200 saved").first()).toBeVisible();
 });
 
 test("a cashier is told the page isn't for them", async ({ page }) => {

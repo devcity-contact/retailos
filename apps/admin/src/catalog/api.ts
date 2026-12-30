@@ -2,7 +2,7 @@
 // category tree, in the order of the register's category buttons, and its brands. Both are
 // archived, never deleted, so products keep them; every change is from the version read (CORE-07).
 import type { ApiComponents } from "@retailos/api-client";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "../auth/api";
 import { ifMatch } from "../onboarding/api";
 
@@ -157,3 +157,162 @@ export async function saveUnit(
 
 /** 1.250 with `decimals` places: how a quantity in the unit looks. */
 export const sample = (decimals: number) => (1.25).toFixed(decimals);
+
+// ---- Products (CATL-03, A-20 and A-21) -------------------------------------------------------------
+
+export type Product = ApiComponents["schemas"]["ProductView"];
+export type ProductSummary = ApiComponents["schemas"]["ProductSummaryView"];
+export type Sku = ApiComponents["schemas"]["SkuView"];
+export type TaxRate = ApiComponents["schemas"]["TaxRateView"];
+export type Packs = ApiComponents["schemas"]["ConversionsView"];
+
+export const productKeys = {
+  all: ["catalog", "products"] as const,
+  list: (filter: ProductFilter) => ["catalog", "products", "list", filter] as const,
+  one: (id: string) => ["catalog", "products", id] as const,
+  packs: (skuId: string) => ["catalog", "skus", skuId, "packs"] as const,
+  taxRates: ["tax", "rates"] as const,
+};
+
+export interface ProductFilter {
+  q: string;
+  categoryId: string;
+  brandId: string;
+  status: "ACTIVE" | "ARCHIVED";
+}
+
+const PAGE = 50;
+
+/** One page of products after another, by name, as the filter narrows them. */
+export function useProducts(filter: ProductFilter) {
+  return useInfiniteQuery({
+    queryKey: productKeys.list(filter),
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) =>
+      (
+        await api.GET("/api/v1/products", {
+          params: {
+            query: {
+              limit: PAGE,
+              status: filter.status,
+              ...(filter.q.trim() ? { q: filter.q.trim() } : {}),
+              ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
+              ...(filter.brandId ? { brandId: filter.brandId } : {}),
+              ...(pageParam ? { cursor: pageParam } : {}),
+            },
+          },
+        })
+      ).data ?? { items: [], last: true },
+    getNextPageParam: (page) => (page.last ? undefined : page.nextCursor),
+  });
+}
+
+export function useProduct(id: string) {
+  return useQuery({
+    queryKey: productKeys.one(id),
+    queryFn: async () =>
+      (await api.GET("/api/v1/products/{id}", { params: { path: { id } } })).data ?? null,
+  });
+}
+
+export function useTaxRates() {
+  return useQuery({
+    queryKey: productKeys.taxRates,
+    queryFn: async () => (await api.GET("/api/v1/tax-rates")).data ?? [],
+  });
+}
+
+/** What a person sets on a product; "" for an optional one left empty. */
+export interface ProductDetails {
+  name: string;
+  nameSi: string;
+  nameTa: string;
+  categoryId: string;
+  brandId: string;
+  taxRateId: string;
+  batchTracked: boolean;
+}
+
+const detailsBody = (d: ProductDetails) => ({
+  name: d.name,
+  categoryId: d.categoryId,
+  taxRateId: d.taxRateId,
+  batchTracked: d.batchTracked,
+  ...(d.nameSi.trim() ? { nameSi: d.nameSi } : {}),
+  ...(d.nameTa.trim() ? { nameTa: d.nameTa } : {}),
+  ...(d.brandId ? { brandId: d.brandId } : {}),
+});
+
+export async function createProduct(
+  details: ProductDetails,
+  sku: { skuCode: string; variantLabel: string; baseUnitId: string },
+): Promise<Product | null> {
+  const { data } = await api.POST("/api/v1/products", {
+    body: {
+      ...detailsBody(details),
+      sku: {
+        skuCode: sku.skuCode,
+        baseUnitId: sku.baseUnitId,
+        ...(sku.variantLabel.trim() ? { variantLabel: sku.variantLabel } : {}),
+      },
+    },
+  });
+  return data ?? null;
+}
+
+/** Saves a product's details from the version read (CORE-07). */
+export async function saveProduct(
+  product: Product,
+  details: ProductDetails,
+): Promise<Product | null> {
+  const { data } = await api.PUT("/api/v1/products/{id}", {
+    params: { path: { id: product.id ?? "" }, header: { "If-Match": ifMatch(product.version) } },
+    body: detailsBody(details),
+  });
+  return data ?? null;
+}
+
+export async function archiveProduct(product: Product, archived: boolean): Promise<Product | null> {
+  const path = { params: { path: { id: product.id ?? "" } } };
+  const { data } = archived
+    ? await api.POST("/api/v1/products/{id}/archive", path)
+    : await api.POST("/api/v1/products/{id}/restore", path);
+  return data ?? null;
+}
+
+/** An SKU's packs, at the SKU's version. */
+export function usePacks(skuId: string) {
+  return useQuery({
+    queryKey: productKeys.packs(skuId),
+    queryFn: async () =>
+      (await api.GET("/api/v1/skus/{id}/unit-conversions", { params: { path: { id: skuId } } }))
+        .data ?? null,
+  });
+}
+
+/** Replaces an SKU's packs, from the SKU's version read; factors are decimal strings (INV-03). */
+export async function savePacks(
+  packs: Packs,
+  next: { unitId: string; factor: string }[],
+): Promise<Packs | null> {
+  const { data } = await api.PUT("/api/v1/skus/{id}/unit-conversions", {
+    params: {
+      path: { id: packs.skuId ?? "" },
+      header: { "If-Match": ifMatch(packs.version) },
+    },
+    body: { packs: next },
+  });
+  return data ?? null;
+}
+
+/** "Pharmacy › Pain relief" for a subcategory, the name alone for a top-level one. */
+export function categoryLabel(all: readonly Category[], id: string | undefined): string {
+  const category = all.find((c) => c.id === id);
+  if (!category) return "";
+  const parent = all.find((c) => c.id === category.parentId);
+  return parent ? `${parent.name} › ${category.name}` : (category.name ?? "");
+}
+
+/** A factor as a person reads it: "10.000" is 10, "2.500" is 2.5. */
+export const plainFactor = (factor: string | undefined) =>
+  (factor ?? "").includes(".") ? (factor ?? "").replace(/\.?0+$/, "") : (factor ?? "");

@@ -37,14 +37,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Units of measure, for screen A-24 and the product editor, and an SKU's pack units (CATL-02). Read
- * like the categories ({@link CategoriesController#READ}), plus {@code stock.receive}, since
- * receiving converts packs; changing them needs {@code catalog.edit}.
+ * like the categories ({@link CategoriesController#READ}), which includes {@code stock.receive},
+ * since receiving converts packs; changing them needs {@code catalog.edit}.
  */
 @RestController
 class UnitsController {
 
-  static final String READ =
-      CategoriesController.READ + " or hasPermission('any', 'stock.receive')";
+  static final String READ = CategoriesController.READ;
 
   private final UnitService units;
 

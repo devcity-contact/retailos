@@ -548,6 +548,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listProducts"];
+        put?: never;
+        post: operations["createProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProduct"];
+        put: operations["changeProduct"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["archiveProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restoreProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/registers/{id}": {
         parameters: {
             query?: never;
@@ -685,6 +749,22 @@ export interface paths {
         };
         get: operations["skuConversions"];
         put: operations["setSkuConversions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tax-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listTaxRates"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1170,9 +1250,28 @@ export interface components {
             /** Format: uuid */
             parentId?: string;
         };
+        NewProduct: {
+            batchTracked: boolean;
+            /** Format: uuid */
+            brandId?: string;
+            /** Format: uuid */
+            categoryId: string;
+            name: string;
+            nameSi?: string;
+            nameTa?: string;
+            sku: components["schemas"]["NewSku"];
+            /** Format: uuid */
+            taxRateId: string;
+        };
         NewRegister: {
             code: string;
             name?: string;
+        };
+        NewSku: {
+            /** Format: uuid */
+            baseUnitId: string;
+            skuCode: string;
+            variantLabel?: string;
         };
         NewUnit: {
             /** Format: int32 */
@@ -1203,6 +1302,11 @@ export interface components {
         };
         PageAuditEntryView: {
             items?: components["schemas"]["AuditEntryView"][];
+            last?: boolean;
+            nextCursor?: string;
+        };
+        PageProductSummaryView: {
+            items?: components["schemas"]["ProductSummaryView"][];
             last?: boolean;
             nextCursor?: string;
         };
@@ -1290,6 +1394,54 @@ export interface components {
              * @example urn:retailos:error:VAL-001
              */
             type: string;
+        };
+        ProductChange: {
+            batchTracked: boolean;
+            /** Format: uuid */
+            brandId?: string;
+            /** Format: uuid */
+            categoryId: string;
+            name: string;
+            nameSi?: string;
+            nameTa?: string;
+            /** Format: uuid */
+            taxRateId: string;
+        };
+        ProductSummaryView: {
+            archived?: boolean;
+            batchTracked?: boolean;
+            /** Format: uuid */
+            brandId?: string;
+            /** Format: uuid */
+            categoryId?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            nameSi?: string;
+            nameTa?: string;
+            skus?: components["schemas"]["SkuView"][];
+            /** Format: uuid */
+            taxRateId?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        ProductView: {
+            archived?: boolean;
+            batchTracked?: boolean;
+            /** Format: uuid */
+            brandId?: string;
+            /** Format: uuid */
+            categoryId?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            nameSi?: string;
+            nameTa?: string;
+            skus?: components["schemas"]["SkuView"][];
+            /** Format: uuid */
+            taxRateId?: string;
+            /** Format: int64 */
+            version?: number;
         };
         ProfileChange: {
             address?: string;
@@ -1484,6 +1636,17 @@ export interface components {
             /** Format: uuid */
             tenantId?: string;
         };
+        SkuView: {
+            archived?: boolean;
+            /** Format: uuid */
+            baseUnitId?: string;
+            /** Format: uuid */
+            id?: string;
+            skuCode?: string;
+            variantLabel?: string;
+            /** Format: int64 */
+            version?: number;
+        };
         StepChange: {
             status: string;
         };
@@ -1492,6 +1655,20 @@ export interface components {
             at?: string;
             status?: string;
             step?: string;
+        };
+        TaxRateView: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /**
+             * @description A decimal number. A string, never a JSON number.
+             * @example 0.18
+             */
+            rate?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
         };
         UnitChange: {
             archived: boolean;
@@ -2761,6 +2938,206 @@ export interface operations {
             };
         };
     };
+    listProducts: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+                sort?: string;
+                q?: string;
+                categoryId?: string;
+                brandId?: string;
+                status?: "ACTIVE" | "ARCHIVED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageProductSummaryView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewProduct"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeProduct: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    archiveProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restoreProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     changeRegister: {
         parameters: {
             query?: never;
@@ -3113,6 +3490,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConversionsView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listTaxRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRateView"][];
                 };
             };
             /** @description The request failed: Problem Details (RFC 9457). */

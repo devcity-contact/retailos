@@ -35,11 +35,11 @@ export function UnitsPage() {
   return (
     <div className="flex flex-col gap-4">
       <Link
-        to="/products/categories"
+        to="/products"
         className="flex h-10 w-fit items-center gap-1.5 rounded-control px-3 text-sm font-semibold text-primary hover:bg-hover"
       >
         <ArrowLeft size={16} aria-hidden />
-        {t("admin.catalog.title")}
+        {t("admin.products.title")}
       </Link>
       <Card title={t("admin.units.title")} action={mayEdit && <UnitDialog />}>
         {!units.data ? (
