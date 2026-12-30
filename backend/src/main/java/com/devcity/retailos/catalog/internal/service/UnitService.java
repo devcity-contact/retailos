@@ -36,13 +36,19 @@ public class UnitService {
 
   private final UnitRepository units;
   private final UnitConversionRepository conversions;
+  private final BarcodeService barcodes;
   private final AuditApi audit;
   private final Clock clock;
 
   public UnitService(
-      UnitRepository units, UnitConversionRepository conversions, AuditApi audit, Clock clock) {
+      UnitRepository units,
+      UnitConversionRepository conversions,
+      BarcodeService barcodes,
+      AuditApi audit,
+      Clock clock) {
     this.units = units;
     this.conversions = conversions;
+    this.barcodes = barcodes;
     this.audit = audit;
     this.clock = clock;
   }
@@ -129,7 +135,8 @@ public class UnitService {
    * @throws DomainException {@code 404 REQ-001}, {@code 412 REQ-006}
    * @throws InvalidRequestException {@code INVALID} on {@code packs[i].unitId} (unknown, archived,
    *     the base unit, or twice), {@code TOO_MANY_DECIMALS} on {@code packs[i].factor} (finer than
-   *     the base unit is counted)
+   *     the base unit is counted), {@code PACK_HAS_BARCODE} on {@code packs} (a pack removed that a
+   *     barcode is on, CATL-05)
    */
   @Transactional
   public SkuConversions setConversions(
@@ -158,10 +165,18 @@ public class UnitService {
       }
       clean.add(new PackSize(pack.unitId(), pack.factor()));
     }
+    List<PackSize> before = conversions.conversions(skuId);
+    for (PackSize pack : before) {
+      if (!seen.contains(pack.unitId()) && barcodes.onPack(skuId, pack.unitId())) {
+        Unit unit = known.get(pack.unitId());
+        invalid.add(
+            InvalidField.of(
+                "packs", InvalidField.PACK_HAS_BARCODE, unit == null ? "" : unit.getName()));
+      }
+    }
     if (!invalid.isEmpty()) {
       throw new InvalidRequestException(invalid);
     }
-    List<PackSize> before = conversions.conversions(skuId);
     if (!conversions.touchSku(skuId, expected.version(), by)) {
       throw new DomainException(CommonError.CHANGED);
     }

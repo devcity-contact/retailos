@@ -199,6 +199,7 @@ test("products (A-20, A-21)", async ({ page }) => {
   await page.getByLabel("SKU code").fill("SAM-200");
   await page.getByLabel("Variant").fill("200 g");
   await page.getByLabel("Counted in", { exact: true }).selectOption({ label: "Piece" });
+  await page.getByRole("textbox", { name: "Barcode" }).fill("4795550001114");
   await shot(page, "a21-1-new-product");
   await page.getByRole("button", { name: "Create product" }).click();
   await expect(heading(page)).toHaveText("Product");
@@ -227,6 +228,18 @@ test("products (A-20, A-21)", async ({ page }) => {
   await page.addStyleTag({ content: "[data-swipe-direction] { display: none !important; }" });
   await page.getByRole("region", { name: "SKUs" }).scrollIntoViewIfNeeded();
   await shot(page, "a21-4-variants");
+
+  await page.goto("/products/p-panadol");
+  await page.getByRole("button", { name: "Add barcode · PAN-500" }).click();
+  const barcode = page.getByRole("dialog", { name: "Add barcode · PAN-500" });
+  await barcode.getByLabel("Barcode").fill("14791234567898");
+  await barcode.getByLabel("On").selectOption({ label: "1 Box = 10 Strip" });
+  await shot(page, "a21-5-add-barcode");
+  await barcode.getByRole("button", { name: "Add barcode" }).click();
+  await expect(page.getByRole("listitem", { name: "PAN-500" })).toContainText("Box pack");
+  await page.addStyleTag({ content: "[data-swipe-direction] { display: none !important; }" });
+  await page.getByRole("region", { name: "SKUs" }).scrollIntoViewIfNeeded();
+  await shot(page, "a21-6-barcodes");
 });
 
 test("categories and brands (A-22)", async ({ page }) => {

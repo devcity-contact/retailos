@@ -530,8 +530,11 @@ function catalogFake() {
     variantLabel,
     baseUnitId,
     archived: false,
+    barcodes: [] as Row[],
     version: 0,
   });
+  /** A barcode as typed, with the type the admin app worked out (CATL-05). */
+  const firstBarcode = (barcode: unknown) => (barcode ? [barcode as Row] : []);
   const products: Row[] = [
     {
       id: "p-anchor",
@@ -555,7 +558,12 @@ function catalogFake() {
       taxRateId: "t-exempt",
       batchTracked: true,
       archived: false,
-      skus: [sku("s-panadol", "PAN-500", "500 mg", "u-strip")],
+      skus: [
+        {
+          ...sku("s-panadol", "PAN-500", "500 mg", "u-strip"),
+          barcodes: [{ code: "4790123456780", type: "EAN13" }],
+        },
+      ],
       version: 0,
     },
     {
@@ -651,12 +659,15 @@ function catalogFake() {
         ...body,
         name,
         skus: [
-          sku(
-            `s-${id}`,
-            first["skuCode"] ?? "",
-            first["variantLabel"] ?? "",
-            first["baseUnitId"] ?? "",
-          ),
+          {
+            ...sku(
+              `s-${id}`,
+              first["skuCode"] ?? "",
+              first["variantLabel"] ?? "",
+              first["baseUnitId"] ?? "",
+            ),
+            barcodes: firstBarcode(first["barcode"]),
+          },
         ],
         archived: false,
         version: 0,
@@ -695,9 +706,21 @@ function catalogFake() {
         ),
         soldByWeight: Boolean(body["soldByWeight"]),
         ...(body["reorderLevel"] ? { reorderLevel: `${String(body["reorderLevel"])}` } : {}),
+        barcodes: firstBarcode(body["barcode"]),
       };
       (parent["skus"] as Row[]).push(added);
       return { status: 201, body: added };
+    }
+    const coded = /^\/api\/v1\/skus\/([^/]+)\/barcodes(?:\/([^/]+))?$/.exec(path);
+    const codedSku = products.flatMap((p) => p["skus"] as Row[]).find((s) => s.id === coded?.[1]);
+    if (coded && codedSku) {
+      const list = (codedSku["barcodes"] as Row[] | undefined) ?? [];
+      if (method === "DELETE") {
+        codedSku["barcodes"] = list.filter((b) => b["code"] !== coded[2]);
+        return { status: 204 };
+      }
+      codedSku["barcodes"] = [...list, body];
+      return { status: 201, body };
     }
     const skuId = /^\/api\/v1\/skus\/([^/]+)$/.exec(path)?.[1];
     if (skuId && method === "PUT") {

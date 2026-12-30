@@ -64,6 +64,36 @@ vi.mock("../auth/api", () => {
       });
       return json(product);
     }
+    const barcodes = /^\/api\/v1\/skus\/([^/]+)\/barcodes(?:\/([^/]+))?$/.exec(path);
+    if (barcodes) {
+      const sku = server.products
+        .flatMap((p) => p["skus"] as Row[])
+        .find((x) => x["id"] === barcodes[1]) as Row;
+      const list = (sku["barcodes"] as Row[] | undefined) ?? [];
+      if (request.method === "DELETE") {
+        sku["barcodes"] = list.filter((b) => b["code"] !== barcodes[2]);
+        return new Response(null, { status: 204 });
+      }
+      if (body?.["code"] === "4791234567892") {
+        return new Response(
+          JSON.stringify({
+            title: "Invalid request",
+            status: 400,
+            code: "VAL-001",
+            errors: [
+              {
+                field: "code",
+                code: "CHECK_DIGIT",
+                message: "The last digit doesn't match: scan it again or check the number",
+              },
+            ],
+          }),
+          { status: 400, headers: { "content-type": "application/problem+json" } },
+        );
+      }
+      sku["barcodes"] = [...list, body];
+      return json(body, 201);
+    }
     const skuOf = /^\/api\/v1\/products\/([^/]+)\/skus$/.exec(path)?.[1];
     const skuId = /^\/api\/v1\/skus\/([^/]+)$/.exec(path)?.[1];
     if (skuOf) {
@@ -198,6 +228,7 @@ beforeEach(() => {
           variantLabel: "500 mg",
           baseUnitId: "u-strip",
           archived: false,
+          barcodes: [{ code: "4791234567891", type: "EAN13" }],
           version: 3,
         },
       ],
@@ -282,6 +313,7 @@ describe("A-21 product editor", () => {
     await user.selectOptions(screen.getByLabelText("Tax rate"), "VAT standard");
     await user.type(screen.getByLabelText("SKU code"), "SAM-1");
     await user.selectOptions(screen.getByLabelText("Counted in"), "Box");
+    await user.type(screen.getByLabelText(/^Barcode/), "036000291452");
     await user.click(screen.getByRole("button", { name: "Create product" }));
 
     await waitFor(() => expect(sent("POST", "/api/v1/products")).toHaveLength(1));
@@ -290,7 +322,11 @@ describe("A-21 product editor", () => {
       categoryId: "c-gr",
       taxRateId: "t-vat",
       batchTracked: false,
-      sku: { skuCode: "SAM-1", baseUnitId: "u-box" },
+      sku: {
+        skuCode: "SAM-1",
+        baseUnitId: "u-box",
+        barcode: { code: "036000291452", type: "EAN13" },
+      },
     });
     await waitFor(() => expect(router.state.location.pathname).toBe("/products/p-new"));
     expect(await screen.findByText("Samaposha added")).toBeInTheDocument();
@@ -412,6 +448,56 @@ describe("A-21 product editor", () => {
     ).toBeInTheDocument();
   });
 
+  it("adds a barcode on a pack, its type worked out from the scan", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    await user.click(await screen.findByRole("button", { name: "Add barcode · PAN-500" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/^Barcode/), "09501101020917");
+    expect(within(dialog).getByLabelText(/^Type/)).toHaveValue("GS1_DM");
+    await user.selectOptions(within(dialog).getByLabelText("On"), "1 Box = 10 Strip");
+    await user.click(within(dialog).getByRole("button", { name: "Add barcode" }));
+
+    await waitFor(() => expect(sent("POST", "/api/v1/skus/s-pan/barcodes")).toHaveLength(1));
+    expect(sent("POST", "/api/v1/skus/s-pan/barcodes")[0]?.body).toEqual({
+      code: "09501101020917",
+      type: "GS1_DM",
+      unitId: "u-box",
+    });
+    expect(await screen.findByText("Box pack")).toBeInTheDocument();
+  });
+
+  it("shows a wrong check digit on the barcode", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    await user.click(await screen.findByRole("button", { name: "Add barcode · PAN-500" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText(/^Barcode/), "4791234567892");
+    await user.click(within(dialog).getByRole("button", { name: "Add barcode" }));
+
+    expect(
+      await within(dialog).findByText(
+        "The last digit doesn't match: scan it again or check the number",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("removes a barcode", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    await user.click(await screen.findByRole("button", { name: "Remove barcode 4791234567891" }));
+
+    await waitFor(() =>
+      expect(sent("DELETE", "/api/v1/skus/s-pan/barcodes/4791234567891")).toHaveLength(1),
+    );
+    expect(
+      await screen.findByText("No barcodes yet: add one so it can be scanned."),
+    ).toBeInTheDocument();
+  });
+
   it("is read-only for someone who receives stock", async () => {
     await renderAt("/products/p-pan", profileWith("stock.receive"));
 
@@ -422,5 +508,7 @@ describe("A-21 product editor", () => {
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save packs" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add variant" })).not.toBeInTheDocument();
+    expect(screen.getByText("4791234567891")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add barcode/ })).not.toBeInTheDocument();
   });
 });

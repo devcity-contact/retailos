@@ -1,7 +1,7 @@
 // A-21 Product editor (CATL-03, ../Doc/ui-screens.html; prototype #products): a new product with
 // its first SKU, or an existing one's details, SKUs and each SKU's packs (CATL-02). Someone with
 // catalog.edit changes it; others who may read products see it read-only. The server checks both.
-// More SKUs, barcodes and prices come with CATL-04, CATL-05 and the pricing tasks.
+// Variants came with CATL-04 and barcodes with CATL-05; prices come with the pricing tasks.
 import { useTranslation } from "@retailos/i18n";
 import {
   Button,
@@ -21,17 +21,20 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Plus, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { z } from "zod";
 import { useSession } from "../session";
 import { Card, Note, Problem, useProblem } from "../shell/page";
 import {
+  BARCODE_TYPES,
+  addBarcode,
   addSku,
   archiveProduct,
   categoryLabel,
   createProduct,
   plainFactor,
   productKeys,
+  removeBarcode,
   saveProduct,
   savePacks,
   saveSku,
@@ -41,6 +44,8 @@ import {
   useProduct,
   useTaxRates,
   useUnits,
+  guessBarcodeType,
+  type BarcodeType,
   type Packs,
   type Product,
   type ProductDetails,
@@ -106,6 +111,7 @@ const detailsSchema = z.object({
   variantLabel: z.string().trim().max(60),
   baseUnitId: z.string(),
   soldByWeight: z.boolean(),
+  barcode: z.string().trim().max(64),
 });
 
 type DetailsValues = z.infer<typeof detailsSchema>;
@@ -148,6 +154,7 @@ function DetailsForm({ product }: { product?: Product }) {
     variantLabel: "",
     baseUnitId: "",
     soldByWeight: false,
+    barcode: "",
   };
   const form = useZodForm(
     isNew
@@ -184,6 +191,7 @@ function DetailsForm({ product }: { product?: Product }) {
       variantLabel: values.variantLabel,
       baseUnitId: values.baseUnitId,
       soldByWeight: values.soldByWeight,
+      barcode: values.barcode,
     });
     await queryClient.invalidateQueries({ queryKey: productKeys.all });
     if (made) {
@@ -358,6 +366,14 @@ function DetailsForm({ product }: { product?: Product }) {
                   <span className="text-fg-muted">{t("admin.products.soldByWeightHint")}</span>
                 </span>
               </label>
+              <FormTextField
+                name="barcode"
+                label={t("admin.products.barcode")}
+                hint={t("admin.products.barcodeHint")}
+                placeholder="4791234567891"
+                autoComplete="off"
+                maxLength={64}
+              />
             </div>
           )}
         </fieldset>
@@ -476,6 +492,7 @@ function SkuItem({ productId, sku }: { productId: string; sku: Sku }) {
         )}
       </div>
       <Problem error={error} />
+      <Barcodes productId={productId} sku={sku} />
       {!sku.archived && <PacksEditor sku={sku} />}
     </li>
   );
@@ -503,6 +520,7 @@ function SkuDialog({ productId, sku }: { productId: string; sku?: Sku }) {
     baseUnitId: sku?.baseUnitId ?? "",
     soldByWeight: sku?.soldByWeight ?? false,
     reorderLevel: plainFactor(sku?.reorderLevel),
+    barcode: "",
   };
   const form = useZodForm(
     z.object({
@@ -514,6 +532,7 @@ function SkuDialog({ productId, sku }: { productId: string; sku?: Sku }) {
         .string()
         .trim()
         .refine((v) => v === "" || DECIMAL.test(v), t("admin.products.levelRule")),
+      barcode: z.string().trim().max(64),
     }),
     { defaultValues: defaults },
   );
@@ -528,7 +547,7 @@ function SkuDialog({ productId, sku }: { productId: string; sku?: Sku }) {
     };
     const saved = sku
       ? await saveSku(sku, details)
-      : await addSku(productId, values.baseUnitId, details);
+      : await addSku(productId, values.baseUnitId, details, values.barcode);
     await queryClient.invalidateQueries({ queryKey: productKeys.one(productId) });
     await queryClient.invalidateQueries({ queryKey: productKeys.all });
     setOpen(false);
@@ -626,12 +645,198 @@ function SkuDialog({ productId, sku }: { productId: string; sku?: Sku }) {
             inputMode="decimal"
             maxLength={16}
           />
+          {!sku && (
+            <FormTextField
+              name="barcode"
+              label={t("admin.products.barcode")}
+              hint={t("admin.products.barcodeHint")}
+              autoComplete="off"
+              maxLength={64}
+            />
+          )}
           <FormError />
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="secondary">{t("admin.branches.cancel")}</Button>
             </DialogClose>
             <FormSubmit>{sku ? t("admin.catalog.save") : title}</FormSubmit>
+          </DialogFooter>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ---- Barcodes (CATL-05) ----------------------------------------------------------------------------
+
+/** An SKU's barcodes, each removable, and a dialog to add one. */
+function Barcodes({ productId, sku }: { productId: string; sku: Sku }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const mayEdit = useSession().can({ anyOf: ["catalog.edit"] }) && !sku.archived;
+  const units = useUnits().data ?? [];
+  const [error, show, clear] = useProblem();
+  const codes = sku.barcodes ?? [];
+
+  async function remove(code: string) {
+    clear();
+    try {
+      await removeBarcode(sku.id ?? "", code);
+      toast({ title: t("admin.products.barcodeRemoved", { code }) });
+    } catch (failure) {
+      show(failure);
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: productKeys.one(productId) });
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-divider pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-fg">{t("admin.products.barcodes")}</h3>
+        {mayEdit && <BarcodeDialog productId={productId} sku={sku} />}
+      </div>
+      {codes.length === 0 ? (
+        <Note>{t("admin.products.noBarcodes")}</Note>
+      ) : (
+        <ul aria-label={t("admin.products.barcodes")} className="flex flex-wrap gap-2 text-sm">
+          {codes.map((b) => {
+            const pack = units.find((u) => u.id === b.unitId);
+            return (
+              <li
+                key={b.code}
+                className="flex items-center gap-2 rounded-control border border-border py-1 pl-3 pr-1"
+              >
+                <span className="font-mono text-fg">{b.code}</span>
+                <Tag>{t(`admin.products.type_${b.type ?? "INTERNAL"}`)}</Tag>
+                {pack && <Tag>{t("admin.products.packTag", { unit: pack.name })}</Tag>}
+                {mayEdit && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t("admin.products.removeBarcode", { code: b.code })}
+                    onClick={() => void remove(b.code ?? "")}
+                  >
+                    <X size={16} aria-hidden />
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Problem error={error} />
+    </div>
+  );
+}
+
+/** Adds a barcode, scanned or typed, on the SKU's base unit or one of its packs. */
+function BarcodeDialog({ productId, sku }: { productId: string; sku: Sku }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const units = useUnits().data ?? [];
+  const packs = usePacks(sku.id ?? "").data?.packs ?? [];
+  const ids = { type: useId(), pack: useId() };
+  const [open, setOpen] = useState(false);
+  const base = units.find((u) => u.id === sku.baseUnitId);
+  const defaults = { code: "", type: "EAN13" as BarcodeType, unitId: "" };
+  const form = useZodForm(
+    z.object({
+      code: z.string().trim().min(1).max(64),
+      type: z.enum(["EAN13", "GS1_DM", "PLU", "INTERNAL"]),
+      unitId: z.string(),
+    }),
+    { defaultValues: defaults },
+  );
+  const code = form.watch("code");
+  // Until the person picks a type, it follows the code (a scanner types it in one go).
+  useEffect(() => {
+    if (!form.getFieldState("type").isDirty) form.setValue("type", guessBarcodeType(code));
+  }, [code, form]);
+
+  async function submit(values: typeof defaults) {
+    const made = await addBarcode(sku.id ?? "", values);
+    await queryClient.invalidateQueries({ queryKey: productKeys.one(productId) });
+    await queryClient.invalidateQueries({ queryKey: productKeys.all });
+    setOpen(false);
+    form.reset(defaults);
+    if (made) toast({ title: t("admin.products.barcodeAdded", { code: made.code }) });
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) form.reset(defaults);
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`${t("admin.products.addBarcode")} · ${sku.skuCode}`}
+          onClick={() => setOpen(true)}
+        >
+          <Plus size={16} aria-hidden />
+          {t("admin.products.addBarcode")}
+        </Button>
+      </DialogTrigger>
+      <DialogContent title={`${t("admin.products.addBarcode")} · ${sku.skuCode}`}>
+        <Form form={form} onSubmit={submit}>
+          <FormTextField
+            name="code"
+            label={t("admin.products.barcode")}
+            placeholder="4791234567891"
+            autoComplete="off"
+            maxLength={64}
+            autoFocus
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              id={ids.type}
+              label={t("admin.products.barcodeType")}
+              hint={t("admin.products.typeHint")}
+            >
+              <select
+                id={ids.type}
+                className={selectClass}
+                defaultValue={defaults.type}
+                {...form.register("type")}
+              >
+                {BARCODE_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {t(`admin.products.type_${type}`)}
+                  </option>
+                ))}
+              </select>
+            </Select>
+            <Select id={ids.pack} label={t("admin.products.onPack")}>
+              <select
+                id={ids.pack}
+                className={selectClass}
+                defaultValue={defaults.unitId}
+                {...form.register("unitId")}
+              >
+                <option value="">
+                  {t("admin.products.baseUnitPack", { unit: base?.name ?? "" })}
+                </option>
+                {packs.map((p) => (
+                  <option key={p.unitId} value={p.unitId}>
+                    {`1 ${units.find((u) => u.id === p.unitId)?.name ?? ""} = ${plainFactor(p.factor)} ${base?.name ?? ""}`}
+                  </option>
+                ))}
+              </select>
+            </Select>
+          </div>
+          <FormError />
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="secondary">{t("admin.branches.cancel")}</Button>
+            </DialogClose>
+            <FormSubmit>{t("admin.products.addBarcode")}</FormSubmit>
           </DialogFooter>
         </Form>
       </DialogContent>

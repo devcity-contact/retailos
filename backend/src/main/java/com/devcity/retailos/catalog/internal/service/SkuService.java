@@ -7,6 +7,7 @@ import com.devcity.retailos.catalog.internal.model.Unit;
 import com.devcity.retailos.catalog.internal.repository.ProductRepository;
 import com.devcity.retailos.catalog.internal.repository.SkuRepository;
 import com.devcity.retailos.catalog.internal.repository.UnitRepository;
+import com.devcity.retailos.catalog.internal.service.BarcodeService.NewBarcode;
 import com.devcity.retailos.platform.error.CommonError;
 import com.devcity.retailos.platform.error.DomainException;
 import com.devcity.retailos.platform.error.InvalidField;
@@ -36,6 +37,7 @@ public class SkuService {
   private final SkuRepository skus;
   private final ProductRepository products;
   private final UnitRepository units;
+  private final BarcodeService barcodes;
   private final AuditApi audit;
   private final Clock clock;
 
@@ -43,29 +45,40 @@ public class SkuService {
       SkuRepository skus,
       ProductRepository products,
       UnitRepository units,
+      BarcodeService barcodes,
       AuditApi audit,
       Clock clock) {
     this.skus = skus;
     this.products = products;
     this.units = units;
+    this.barcodes = barcodes;
     this.audit = audit;
     this.clock = clock;
   }
 
   /**
-   * Adds a variant to a product.
+   * Adds a variant to a product, with its first barcode if one is given.
    *
+   * @param barcode empty for none
    * @throws DomainException {@code 404 REQ-001} for a product the shop doesn't have
-   * @throws InvalidRequestException see {@link #check}, with field names as given
+   * @throws InvalidRequestException see {@link #check}, with field names as given, and {@link
+   *     BarcodeService#check} under {@code barcode.}
    */
   @Transactional
-  public Sku add(UUID productId, UUID baseUnitId, Sku.Details details) {
+  public Sku add(UUID productId, UUID baseUnitId, Sku.Details details, NewBarcode barcode) {
     products.findById(productId).orElseThrow(() -> new DomainException(CommonError.NOT_FOUND));
     List<InvalidField> invalid = check("", baseUnitId, details, null, true);
+    if (barcode != null) {
+      invalid.addAll(barcodes.check("barcode.", null, barcode));
+    }
     if (!invalid.isEmpty()) {
       throw new InvalidRequestException(invalid);
     }
-    return create(productId, baseUnitId, details, "");
+    Sku made = create(productId, baseUnitId, details, "");
+    if (barcode != null) {
+      barcodes.create(made, barcode, "barcode.");
+    }
+    return made;
   }
 
   /**

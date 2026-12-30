@@ -1,6 +1,7 @@
 package com.devcity.retailos.catalog.internal.web;
 
 import com.devcity.retailos.catalog.internal.model.Sku;
+import com.devcity.retailos.catalog.internal.service.BarcodeService;
 import com.devcity.retailos.catalog.internal.service.SkuService;
 import com.devcity.retailos.catalog.internal.web.ProductsController.NewSku;
 import com.devcity.retailos.catalog.internal.web.ProductsController.SkuView;
@@ -14,6 +15,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -29,16 +31,19 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * A product's variants (CATL-04, screen A-21): added and changed with {@code catalog.edit}. They
- * are read with their product ({@code GET /api/v1/products/{id}}).
+ * A product's variants (CATL-04, screen A-21): added, with a first barcode if given (CATL-05), and
+ * changed with {@code catalog.edit}. They are read with their product ({@code GET
+ * /api/v1/products/{id}}).
  */
 @RestController
 class SkusController {
 
   private final SkuService skus;
+  private final BarcodeService barcodes;
 
-  SkusController(SkuService skus) {
+  SkusController(SkuService skus, BarcodeService barcodes) {
     this.skus = skus;
+    this.barcodes = barcodes;
   }
 
   @PostMapping(
@@ -48,10 +53,10 @@ class SkusController {
   @PreAuthorize(CategoriesController.EDIT)
   @ResponseStatus(HttpStatus.CREATED)
   public ResponseEntity<SkuView> addSku(@PathVariable UUID id, @Valid @RequestBody NewSku request) {
-    Sku made = skus.add(id, request.baseUnitId(), request.details());
+    Sku made = skus.add(id, request.baseUnitId(), request.details(), request.newBarcode());
     return ResponseEntity.created(URI.create("/api/v1/skus/" + made.getId()))
         .eTag(ETags.of(made.getVersion()))
-        .body(SkuView.of(made));
+        .body(view(made));
   }
 
   @PutMapping(
@@ -73,7 +78,11 @@ class SkusController {
                 request.soldByWeight(),
                 request.reorderLevel()),
             request.archived());
-    return ETags.ok(SkuView.of(changed), changed.getVersion());
+    return ETags.ok(view(changed), changed.getVersion());
+  }
+
+  private SkuView view(Sku sku) {
+    return SkuView.of(sku, barcodes.forSkus(List.of(sku.getId())).get(sku.getId()));
   }
 
   /**

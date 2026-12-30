@@ -549,6 +549,46 @@
         ]
       }
     },
+    "/api/v1/barcodes/{code}": {
+      "get": {
+        "operationId": "findBarcode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BarcodeMatchView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "barcodes-controller"
+        ]
+      }
+    },
     "/api/v1/branches": {
       "get": {
         "operationId": "listBranches",
@@ -2475,6 +2515,99 @@
         ]
       }
     },
+    "/api/v1/skus/{id}/barcodes": {
+      "post": {
+        "operationId": "addBarcode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BarcodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BarcodeView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "barcodes-controller"
+        ]
+      }
+    },
+    "/api/v1/skus/{id}/barcodes/{code}": {
+      "delete": {
+        "operationId": "removeBarcode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "barcodes-controller"
+        ]
+      }
+    },
     "/api/v1/skus/{id}/unit-conversions": {
       "get": {
         "operationId": "skuConversions",
@@ -3482,6 +3615,84 @@
           }
         }
       },
+      "BarcodeMatchView": {
+        "type": "object",
+        "properties": {
+          "barcode": {
+            "$ref": "#/components/schemas/BarcodeView"
+          },
+          "batchTracked": {
+            "type": "boolean"
+          },
+          "productArchived": {
+            "type": "boolean"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "productNameSi": {
+            "type": "string"
+          },
+          "productNameTa": {
+            "type": "string"
+          },
+          "sku": {
+            "$ref": "#/components/schemas/SkuView"
+          }
+        }
+      },
+      "BarcodeRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 0
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "EAN13",
+              "GS1_DM",
+              "PLU",
+              "INTERNAL"
+            ]
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "code",
+          "type"
+        ]
+      },
+      "BarcodeView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "EAN13",
+              "GS1_DM",
+              "PLU",
+              "INTERNAL"
+            ]
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "BranchChange": {
         "type": "object",
         "properties": {
@@ -4390,6 +4601,9 @@
       "NewSku": {
         "type": "object",
         "properties": {
+          "barcode": {
+            "$ref": "#/components/schemas/BarcodeRequest"
+          },
           "baseUnitId": {
             "type": "string",
             "format": "uuid"
@@ -5580,6 +5794,12 @@
         "properties": {
           "archived": {
             "type": "boolean"
+          },
+          "barcodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BarcodeView"
+            }
           },
           "baseUnitId": {
             "type": "string",

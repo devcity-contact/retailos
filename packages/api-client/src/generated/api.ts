@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/barcodes/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["findBarcode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/branches": {
         parameters: {
             query?: never;
@@ -772,6 +788,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/skus/{id}/barcodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addBarcode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skus/{id}/barcodes/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeBarcode"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/skus/{id}/unit-conversions": {
         parameters: {
             query?: never;
@@ -1014,6 +1062,31 @@ export interface components {
             recordedAt?: string;
             /** Format: int64 */
             seq?: number;
+        };
+        BarcodeMatchView: {
+            barcode?: components["schemas"]["BarcodeView"];
+            batchTracked?: boolean;
+            productArchived?: boolean;
+            /** Format: uuid */
+            productId?: string;
+            productName?: string;
+            productNameSi?: string;
+            productNameTa?: string;
+            sku?: components["schemas"]["SkuView"];
+        };
+        BarcodeRequest: {
+            code: string;
+            /** @enum {string} */
+            type: "EAN13" | "GS1_DM" | "PLU" | "INTERNAL";
+            /** Format: uuid */
+            unitId?: string;
+        };
+        BarcodeView: {
+            code?: string;
+            /** @enum {string} */
+            type?: "EAN13" | "GS1_DM" | "PLU" | "INTERNAL";
+            /** Format: uuid */
+            unitId?: string;
         };
         BranchChange: {
             address?: string;
@@ -1300,6 +1373,7 @@ export interface components {
             name?: string;
         };
         NewSku: {
+            barcode?: components["schemas"]["BarcodeRequest"];
             /** Format: uuid */
             baseUnitId: string;
             /**
@@ -1687,6 +1761,7 @@ export interface components {
         };
         SkuView: {
             archived?: boolean;
+            barcodes?: components["schemas"]["BarcodeView"][];
             /** Format: uuid */
             baseUnitId?: string;
             /** Format: uuid */
@@ -2146,6 +2221,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefreshedView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    findBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeMatchView"];
                 };
             };
             /** @description The request failed: Problem Details (RFC 9457). */
@@ -3550,6 +3656,71 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SkuView"];
                 };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BarcodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BarcodeView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request failed: Problem Details (RFC 9457). */
             default: {
