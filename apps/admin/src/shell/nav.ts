@@ -71,11 +71,14 @@ export const BRANCHES_PAGE: Needs = [
   { anyOf: ["device.manage"] },
 ];
 
-/** A-22: whoever may read the categories and brands (GET /api/v1/categories). */
+/** A-22: whoever may change, or price, the categories and brands; receivers read them in lists. */
 export const CATALOG_PAGE: Needs = { anyOf: ["catalog.edit", "price.edit"] };
 
-/** A-24: whoever may read the units (GET /api/v1/units): receiving converts packs too. */
-export const UNITS_PAGE: Needs = { anyOf: ["catalog.edit", "price.edit", "stock.receive"] };
+/** A-20, A-24: whoever may read the products and units (GET /api/v1/products, /units). */
+export const PRODUCTS_PAGE: Needs = { anyOf: ["catalog.edit", "price.edit", "stock.receive"] };
+
+/** A-24: as A-20; receiving converts packs too. */
+export const UNITS_PAGE: Needs = PRODUCTS_PAGE;
 
 export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
   {
@@ -104,9 +107,8 @@ export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
         key: "products",
         icon: Package,
         screen: "A-20",
-        // Categories & brands (A-22) until the products list (A-20, CATL-03) is built.
-        to: "/products/categories",
-        needs: CATALOG_PAGE,
+        to: "/products",
+        needs: PRODUCTS_PAGE,
       },
       {
         key: "stock",

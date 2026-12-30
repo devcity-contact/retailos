@@ -1,0 +1,327 @@
+// A-20 Products and A-21 the product editor in the DOM with the app's real routes (CATL-03),
+// against a fake server.
+import { createApiClient } from "@retailos/api-client";
+import { ToastProvider } from "@retailos/ui";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AuthContext } from "../auth/AuthProvider";
+import type { Profile } from "../auth/session";
+import { fakeAuth, ownerProfile, profileWith } from "../auth/testing";
+import { routeTree } from "../routeTree.gen";
+import { sessionFrom, SessionContext } from "../session";
+import { RouteError } from "../shell/RouteError";
+
+type Row = Record<string, unknown>;
+
+const server = vi.hoisted(() => ({
+  products: [] as Row[],
+  packs: {} as Record<string, Row>,
+  sent: [] as {
+    method: string;
+    path: string;
+    query: URLSearchParams;
+    ifMatch: string | null;
+    body: unknown;
+  }[],
+}));
+
+vi.mock("../auth/api", () => {
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const fetch = async (input: RequestInfo | URL) => {
+    const request = input as Request;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const text = await request.text();
+    const body = (text ? JSON.parse(text) : undefined) as Row | undefined;
+    server.sent.push({
+      method: request.method,
+      path,
+      query: url.searchParams,
+      ifMatch: request.headers.get("If-Match"),
+      body,
+    });
+    const productId = /^\/api\/v1\/products\/([^/]+)$/.exec(path)?.[1];
+    const archive = /^\/api\/v1\/products\/([^/]+)\/(archive|restore)$/.exec(path);
+    const packsOf = /^\/api\/v1\/skus\/([^/]+)\/unit-conversions$/.exec(path)?.[1];
+    const find = (id: string | undefined) => server.products.find((p) => p["id"] === id);
+    if (archive) {
+      const product = find(archive[1]) as Row;
+      Object.assign(product, {
+        archived: archive[2] === "archive",
+        version: Number(product["version"]) + 1,
+      });
+      return json(product);
+    }
+    if (productId && request.method === "GET") return json(find(productId));
+    if (productId && request.method === "PUT") {
+      const product = find(productId) as Row;
+      Object.assign(product, { nameSi: undefined, nameTa: undefined, brandId: undefined }, body, {
+        version: Number(product["version"]) + 1,
+      });
+      return json(product);
+    }
+    if (packsOf && request.method === "GET") return json(server.packs[packsOf]);
+    if (packsOf && request.method === "PUT") {
+      const before = server.packs[packsOf] as Row;
+      server.packs[packsOf] = { ...before, ...body, version: Number(before["version"]) + 1 };
+      return json(server.packs[packsOf]);
+    }
+    switch (`${request.method} ${path}`) {
+      case "GET /api/v1/products":
+        return json({
+          items: server.products.filter(
+            (p) =>
+              !url.searchParams.get("q") ||
+              String(p["name"]).includes(url.searchParams.get("q") ?? ""),
+          ),
+          last: true,
+        });
+      case "POST /api/v1/products": {
+        const sku: Row = { id: "s-new", ...(body?.["sku"] as Row), archived: false, version: 0 };
+        const made = { id: "p-new", ...body, skus: [sku], archived: false, version: 0 };
+        server.products.push(made);
+        server.packs["s-new"] = {
+          skuId: "s-new",
+          baseUnitId: sku["baseUnitId"],
+          packs: [],
+          version: 0,
+        };
+        return json(made, 201);
+      }
+      case "GET /api/v1/categories":
+        return json([
+          { id: "c-ph", name: "Pharmacy", sortOrder: 0, archived: false, version: 0 },
+          {
+            id: "c-pain",
+            parentId: "c-ph",
+            name: "Pain relief",
+            sortOrder: 0,
+            archived: false,
+            version: 0,
+          },
+          { id: "c-gr", name: "Grocery", sortOrder: 1, archived: false, version: 0 },
+        ]);
+      case "GET /api/v1/brands":
+        return json([{ id: "b-gsk", name: "GSK", archived: false, version: 0 }]);
+      case "GET /api/v1/units":
+        return json([
+          {
+            id: "u-box",
+            name: "Box",
+            symbol: "box",
+            decimals: 0,
+            archived: false,
+            inUse: true,
+            version: 0,
+          },
+          {
+            id: "u-strip",
+            name: "Strip",
+            symbol: "str",
+            decimals: 0,
+            archived: false,
+            inUse: true,
+            version: 0,
+          },
+        ]);
+      case "GET /api/v1/tax-rates":
+        return json([
+          { id: "t-vat", name: "VAT standard", rate: "18.0000", validFrom: "2024-01-01" },
+          { id: "t-ex", name: "VAT exempt", rate: "0.0000", validFrom: "2024-01-01" },
+        ]);
+      default:
+        return new Response("not found", { status: 404 });
+    }
+  };
+  const api = createApiClient({ baseUrl: "https://api.example.lk", fetch });
+  return { api, publicApi: api, API_URL: "https://api.example.lk" };
+});
+
+beforeEach(() => {
+  server.products = [
+    {
+      id: "p-pan",
+      name: "Panadol 500mg",
+      nameSi: "පැනඩෝල්",
+      categoryId: "c-pain",
+      brandId: "b-gsk",
+      taxRateId: "t-ex",
+      batchTracked: true,
+      archived: false,
+      skus: [
+        {
+          id: "s-pan",
+          skuCode: "PAN-500",
+          variantLabel: "500 mg",
+          baseUnitId: "u-strip",
+          archived: false,
+          version: 3,
+        },
+      ],
+      version: 2,
+    },
+  ];
+  server.packs = {
+    "s-pan": {
+      skuId: "s-pan",
+      baseUnitId: "u-strip",
+      packs: [{ unitId: "u-box", factor: "10.000" }],
+      version: 3,
+    },
+  };
+  server.sent = [];
+});
+
+async function renderAt(path: string, profile: Profile = ownerProfile) {
+  const auth = fakeAuth({ status: "signedIn", profile });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createRouter({
+    routeTree,
+    context: { queryClient, auth },
+    history: createMemoryHistory({ initialEntries: [path] }),
+    defaultErrorComponent: RouteError,
+  });
+  render(
+    <SessionContext value={sessionFrom(profile, () => undefined)}>
+      <AuthContext value={auth}>
+        <QueryClientProvider client={queryClient}>
+          <ToastProvider>
+            <RouterProvider router={router} />
+          </ToastProvider>
+        </QueryClientProvider>
+      </AuthContext>
+    </SessionContext>,
+  );
+  await screen.findByRole("heading", { level: 1 });
+  return router;
+}
+
+const sent = (method: string, path: string) =>
+  server.sent.filter((r) => r.method === method && r.path === path);
+
+describe("A-20 products", () => {
+  it("lists the products with their SKUs, category path, brand and tax rate", async () => {
+    await renderAt("/products");
+
+    const list = await screen.findByRole("list", { name: "Products" });
+    const row = within(list).getByRole("listitem");
+    expect(within(row).getByRole("link", { name: "Panadol 500mg" })).toBeInTheDocument();
+    expect(within(row).getByText("PAN-500 · 500 mg")).toBeInTheDocument();
+    expect(await within(row).findByText("Pharmacy › Pain relief")).toBeInTheDocument();
+    expect(await within(row).findByText("GSK")).toBeInTheDocument();
+    expect(within(row).getByText("Batches")).toBeInTheDocument();
+  });
+
+  it("searches and filters on the server", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products");
+
+    await user.type(await screen.findByLabelText("Search"), "Pana");
+    await user.selectOptions(screen.getByLabelText("Category"), "Pharmacy");
+    await user.selectOptions(screen.getByLabelText("Status"), "Archived");
+
+    await waitFor(() => {
+      const query = sent("GET", "/api/v1/products").at(-1)?.query;
+      expect(query?.get("q")).toBe("Pana");
+      expect(query?.get("categoryId")).toBe("c-ph");
+      expect(query?.get("status")).toBe("ARCHIVED");
+    });
+  });
+});
+
+describe("A-21 product editor", () => {
+  it("creates a product with its first SKU and opens it", async () => {
+    const user = userEvent.setup();
+    const router = await renderAt("/products/new");
+
+    await user.type(await screen.findByLabelText("Name in English"), "Samaposha");
+    await user.selectOptions(screen.getByLabelText("Category"), "Grocery");
+    await user.selectOptions(screen.getByLabelText("Tax rate"), "VAT standard");
+    await user.type(screen.getByLabelText("SKU code"), "SAM-1");
+    await user.selectOptions(screen.getByLabelText("Counted in"), "Box");
+    await user.click(screen.getByRole("button", { name: "Create product" }));
+
+    await waitFor(() => expect(sent("POST", "/api/v1/products")).toHaveLength(1));
+    expect(sent("POST", "/api/v1/products")[0]?.body).toEqual({
+      name: "Samaposha",
+      categoryId: "c-gr",
+      taxRateId: "t-vat",
+      batchTracked: false,
+      sku: { skuCode: "SAM-1", baseUnitId: "u-box" },
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/products/p-new"));
+    expect(await screen.findByText("Samaposha added")).toBeInTheDocument();
+  });
+
+  it("saves the details from the version read", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    const name = await screen.findByLabelText("Name in English");
+    expect(screen.getByLabelText("Category")).toHaveValue("c-pain");
+    expect(screen.getByLabelText("Tax rate")).toHaveValue("t-ex");
+    expect(screen.getByLabelText(/Keep stock in batches/)).toBeChecked();
+    await user.clear(name);
+    await user.type(name, "Panadol Extra");
+    await user.selectOptions(screen.getByLabelText("Brand"), "No brand");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(sent("PUT", "/api/v1/products/p-pan")).toHaveLength(1));
+    expect(sent("PUT", "/api/v1/products/p-pan")[0]).toMatchObject({
+      ifMatch: '"2"',
+      body: {
+        name: "Panadol Extra",
+        nameSi: "පැනඩෝල්",
+        categoryId: "c-pain",
+        taxRateId: "t-ex",
+        batchTracked: true,
+      },
+    });
+    expect(sent("PUT", "/api/v1/products/p-pan")[0]?.body).not.toHaveProperty("brandId");
+  });
+
+  it("archives a product", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    await user.click(await screen.findByRole("button", { name: "Archive" }));
+
+    await waitFor(() => expect(sent("POST", "/api/v1/products/p-pan/archive")).toHaveLength(1));
+    expect(await screen.findByText(/This product is archived/)).toBeInTheDocument();
+  });
+
+  it("changes an SKU's packs from the SKU's version", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    const packs = await screen.findByRole("list", { name: "Packs of PAN-500" });
+    expect(within(packs).getByLabelText("Holds")).toHaveValue("10");
+    const save = screen.getByRole("button", { name: "Save packs" });
+    expect(save).toBeDisabled();
+
+    await user.clear(within(packs).getByLabelText("Holds"));
+    await user.type(within(packs).getByLabelText("Holds"), "2.5");
+    await user.click(save);
+
+    await waitFor(() => expect(sent("PUT", "/api/v1/skus/s-pan/unit-conversions")).toHaveLength(1));
+    expect(sent("PUT", "/api/v1/skus/s-pan/unit-conversions")[0]).toMatchObject({
+      ifMatch: '"3"',
+      body: { packs: [{ unitId: "u-box", factor: "2.5" }] },
+    });
+  });
+
+  it("is read-only for someone who receives stock", async () => {
+    await renderAt("/products/p-pan", profileWith("stock.receive"));
+
+    expect(await screen.findByLabelText("Name in English")).toBeDisabled();
+    expect(
+      screen.getByText("Only someone who edits the catalog can change products."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save packs" })).not.toBeInTheDocument();
+  });
+});

@@ -1,5 +1,5 @@
 // The back office's user stories, step by step, as pictures for the User guide (ADMA-01 to
-// ADMA-11, CATL-01, CATL-02). Each test is one story; each shot() is one numbered step in ../Doc/user-guide.html.
+// ADMA-11, CATL-01 to CATL-03). Each test is one story; each shot() is one numbered step in ../Doc/user-guide.html.
 // Names are <screen>-<step>-<what>, e.g. a05-1-create-shop.
 import { expect, test, type Page } from "@playwright/test";
 import { fakeApi } from "../e2e/fakeApi";
@@ -178,6 +178,40 @@ test("branches and registers (A-81)", async ({ page }) => {
   const enroll = page.getByRole("dialog", { name: "Enroll a device" });
   await expect(enroll.getByText("K7QM-3XZP-9WTB")).toBeVisible();
   await shot(page, "a81-3-enrollment-code");
+});
+
+test("products (A-20, A-21)", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/products");
+  await expect(heading(page)).toHaveText("Products");
+  await expect(page.getByRole("list", { name: "Products" })).toContainText("Panadol 500mg");
+  await expect(page.getByRole("list", { name: "Products" })).toContainText(
+    "Pharmacy › Pain relief",
+  );
+  await shot(page, "a20-1-products");
+
+  await page.getByRole("link", { name: "Add product" }).click();
+  await page.getByLabel("Name in English").fill("Samaposha");
+  await page.getByLabel("Name in Sinhala").fill("සමපෝෂ");
+  await page.getByLabel("Category").selectOption({ label: "Grocery" });
+  await page.getByLabel("Brand").selectOption({ label: "Maliban" });
+  await page.getByLabel("Tax rate").selectOption({ label: "VAT exempt" });
+  await page.getByLabel("SKU code").fill("SAM-200");
+  await page.getByLabel("Variant").fill("200 g");
+  await page.getByLabel("Counted in").selectOption({ label: "Piece" });
+  await shot(page, "a21-1-new-product");
+  await page.getByRole("button", { name: "Create product" }).click();
+  await expect(heading(page)).toHaveText("Product");
+
+  await page.getByRole("button", { name: "Add pack" }).click();
+  const packs = page.getByRole("list", { name: "Packs of SAM-200" });
+  await packs.getByLabel("Pack unit").selectOption({ label: "Box" });
+  await packs.getByLabel("Holds").fill("24");
+  await page.getByRole("button", { name: "Save packs" }).click();
+  await expect(page.getByText("Packs of SAM-200 saved").first()).toBeVisible();
+  await page.addStyleTag({ content: "[data-swipe-direction] { display: none !important; }" });
+  await page.getByRole("region", { name: "SKUs" }).scrollIntoViewIfNeeded();
+  await shot(page, "a21-2-sku-packs");
 });
 
 test("categories and brands (A-22)", async ({ page }) => {

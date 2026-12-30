@@ -30,14 +30,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The category tree, for screen A-22 and the product editor (CATL-01). Someone who edits the
- * catalog or its prices in any branch reads it; changing it needs {@code catalog.edit}. The catalog
- * is the shop's, the same in every branch.
+ * catalog or its prices, or receives stock, in any branch reads it; changing it needs {@code
+ * catalog.edit}. The catalog is the shop's, the same in every branch.
  */
 @RestController
 class CategoriesController {
 
   static final String READ =
-      "hasPermission('any', 'catalog.edit') or hasPermission('any', 'price.edit')";
+      "hasPermission('any', 'catalog.edit') or hasPermission('any', 'price.edit')"
+          + " or hasPermission('any', 'stock.receive')";
   static final String EDIT = "hasPermission('any', 'catalog.edit')";
   static final String COLOUR = "^#[0-9A-Fa-f]{6}$";
 

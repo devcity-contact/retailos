@@ -1,0 +1,266 @@
+package com.devcity.retailos.catalog.internal.web;
+
+import com.devcity.retailos.catalog.internal.model.Product;
+import com.devcity.retailos.catalog.internal.model.ProductFilter;
+import com.devcity.retailos.catalog.internal.model.ProductRow;
+import com.devcity.retailos.catalog.internal.model.Sku;
+import com.devcity.retailos.catalog.internal.service.ProductService;
+import com.devcity.retailos.catalog.internal.service.ProductService.FirstSku;
+import com.devcity.retailos.catalog.internal.service.ProductService.Found;
+import com.devcity.retailos.catalog.internal.service.ProductService.Listed;
+import com.devcity.retailos.platform.paging.Page;
+import com.devcity.retailos.platform.paging.PageParams;
+import com.devcity.retailos.platform.web.ETags;
+import com.devcity.retailos.platform.web.ExpectedVersion;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Products, for the products list (A-20) and editor (A-21) (CATL-03). Read like the units ({@link
+ * UnitsController#READ}): the catalog, prices and receiving all need them; changing them needs
+ * {@code catalog.edit}.
+ */
+@RestController
+@Validated
+class ProductsController {
+
+  private final ProductService products;
+
+  ProductsController(ProductService products) {
+    this.products = products;
+  }
+
+  /**
+   * @param q part of a name (English, Sinhala or Tamil) or SKU code, or a whole barcode
+   * @param categoryId a category; a top-level one includes its subcategories
+   * @param status ACTIVE (the default) or ARCHIVED
+   */
+  @GetMapping(path = "/api/v1/products", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(UnitsController.READ)
+  public Page<ProductSummaryView> listProducts(
+      @Valid @ParameterObject PageParams page,
+      @RequestParam(required = false) @Size(max = 100) String q,
+      @RequestParam(required = false) UUID categoryId,
+      @RequestParam(required = false) UUID brandId,
+      @RequestParam(required = false, defaultValue = "ACTIVE") Status status) {
+    return products
+        .list(new ProductFilter(q, categoryId, brandId, status == Status.ARCHIVED), page)
+        .map(ProductSummaryView::of);
+  }
+
+  @PostMapping(
+      path = "/api/v1/products",
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(CategoriesController.EDIT)
+  @ResponseStatus(HttpStatus.CREATED)
+  public ResponseEntity<ProductView> createProduct(@Valid @RequestBody NewProduct request) {
+    Found made =
+        products.create(
+            request.details(),
+            new FirstSku(
+                request.sku().skuCode(), request.sku().variantLabel(), request.sku().baseUnitId()));
+    return ResponseEntity.created(URI.create("/api/v1/products/" + made.product().getId()))
+        .eTag(ETags.of(made.product().getVersion()))
+        .body(ProductView.of(made));
+  }
+
+  @GetMapping(path = "/api/v1/products/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(UnitsController.READ)
+  public ResponseEntity<ProductView> getProduct(@PathVariable UUID id) {
+    Found found = products.get(id);
+    return ETags.ok(ProductView.of(found), found.product().getVersion());
+  }
+
+  @PutMapping(
+      path = "/api/v1/products/{id}",
+      consumes = MediaType.APPLICATION_JSON_VALUE,
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(CategoriesController.EDIT)
+  public ResponseEntity<ProductView> changeProduct(
+      @PathVariable UUID id,
+      @RequestHeader(HttpHeaders.IF_MATCH) ExpectedVersion expected,
+      @Valid @RequestBody ProductChange request) {
+    Found changed = products.change(id, expected, request.details());
+    return ETags.ok(ProductView.of(changed), changed.product().getVersion());
+  }
+
+  /** Never deleted: past sales keep pointing to it. */
+  @PostMapping(path = "/api/v1/products/{id}/archive", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(CategoriesController.EDIT)
+  public ResponseEntity<ProductView> archiveProduct(@PathVariable UUID id) {
+    Found archived = products.archive(id, true);
+    return ETags.ok(ProductView.of(archived), archived.product().getVersion());
+  }
+
+  @PostMapping(path = "/api/v1/products/{id}/restore", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(CategoriesController.EDIT)
+  public ResponseEntity<ProductView> restoreProduct(@PathVariable UUID id) {
+    Found restored = products.archive(id, false);
+    return ETags.ok(ProductView.of(restored), restored.product().getVersion());
+  }
+
+  enum Status {
+    ACTIVE,
+    ARCHIVED
+  }
+
+  /**
+   * A new product with its first SKU.
+   *
+   * @param nameSi the name in Sinhala; empty for none
+   * @param nameTa the name in Tamil; empty for none
+   * @param brandId empty for none
+   * @param batchTracked true to keep stock per batch with an expiry date (pharmacy, grocery)
+   */
+  record NewProduct(
+      @NotBlank @Size(max = 120) String name,
+      @Size(max = 120) String nameSi,
+      @Size(max = 120) String nameTa,
+      @NotNull UUID categoryId,
+      UUID brandId,
+      @NotNull UUID taxRateId,
+      @NotNull Boolean batchTracked,
+      @NotNull @Valid NewSku sku) {
+
+    Product.Details details() {
+      return new Product.Details(
+          name, nameSi, nameTa, categoryId, brandId, taxRateId, batchTracked);
+    }
+  }
+
+  /**
+   * A product's first SKU.
+   *
+   * @param skuCode the shop's own code, e.g. MP-400; unique in the shop
+   * @param variantLabel e.g. 400 g, 500 ml, Red; empty for none
+   * @param baseUnitId the unit its stock is always kept in
+   */
+  record NewSku(
+      @NotBlank @Size(max = 40) String skuCode,
+      @Size(max = 60) String variantLabel,
+      @NotNull UUID baseUnitId) {}
+
+  /** What a product becomes. */
+  record ProductChange(
+      @NotBlank @Size(max = 120) String name,
+      @Size(max = 120) String nameSi,
+      @Size(max = 120) String nameTa,
+      @NotNull UUID categoryId,
+      UUID brandId,
+      @NotNull UUID taxRateId,
+      @NotNull Boolean batchTracked) {
+
+    Product.Details details() {
+      return new Product.Details(
+          name, nameSi, nameTa, categoryId, brandId, taxRateId, batchTracked);
+    }
+  }
+
+  /** One SKU of a product. */
+  record SkuView(
+      UUID id,
+      String skuCode,
+      String variantLabel,
+      UUID baseUnitId,
+      boolean archived,
+      long version) {
+
+    static SkuView of(Sku sku) {
+      return new SkuView(
+          sku.getId(),
+          sku.getSkuCode(),
+          sku.getVariantLabel(),
+          sku.getBaseUnitId(),
+          sku.isArchived(),
+          sku.getVersion());
+    }
+  }
+
+  /**
+   * One product with its SKUs.
+   *
+   * @param version send it back as If-Match to change the product
+   */
+  record ProductView(
+      UUID id,
+      String name,
+      String nameSi,
+      String nameTa,
+      UUID categoryId,
+      UUID brandId,
+      UUID taxRateId,
+      boolean batchTracked,
+      boolean archived,
+      List<SkuView> skus,
+      long version) {
+
+    static ProductView of(Found found) {
+      Product.Details d = found.product().details();
+      return new ProductView(
+          found.product().getId(),
+          d.name(),
+          d.nameSi(),
+          d.nameTa(),
+          d.categoryId(),
+          d.brandId(),
+          d.taxRateId(),
+          d.batchTracked(),
+          found.product().isArchived(),
+          found.skus().stream().map(SkuView::of).toList(),
+          found.product().getVersion());
+    }
+  }
+
+  /** One product in a list, with its SKUs; prices and barcodes come with their tasks. */
+  record ProductSummaryView(
+      UUID id,
+      String name,
+      String nameSi,
+      String nameTa,
+      UUID categoryId,
+      UUID brandId,
+      UUID taxRateId,
+      boolean batchTracked,
+      boolean archived,
+      List<SkuView> skus,
+      long version) {
+
+    static ProductSummaryView of(Listed listed) {
+      ProductRow p = listed.product();
+      return new ProductSummaryView(
+          p.id(),
+          p.name(),
+          p.nameSi(),
+          p.nameTa(),
+          p.categoryId(),
+          p.brandId(),
+          p.taxRateId(),
+          p.batchTracked(),
+          p.archived(),
+          listed.skus().stream().map(SkuView::of).toList(),
+          p.version());
+    }
+  }
+}
