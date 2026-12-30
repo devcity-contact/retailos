@@ -77,6 +77,12 @@ dependencies {
     runtimeOnly(libs.opentelemetry.exporter.sender.jdk)
     // OpenAPI document per API group, and Swagger UI in local and staging (CORE-10).
     implementation(libs.springdoc.openapi.webmvc.ui)
+    // File storage on any S3-compatible service (CATL-07, tech-stack.html): the synchronous S3
+    // client over Apache HttpClient; the asynchronous Netty client isn't used.
+    implementation(platform(libs.aws.sdk.bom))
+    implementation(libs.aws.s3) {
+        exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+    }
     // Compile-time too: the migration step sets the application role's password with PGConnection
     // (DEPL-03), which hashes it here, so the password itself never reaches the server's logs.
     implementation(libs.postgresql)

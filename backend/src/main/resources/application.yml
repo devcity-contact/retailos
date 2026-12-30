@@ -156,9 +156,9 @@ management:
         liveness:
           include: livenessState
         # /actuator/health/readiness: can it serve requests? Off while starting and stopping, and
-        # while the database doesn't answer. The object storage check joins it with CATL-07.
+        # while the database or the file storage doesn't answer (CATL-07).
         readiness:
-          include: readinessState,db
+          include: readinessState,db,storage
   # Tracing with OpenTelemetry (OBS-02, operations.html#tracing): a span for every request and for
   # every scheduled job run, one per shop inside a job. The request's trace and span ids are the ones
   # in its log lines. Spans leave the server over OTLP only when OTEL_EXPORTER_OTLP_ENDPOINT is set

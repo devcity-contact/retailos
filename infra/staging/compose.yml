@@ -7,6 +7,9 @@
 #             retailos_app its login, and exits (DEPL-03); the backend waits for it to succeed
 #   backend   the CI-built image, by digest, as retailos_app; no published port
 #   postgres  PostgreSQL 18; owner retailos_migrator; no published port
+#   s3        file storage (CATL-07): SeaweedFS, S3-compatible; no published port. Browsers open
+#             files only by 5-minute signed links, through Caddy as files.<STAGING_DOMAIN>
+#   s3-init   once per `up`: creates the bucket if it isn't there; the backend waits for it
 #
 # On the VM this file and the Caddyfile sit in /opt/retailos, next to .env (secrets, written by hand)
 # and .env.image (the backend image, written by deploy.sh). infra/staging/deploy.sh copies them and
@@ -72,6 +75,14 @@ services:
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?set MFA_ENCRYPTION_KEY in .env}
       # A secret with no default in the staging settings (AUTN-13): empty without a provider.
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      # Read at start-up too, though this step stores nothing.
+      # File storage (CATL-07): the s3 service below. Signed links name files.<domain>, which
+      # Caddy sends to it; the secret key is in .env (bootstrap.sh).
+      S3_BUCKET: retailos-staging
+      S3_ENDPOINT: http://s3:8333
+      S3_PUBLIC_ENDPOINT: https://files.${STAGING_DOMAIN}
+      S3_ACCESS_KEY: retailos
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
     tmpfs:
       - /tmp
     # It ends instead of serving, so the image's health check doesn't apply.
@@ -118,10 +129,19 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
       OTEL_TRACES_SAMPLER_ARG: ${OTEL_TRACES_SAMPLER_ARG:-1.0}
+      # File storage (CATL-07): the s3 service below. Signed links name files.<domain>, which
+      # Caddy sends to it; the secret key is in .env (bootstrap.sh).
+      S3_BUCKET: retailos-staging
+      S3_ENDPOINT: http://s3:8333
+      S3_PUBLIC_ENDPOINT: https://files.${STAGING_DOMAIN}
+      S3_ACCESS_KEY: retailos
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
     tmpfs:
       - /tmp
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      s3-init:
         condition: service_completed_successfully
     # The image's HEALTHCHECK asks readiness on port 8081 (CORE-14); `up --wait` waits for it.
     logging: *logging
@@ -147,7 +167,59 @@ services:
       retries: 20
     logging: *logging
 
+  # File storage (CATL-07): SeaweedFS, as in docker compose locally (SET-08). Its one identity's
+  # keys are written at start from .env into a file in memory, so no key file sits on the VM.
+  s3:
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    restart: unless-stopped
+    <<: *hardening
+    environment:
+      S3_ACCESS_KEY: retailos
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY in .env}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        umask 077
+        printf '{"identities":[{"name":"retailos","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' \
+          "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" >/tmp/s3.json
+        exec weed server -dir=/data -ip.bind=0.0.0.0 -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+    volumes:
+      - s3-data:/data
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://127.0.0.1:9333/cluster/status && wget -q -O /dev/null http://127.0.0.1:8888/
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging: *logging
+
+  # Creates the bucket if it doesn't exist yet, then exits.
+  s3-init:
+    image: chrislusf/seaweedfs:4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9
+    restart: "no"
+    <<: *hardening
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if echo "s3.bucket.list" | weed shell -master=s3:9333 | grep -qw retailos-staging; then
+          echo "bucket retailos-staging already exists"
+        else
+          echo "s3.bucket.create -name retailos-staging" | weed shell -master=s3:9333 && echo "bucket retailos-staging created"
+        fi
+    tmpfs:
+      - /tmp
+    healthcheck:
+      disable: true
+    depends_on:
+      s3:
+        condition: service_healthy
+    logging: *logging
+
 volumes:
   postgres-data:
+  s3-data:
   caddy-data:
   caddy-config:
