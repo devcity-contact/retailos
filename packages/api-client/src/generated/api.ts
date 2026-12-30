@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/barcodes/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/barcodes/{code}": {
         parameters: {
             query?: never;
@@ -1678,6 +1694,33 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        ScanRequest: {
+            data: string;
+        };
+        ScanView: {
+            ais?: {
+                [key: string]: string;
+            };
+            batch?: string;
+            code?: string;
+            /** Format: date */
+            expiry?: string;
+            gtin?: string;
+            /** @enum {string} */
+            kind?: "PLAIN" | "GS1" | "WEIGHT" | "PRICE";
+            match?: components["schemas"]["BarcodeMatchView"];
+            /**
+             * @description A decimal number. A string, never a JSON number.
+             * @example 0.18
+             */
+            price?: string;
+            /**
+             * @description A decimal number. A string, never a JSON number.
+             * @example 0.18
+             */
+            quantity?: string;
+            serial?: string;
+        };
         SessionView: {
             current?: boolean;
             /** Format: uuid */
@@ -2221,6 +2264,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefreshedView"];
+                };
+            };
+            /** @description The request failed: Problem Details (RFC 9457). */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScanView"];
                 };
             };
             /** @description The request failed: Problem Details (RFC 9457). */

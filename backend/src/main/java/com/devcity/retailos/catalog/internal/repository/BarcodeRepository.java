@@ -13,6 +13,9 @@ public interface BarcodeRepository extends JpaRepository<Barcode, UUID> {
   /** The barcodes stored as any of these codes: at most one, codes being unique in a shop. */
   List<Barcode> findByCodeIn(Collection<String> codes);
 
+  /** The barcodes of this type stored as any of these codes, e.g. a scale label's PLU. */
+  List<Barcode> findByTypeAndCodeIn(Barcode.Type type, Collection<String> codes);
+
   /** These SKUs' barcodes, by code. */
   List<Barcode> findBySkuIdInOrderByCode(Collection<UUID> skuIds);
 

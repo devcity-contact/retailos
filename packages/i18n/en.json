@@ -767,7 +767,7 @@
       "noBarcodes": "No barcodes yet: add one so it can be scanned.",
       "addBarcode": "Add barcode",
       "barcode": "Barcode",
-      "barcodeHint": "Optional. Scan it or type it: EAN-13, UPC-A, a GS1 code's GTIN, a scale PLU or your own code.",
+      "barcodeHint": "Optional. Scan it or type it: EAN-13, UPC-A, a GS1 2D code (only its GTIN is kept), a scale PLU or your own code.",
       "barcodeType": "Type",
       "type_EAN13": "EAN-13 or UPC-A",
       "type_GS1_DM": "GS1 2D code (GTIN)",

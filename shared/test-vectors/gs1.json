@@ -1,0 +1,442 @@
+{
+  "description": "How a scan is read (CATL-06, F-101, F-204, F-704, US-05, US-07). gs1: a GS1 element string, raw (with a symbology prefix ]d2, ]Q3, ]C1 or ]e0, or a leading group separator for FNC1, and a group separator, U+001D, after each variable-length field but the last) or written with brackets. expected.ais is every field by its AI, as written; expiry is AI 17 as a date: day 00 is the month's last day, and the century is GS1's: a year 51 or more ahead of today's is in the last century, 50 or more back in the next. A case with problem is refused: FORMAT, CHECK_DIGIT, DATE or UNKNOWN_AI. isGs1 and notGs1: whether a scan is taken as a GS1 element string at all. weight: a scale label, read with defaultFormat unless a case has its own format; the 12- or 13-digit code is read as 13 (a UPC-A gets a leading 0); value is the weight in kg or the price, a decimal string with the layout's decimals (INV-03). notWeight: not a scale label in that layout. The server (Gs1, ScaleLabel) and the register (REGC-04) must give these answers.",
+  "today": "2026-12-30",
+  "gs1": [
+    {
+      "name": "a pharmacy DataMatrix, raw, with its ]d2 prefix and a separator after the batch",
+      "data": "]d201095011010209171727093010A123\u001d21SN0001",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": "A123",
+        "expiry": "2027-09-30",
+        "serial": "SN0001",
+        "ais": {
+          "01": "09501101020917",
+          "17": "270930",
+          "10": "A123",
+          "21": "SN0001"
+        }
+      }
+    },
+    {
+      "name": "the same code written with brackets",
+      "data": "(01)09501101020917(17)270930(10)A123(21)SN0001",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": "A123",
+        "expiry": "2027-09-30",
+        "serial": "SN0001",
+        "ais": {
+          "01": "09501101020917",
+          "17": "270930",
+          "10": "A123",
+          "21": "SN0001"
+        }
+      }
+    },
+    {
+      "name": "brackets with spaces between fields, as printed under a code",
+      "data": "(01) 09501101020917 (17) 270930 (10) A123",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": "A123",
+        "expiry": "2027-09-30",
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "17": "270930",
+          "10": "A123"
+        }
+      }
+    },
+    {
+      "name": "no prefix, a leading separator for FNC1",
+      "data": "\u001d010950110102091710A123\u001d17270930",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": "A123",
+        "expiry": "2027-09-30",
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "10": "A123",
+          "17": "270930"
+        }
+      }
+    },
+    {
+      "name": "a QR code's ]Q3 prefix",
+      "data": "]Q3010950110102091717270930",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": null,
+        "expiry": "2027-09-30",
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "17": "270930"
+        }
+      }
+    },
+    {
+      "name": "a GS1-128 linear code's ]C1 prefix",
+      "data": "]C1010950110102091710LOT-7/B",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": "LOT-7/B",
+        "expiry": null,
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "10": "LOT-7/B"
+        }
+      }
+    },
+    {
+      "name": "no prefix and no separator: the last variable field runs to the end",
+      "data": "01095011010209171727093010ABC-12/X",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": "ABC-12/X",
+        "expiry": "2027-09-30",
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "17": "270930",
+          "10": "ABC-12/X"
+        }
+      }
+    },
+    {
+      "name": "a separator after a fixed-length field is allowed",
+      "data": "0109501101020917\u001d17270930",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": null,
+        "expiry": "2027-09-30",
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "17": "270930"
+        }
+      }
+    },
+    {
+      "name": "day 00 is the last day of the month",
+      "data": "010950110102091717270200",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": null,
+        "expiry": "2027-02-28",
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "17": "270200"
+        }
+      }
+    },
+    {
+      "name": "day 00 in a leap year's February",
+      "data": "010950110102091717280200",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": null,
+        "expiry": "2028-02-29",
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "17": "280200"
+        }
+      }
+    },
+    {
+      "name": "a year 51 or more ahead is in the last century",
+      "data": "010950110102091717770101",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": null,
+        "expiry": "1977-01-01",
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "17": "770101"
+        }
+      }
+    },
+    {
+      "name": "a year 50 ahead is in this century",
+      "data": "010950110102091717761231",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": null,
+        "expiry": "2076-12-31",
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "17": "761231"
+        }
+      }
+    },
+    {
+      "name": "a year 50 or more back is in the next century",
+      "data": "010950110102091717100101",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": null,
+        "expiry": "2110-01-01",
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "17": "100101"
+        }
+      },
+      "today": "2080-06-01"
+    },
+    {
+      "name": "other common fields are kept by their AI",
+      "data": "]d20109501101020917112601153103001250240PANADOL-500\u001d10B7",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": "B7",
+        "expiry": null,
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "11": "260115",
+          "3103": "001250",
+          "240": "PANADOL-500",
+          "10": "B7"
+        }
+      }
+    },
+    {
+      "name": "a 20-character batch, the longest",
+      "data": "010950110102091710ABCDEFGHIJ0123456789",
+      "expected": {
+        "gtin": "09501101020917",
+        "batch": "ABCDEFGHIJ0123456789",
+        "expiry": null,
+        "serial": null,
+        "ais": {
+          "01": "09501101020917",
+          "10": "ABCDEFGHIJ0123456789"
+        }
+      }
+    },
+    {
+      "name": "a code without a GTIN",
+      "data": "(10)A123(17)270930",
+      "expected": {
+        "gtin": null,
+        "batch": "A123",
+        "expiry": "2027-09-30",
+        "serial": null,
+        "ais": {
+          "10": "A123",
+          "17": "270930"
+        }
+      }
+    },
+    {
+      "name": "a GTIN whose check digit is wrong",
+      "data": "]d2010950110102091810A1",
+      "problem": "CHECK_DIGIT"
+    },
+    {
+      "name": "a GTIN with a letter",
+      "data": "(01)0950110102091A",
+      "problem": "FORMAT"
+    },
+    {
+      "name": "a GTIN cut short",
+      "data": "0109501101",
+      "problem": "FORMAT"
+    },
+    {
+      "name": "month 13",
+      "data": "010950110102091717271301",
+      "problem": "DATE"
+    },
+    {
+      "name": "30 February",
+      "data": "010950110102091717270230",
+      "problem": "DATE"
+    },
+    {
+      "name": "a batch of 21 characters",
+      "data": "010950110102091710ABCDEFGHIJ01234567890",
+      "problem": "FORMAT"
+    },
+    {
+      "name": "an empty batch",
+      "data": "010950110102091710\u001d17270930",
+      "problem": "FORMAT"
+    },
+    {
+      "name": "a character GS1 doesn't allow",
+      "data": "010950110102091710A#1",
+      "problem": "FORMAT"
+    },
+    {
+      "name": "the same AI twice",
+      "data": "010950110102091710A1\u001d10A2",
+      "problem": "FORMAT"
+    },
+    {
+      "name": "an AI this parser doesn't know",
+      "data": "01095011010209178999X",
+      "problem": "UNKNOWN_AI"
+    },
+    {
+      "name": "an AI in brackets it doesn't know",
+      "data": "(01)09501101020917(89)X",
+      "problem": "UNKNOWN_AI"
+    },
+    {
+      "name": "text outside the brackets",
+      "data": "(01)09501101020917x(10)A1",
+      "problem": "FORMAT"
+    },
+    {
+      "name": "nothing after the prefix",
+      "data": "]d2",
+      "problem": "FORMAT"
+    }
+  ],
+  "isGs1": [
+    "]d20109501101020917",
+    "(01)09501101020917",
+    "010950110102091710A1",
+    "\u001d0109501101020917",
+    "]Q30109501101020917",
+    "]C10109501101020917"
+  ],
+  "notGs1": [
+    "4791234567891",
+    "09501101020917",
+    "BOX-PAN",
+    "2001234012508",
+    "01234",
+    "(not a code)"
+  ],
+  "weight": {
+    "defaultFormat": {
+      "prefixes": ["02", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29"],
+      "pluStart": 2,
+      "pluLength": 5,
+      "valueStart": 7,
+      "valueLength": 5,
+      "kind": "WEIGHT",
+      "decimals": 3
+    },
+    "cases": [
+      {
+        "name": "US-07: prefix 20, PLU 01234, 1.250 kg",
+        "code": "2001234012508",
+        "expected": {
+          "plu": "01234",
+          "kind": "WEIGHT",
+          "value": "1.250"
+        }
+      },
+      {
+        "name": "a 12-digit UPC-A starting with 2 is the same label",
+        "code": "201234012504",
+        "expected": {
+          "plu": "01234",
+          "kind": "WEIGHT",
+          "value": "1.250"
+        }
+      },
+      {
+        "name": "prefix 29, PLU 00042, 0.345 kg",
+        "code": "2900042003459",
+        "expected": {
+          "plu": "00042",
+          "kind": "WEIGHT",
+          "value": "0.345"
+        }
+      },
+      {
+        "name": "the heaviest a label holds",
+        "code": "2101234999998",
+        "expected": {
+          "plu": "01234",
+          "kind": "WEIGHT",
+          "value": "99.999"
+        }
+      },
+      {
+        "name": "spaces around are dropped",
+        "code": " 2001234012508 ",
+        "expected": {
+          "plu": "01234",
+          "kind": "WEIGHT",
+          "value": "1.250"
+        }
+      },
+      {
+        "name": "a price label, in a layout set to price with 2 decimals",
+        "code": "2201234012502",
+        "format": {
+          "prefixes": ["22"],
+          "pluStart": 2,
+          "pluLength": 5,
+          "valueStart": 7,
+          "valueLength": 5,
+          "kind": "PRICE",
+          "decimals": 2
+        },
+        "expected": {
+          "plu": "01234",
+          "kind": "PRICE",
+          "value": "12.50"
+        }
+      },
+      {
+        "name": "a wrong last digit",
+        "code": "2001234012509",
+        "problem": "CHECK_DIGIT"
+      },
+      {
+        "name": "an EAN-13 of a product, not from a scale",
+        "code": "4791234567891",
+        "notWeight": true
+      },
+      {
+        "name": "a UPC-A starting with 0",
+        "code": "036000291452",
+        "notWeight": true
+      },
+      {
+        "name": "11 digits",
+        "code": "20012340125",
+        "notWeight": true
+      },
+      {
+        "name": "a GTIN-14",
+        "code": "02001234012508",
+        "notWeight": true
+      },
+      {
+        "name": "letters",
+        "code": "20012340125A",
+        "notWeight": true
+      },
+      {
+        "name": "a prefix outside the layout",
+        "code": "2201234012502",
+        "format": {
+          "prefixes": ["20", "21"],
+          "pluStart": 2,
+          "pluLength": 5,
+          "valueStart": 7,
+          "valueLength": 5,
+          "kind": "WEIGHT",
+          "decimals": 3
+        },
+        "notWeight": true
+      }
+    ]
+  }
+}

@@ -468,6 +468,26 @@ describe("A-21 product editor", () => {
     expect(await screen.findByText("Box pack")).toBeInTheDocument();
   });
 
+  it("takes a whole scanned 2D code as a GS1 2D code (CATL-06)", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    await user.click(await screen.findByRole("button", { name: "Add barcode · PAN-500" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(
+      within(dialog).getByLabelText(/^Barcode/),
+      "(01)09501101020917(17)270930(10)A123",
+    );
+    expect(within(dialog).getByLabelText(/^Type/)).toHaveValue("GS1_DM");
+    await user.click(within(dialog).getByRole("button", { name: "Add barcode" }));
+
+    await waitFor(() => expect(sent("POST", "/api/v1/skus/s-pan/barcodes")).toHaveLength(1));
+    expect(sent("POST", "/api/v1/skus/s-pan/barcodes")[0]?.body).toMatchObject({
+      code: "(01)09501101020917(17)270930(10)A123",
+      type: "GS1_DM",
+    });
+  });
+
   it("shows a wrong check digit on the barcode", async () => {
     const user = userEvent.setup();
     await renderAt("/products/p-pan");

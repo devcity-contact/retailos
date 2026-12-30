@@ -549,6 +549,46 @@
         ]
       }
     },
+    "/api/v1/barcodes/read": {
+      "post": {
+        "operationId": "readScan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "barcodes-controller"
+        ]
+      }
+    },
     "/api/v1/barcodes/{code}": {
       "get": {
         "operationId": "findBarcode",
@@ -3650,7 +3690,7 @@
         "properties": {
           "code": {
             "type": "string",
-            "maxLength": 64,
+            "maxLength": 200,
             "minLength": 0
           },
           "type": {
@@ -5515,6 +5555,70 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ScanRequest": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ScanView": {
+        "type": "object",
+        "properties": {
+          "ais": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "batch": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "expiry": {
+            "type": "string",
+            "format": "date"
+          },
+          "gtin": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PLAIN",
+              "GS1",
+              "WEIGHT",
+              "PRICE"
+            ]
+          },
+          "match": {
+            "$ref": "#/components/schemas/BarcodeMatchView"
+          },
+          "price": {
+            "type": "string",
+            "description": "A decimal number. A string, never a JSON number.",
+            "example": "0.18",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,10})?$"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "A decimal number. A string, never a JSON number.",
+            "example": "0.18",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,10})?$"
+          },
+          "serial": {
+            "type": "string"
           }
         }
       },

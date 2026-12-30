@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.devcity.retailos.audit.internal.model.AuditFilter;
 import com.devcity.retailos.audit.internal.repository.AuditLogRepository;
 import com.devcity.retailos.audit.internal.service.AuditSearchService;
+import com.devcity.retailos.catalog.internal.model.Barcode;
 import com.devcity.retailos.catalog.internal.model.ProductFilter;
 import com.devcity.retailos.catalog.internal.repository.BarcodeRepository;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
@@ -56,6 +57,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -200,6 +202,9 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "GET /api/v1/barcodes/{code}",
               "test: anotherShopsTokenReachesNoneOfThisShopsBarcodes (404)"),
+          Map.entry(
+              "POST /api/v1/barcodes/read",
+              "test: anotherShopsTokenReachesNoneOfThisShopsBarcodes (read, nothing found)"),
           Map.entry(
               "POST /api/v1/units",
               "test: anotherShopsTokenReachesNoneOfThisShopsUnitsOrPacks (made in its own shop)"),
@@ -683,7 +688,8 @@ class TenantIsolationIT extends WebIntegrationTest {
 
   /**
    * CATL-05: another shop neither finds, adds to nor removes this shop's barcodes, and may stock
-   * the same EAN-13 itself: codes are unique per shop (INV-01).
+   * the same EAN-13 itself: codes are unique per shop (INV-01). CATL-06: its scans of this shop's
+   * codes, a 2D code's GTIN or a scale label's PLU, find nothing.
    */
   @Test
   void anotherShopsTokenReachesNoneOfThisShopsBarcodes() throws Exception {
@@ -695,7 +701,25 @@ class TenantIsolationIT extends WebIntegrationTest {
         .param("t", pharmacy.tenant())
         .param("s", sku)
         .update();
+    owner
+        .sql(
+            "insert into barcode (tenant_id, sku_id, code, type)"
+                + " values (:t, :s, '01234', 'PLU')")
+        .param("t", pharmacy.tenant())
+        .param("s", sku)
+        .update();
     String grocerEditor = tokenWith(grocer, "catalog.edit");
+    List<String> scans = new ArrayList<>();
+    for (String data :
+        new String[] {"4791234567891", "(01)04791234567891(10)A1", "2001234012508"}) {
+      HttpResponse<String> read =
+          send("POST", "/api/v1/barcodes/read", grocerEditor, "{\"data\":\"" + data + "\"}", null);
+      scans.add(read.statusCode() + " " + JSON.readTree(read.body()).get("match"));
+    }
+    int plus =
+        asApp(
+            grocer,
+            db -> barcodeRepository.findByTypeAndCodeIn(Barcode.Type.PLU, List.of("01234")).size());
 
     HttpResponse<String> found =
         send("GET", "/api/v1/barcodes/4791234567891", grocerEditor, null, null);
@@ -721,6 +745,8 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(found.statusCode()).isEqualTo(404);
     assertThat(added.statusCode()).isEqualTo(404);
     assertThat(removed.statusCode()).isEqualTo(404);
+    assertThat(scans).containsOnly("200 null");
+    assertThat(plus).isZero();
     assertThat(seen).isZero();
     assertThat(ofTheSku).isZero();
     assertThat(onPack).isFalse();
@@ -731,7 +757,7 @@ class TenantIsolationIT extends WebIntegrationTest {
             .param("t", pharmacy.tenant())
             .query(Integer.class)
             .single();
-    assertThat(left).isOne();
+    assertThat(left).isEqualTo(2);
   }
 
   /** The SKU of the pharmacy's product, kept in the shop's unit Strip. */
