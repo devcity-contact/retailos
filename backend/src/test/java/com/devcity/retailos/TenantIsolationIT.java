@@ -7,6 +7,7 @@ import com.devcity.retailos.audit.internal.model.AuditFilter;
 import com.devcity.retailos.audit.internal.repository.AuditLogRepository;
 import com.devcity.retailos.audit.internal.service.AuditSearchService;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
+import com.devcity.retailos.catalog.internal.repository.CategoryRepository;
 import com.devcity.retailos.devices.internal.model.Heartbeat;
 import com.devcity.retailos.devices.internal.repository.DeviceRepository;
 import com.devcity.retailos.devices.internal.repository.EnrollmentRepository;
@@ -98,6 +99,7 @@ class TenantIsolationIT extends WebIntegrationTest {
           AuditLogRepository.class,
           BranchRepository.class,
           BrandRepository.class,
+          CategoryRepository.class,
           DeviceRepository.class,
           EnrollmentRepository.class,
           HeartbeatRepository.class,
@@ -132,6 +134,29 @@ class TenantIsolationIT extends WebIntegrationTest {
               "PUT /api/v1/role-limits/{roleId}",
               "test: anotherShopsTokenNeitherSeesNorChangesThisShopsRoleLimits (404)"),
           Map.entry("GET /api/v1/audit", "test: anotherShopsAuditorSeesNoneOfThisShopsEntries"),
+          Map.entry(
+              "GET /api/v1/categories",
+              "test: anotherShopsTokenReachesNoneOfThisShopsCategoriesOrBrands"),
+          Map.entry(
+              "POST /api/v1/categories",
+              "test: anotherShopsTokenReachesNoneOfThisShopsCategoriesOrBrands (this shop's"
+                  + " parent is invalid)"),
+          Map.entry(
+              "PUT /api/v1/categories/{id}",
+              "test: anotherShopsTokenReachesNoneOfThisShopsCategoriesOrBrands (404)"),
+          Map.entry(
+              "PUT /api/v1/categories/order",
+              "test: anotherShopsTokenReachesNoneOfThisShopsCategoriesOrBrands (not its own)"),
+          Map.entry(
+              "GET /api/v1/brands",
+              "test: anotherShopsTokenReachesNoneOfThisShopsCategoriesOrBrands"),
+          Map.entry(
+              "POST /api/v1/brands",
+              "test: anotherShopsTokenReachesNoneOfThisShopsCategoriesOrBrands (made in its own"
+                  + " shop)"),
+          Map.entry(
+              "PUT /api/v1/brands/{id}",
+              "test: anotherShopsTokenReachesNoneOfThisShopsCategoriesOrBrands (404)"),
           Map.entry(
               "GET /api/v1/branches", "test: anotherShopsTokenReachesNoneOfThisShopsBranches"),
           Map.entry(
@@ -323,6 +348,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired DeviceRepository deviceRepository;
   @Autowired HeartbeatRepository heartbeats;
   @Autowired BranchRepository branchRepository;
+  @Autowired CategoryRepository categories;
   @Autowired AuditLogRepository auditLog;
   @Autowired RoleRepository roles;
   @Autowired UserRepository users;
@@ -437,6 +463,19 @@ class TenantIsolationIT extends WebIntegrationTest {
                     .toList());
 
     assertThat(seen).isEmpty();
+  }
+
+  @Test
+  void categoriesAnotherShopFindsNoneOfThisShops() {
+    UUID medicine = pharmacy.category();
+
+    boolean seen = asApp(grocer, db -> categories.findById(medicine).isPresent());
+    boolean children = asApp(grocer, db -> categories.existsByParentId(medicine));
+
+    assertThat(seen).isFalse();
+    int listed = asApp(grocer, db -> categories.findAllByOrderBySortOrderAscNameAsc().size());
+    assertThat(listed).isZero();
+    assertThat(children).isFalse();
   }
 
   @Test
@@ -1297,6 +1336,62 @@ class TenantIsolationIT extends WebIntegrationTest {
                 .query(String.class)
                 .single())
         .isEqualTo("1.5.0 true");
+  }
+
+  @Test
+  void anotherShopsTokenReachesNoneOfThisShopsCategoriesOrBrands() throws Exception {
+    UUID medicine = pharmacy.category();
+    UUID panadol =
+        owner
+            .sql("select id from brand where tenant_id = :t and name = 'Panadol'")
+            .param("t", pharmacy.tenant())
+            .query(UUID.class)
+            .single();
+    String grocerEditor = tokenWith(grocer, "catalog.edit");
+
+    HttpResponse<String> listed = send("GET", "/api/v1/categories", grocerEditor, null, null);
+    HttpResponse<String> changed =
+        send(
+            "PUT",
+            "/api/v1/categories/" + medicine,
+            grocerEditor,
+            "{\"name\":\"Taken\",\"archived\":false}",
+            "\"0\"");
+    HttpResponse<String> under =
+        send(
+            "POST",
+            "/api/v1/categories",
+            grocerEditor,
+            "{\"name\":\"Tablets\",\"parentId\":\"" + medicine + "\"}",
+            null);
+    HttpResponse<String> ordered =
+        send(
+            "PUT",
+            "/api/v1/categories/order",
+            grocerEditor,
+            "{\"ids\":[\"" + medicine + "\"]}",
+            null);
+    HttpResponse<String> brandList = send("GET", "/api/v1/brands", grocerEditor, null, null);
+    HttpResponse<String> brandChanged =
+        send(
+            "PUT",
+            "/api/v1/brands/" + panadol,
+            grocerEditor,
+            "{\"name\":\"Taken\",\"archived\":true}",
+            "\"0\"");
+    HttpResponse<String> brandAdded =
+        send("POST", "/api/v1/brands", grocerEditor, "{\"name\":\"Panadol\"}", null);
+
+    assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
+    assertThat(listed.body()).doesNotContain(medicine.toString());
+    assertThat(changed.statusCode()).isEqualTo(404);
+    assertThat(under.statusCode()).as(under.body()).isEqualTo(400);
+    assertThat(ordered.statusCode()).as(ordered.body()).isEqualTo(400);
+    assertThat(brandList.statusCode()).isEqualTo(200);
+    assertThat(brandList.body()).doesNotContain(panadol.toString());
+    assertThat(brandChanged.statusCode()).isEqualTo(404);
+    // The pharmacy's Panadol doesn't take the name in the grocer's shop.
+    assertThat(brandAdded.statusCode()).as(brandAdded.body()).isEqualTo(201);
   }
 
   @Test

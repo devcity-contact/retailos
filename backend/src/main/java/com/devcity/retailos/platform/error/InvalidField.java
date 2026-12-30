@@ -37,6 +37,12 @@ public record InvalidField(String field, String code, List<Object> args) {
   /** A staff PIN that is too easy to guess, such as 1111 or 1234 (AUTN-16). */
   public static final String PIN_TOO_SIMPLE = "PIN_TOO_SIMPLE";
 
+  /**
+   * A category with subcategories, which can't go under another category (the tree has two levels)
+   * or be archived while any of them is active (CATL-01).
+   */
+  public static final String HAS_SUBCATEGORIES = "HAS_SUBCATEGORIES";
+
   /** A name another record of the shop already has, such as a role's (AUTZ-02). */
   public static final String NAME_TAKEN = "NAME_TAKEN";
 
@@ -73,7 +79,8 @@ public record InvalidField(String field, String code, List<Object> args) {
           NAME_TAKEN,
           EMAIL_TAKEN,
           CODE_TAKEN,
-          IMAGE_TYPE);
+          IMAGE_TYPE,
+          HAS_SUBCATEGORIES);
 
   public InvalidField {
     Objects.requireNonNull(field, "field");
