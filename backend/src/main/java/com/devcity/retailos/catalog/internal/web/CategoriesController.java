@@ -4,6 +4,7 @@ import com.devcity.retailos.catalog.internal.model.Category;
 import com.devcity.retailos.catalog.internal.service.CategoryService;
 import com.devcity.retailos.platform.web.ETags;
 import com.devcity.retailos.platform.web.ExpectedVersion;
+import com.devcity.retailos.platform.web.NotVersioned;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -86,6 +87,9 @@ class CategoriesController {
 
   /** The register's category buttons follow the new order once it syncs (SYNC tasks). */
   @PutMapping(path = "/api/v1/categories/order", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @NotVersioned(
+      "A new order replaces the old one whole and must name every active sibling, so a category"
+          + " someone else added or moved is refused, never lost")
   @PreAuthorize(EDIT)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void orderCategories(@Valid @RequestBody CategoryOrder request) {
