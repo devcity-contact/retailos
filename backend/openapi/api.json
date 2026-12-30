@@ -2037,6 +2037,107 @@
         ]
       }
     },
+    "/api/v1/skus/{id}/unit-conversions": {
+      "get": {
+        "operationId": "skuConversions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversionsView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "units-controller"
+        ]
+      },
+      "put": {
+        "operationId": "setSkuConversions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The ETag of the version the change was made from (CORE-07): a mismatch is 412 REQ-006, none 428 REQ-007.",
+              "example": "\"3\"",
+              "pattern": "^\"\\d{1,18}\"$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversionsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversionsView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "units-controller"
+        ]
+      }
+    },
     "/api/v1/tenant": {
       "get": {
         "operationId": "getProfile",
@@ -2363,6 +2464,150 @@
         },
         "tags": [
           "receipt-settings-controller"
+        ]
+      }
+    },
+    "/api/v1/units": {
+      "get": {
+        "operationId": "listUnits",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UnitView"
+                  }
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "units-controller"
+        ]
+      },
+      "post": {
+        "operationId": "addUnit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUnit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "units-controller"
+        ]
+      }
+    },
+    "/api/v1/units/{id}": {
+      "put": {
+        "operationId": "changeUnit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The ETag of the version the change was made from (CORE-07): a mismatch is 412 REQ-006, none 428 REQ-007.",
+              "example": "\"3\"",
+              "pattern": "^\"\\d{1,18}\"$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnitChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnitView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "units-controller"
         ]
       }
     },
@@ -3013,6 +3258,45 @@
           "token"
         ]
       },
+      "ConversionsChange": {
+        "type": "object",
+        "properties": {
+          "packs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Pack"
+            },
+            "maxItems": 20,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "packs"
+        ]
+      },
+      "ConversionsView": {
+        "type": "object",
+        "properties": {
+          "baseUnitId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Pack"
+            }
+          },
+          "skuId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "DeviceDetailView": {
         "type": "object",
         "properties": {
@@ -3587,6 +3871,32 @@
           "code"
         ]
       },
+      "NewUnit": {
+        "type": "object",
+        "properties": {
+          "decimals": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 3,
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 0
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "decimals",
+          "name",
+          "symbol"
+        ]
+      },
       "NewUserRequest": {
         "type": "object",
         "properties": {
@@ -3635,6 +3945,25 @@
             }
           }
         }
+      },
+      "Pack": {
+        "type": "object",
+        "properties": {
+          "factor": {
+            "type": "string",
+            "description": "A decimal number. A string, never a JSON number.",
+            "example": "0.18",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,10})?$"
+          },
+          "unitId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "factor",
+          "unitId"
+        ]
       },
       "PageAuditEntryView": {
         "type": "object",
@@ -4540,6 +4869,65 @@
           },
           "step": {
             "type": "string"
+          }
+        }
+      },
+      "UnitChange": {
+        "type": "object",
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "decimals": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 3,
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 0
+          },
+          "symbol": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "archived",
+          "decimals",
+          "name",
+          "symbol"
+        ]
+      },
+      "UnitView": {
+        "type": "object",
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "decimals": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inUse": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },

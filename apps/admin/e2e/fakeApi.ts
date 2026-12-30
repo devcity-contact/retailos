@@ -472,6 +472,53 @@ function catalogFake() {
     { id: "br-maliban", name: "Maliban", archived: false, version: 0 },
     { id: "br-panadol", name: "Panadol", archived: false, version: 0 },
   ];
+  const units: Row[] = [
+    {
+      id: "u-box",
+      name: "Box",
+      symbol: "box",
+      decimals: 0,
+      archived: false,
+      inUse: true,
+      version: 0,
+    },
+    {
+      id: "u-kg",
+      name: "Kilogram",
+      symbol: "kg",
+      decimals: 3,
+      archived: false,
+      inUse: true,
+      version: 0,
+    },
+    {
+      id: "u-pack",
+      name: "Pack",
+      symbol: "pack",
+      decimals: 0,
+      archived: false,
+      inUse: false,
+      version: 0,
+    },
+    {
+      id: "u-pcs",
+      name: "Piece",
+      symbol: "pcs",
+      decimals: 0,
+      archived: false,
+      inUse: true,
+      version: 0,
+    },
+    {
+      id: "u-strip",
+      name: "Strip",
+      symbol: "strip",
+      decimals: 0,
+      archived: false,
+      inUse: true,
+      version: 0,
+    },
+  ];
   const taken = (list: Row[], name: string, self?: string): Answer | undefined =>
     list.some((r) => r.id !== self && String(r["name"]).toLowerCase() === name.toLowerCase())
       ? {
@@ -533,6 +580,33 @@ function catalogFake() {
         version: before.version + 1,
       };
       return { status: 200, body: categories[at] };
+    }
+    if (path === "/api/v1/units" && method === "GET") {
+      return {
+        status: 200,
+        body: [...units].sort((a, b) => String(a["name"]).localeCompare(String(b["name"]))),
+      };
+    }
+    if (path === "/api/v1/units" && method === "POST") {
+      const refused = taken(units, name);
+      if (refused) return refused;
+      const made: Row = {
+        id: `u-${units.length + 1}`,
+        ...body,
+        name,
+        archived: false,
+        inUse: false,
+        version: 0,
+      };
+      units.push(made);
+      return { status: 201, body: made };
+    }
+    const unit = /^\/api\/v1\/units\/([^/]+)$/.exec(path)?.[1];
+    if (unit && method === "PUT") {
+      const at = units.findIndex((u) => u.id === unit);
+      const before = units[at] as Row;
+      units[at] = { ...before, ...body, name, version: before.version + 1 };
+      return { status: 200, body: units[at] };
     }
     if (path === "/api/v1/brands" && method === "GET") {
       return {

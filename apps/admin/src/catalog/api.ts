@@ -113,3 +113,47 @@ export function moved(ids: readonly string[], id: string, by: number): string[] 
   next.splice(to, 0, id);
   return next;
 }
+
+// ---- Units (CATL-02, A-24) -------------------------------------------------------------------------
+
+export type Unit = ApiComponents["schemas"]["UnitView"];
+
+export const unitKeys = { units: ["catalog", "units"] as const };
+
+/** Every unit, archived ones too, by name, each saying whether stock is kept in it. */
+export function useUnits() {
+  return useQuery({
+    queryKey: unitKeys.units,
+    queryFn: async () =>
+      (await api.GET("/api/v1/units", { params: { query: { archived: true } } })).data ?? [],
+  });
+}
+
+export async function addUnit(unit: {
+  name: string;
+  symbol: string;
+  decimals: number;
+}): Promise<Unit | null> {
+  const { data } = await api.POST("/api/v1/units", { body: unit });
+  return data ?? null;
+}
+
+/** Saves what a unit becomes; a field left out keeps what it was. */
+export async function saveUnit(
+  unit: Unit,
+  change: { name?: string; symbol?: string; decimals?: number; archived?: boolean },
+): Promise<Unit | null> {
+  const { data } = await api.PUT("/api/v1/units/{id}", {
+    params: { path: { id: unit.id ?? "" }, header: { "If-Match": ifMatch(unit.version) } },
+    body: {
+      name: change.name ?? unit.name ?? "",
+      symbol: change.symbol ?? unit.symbol ?? "",
+      decimals: change.decimals ?? unit.decimals ?? 0,
+      archived: change.archived ?? unit.archived ?? false,
+    },
+  });
+  return data ?? null;
+}
+
+/** 1.250 with `decimals` places: how a quantity in the unit looks. */
+export const sample = (decimals: number) => (1.25).toFixed(decimals);

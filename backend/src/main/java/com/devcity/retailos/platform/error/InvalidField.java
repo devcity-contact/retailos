@@ -43,6 +43,12 @@ public record InvalidField(String field, String code, List<Object> args) {
    */
   public static final String HAS_SUBCATEGORIES = "HAS_SUBCATEGORIES";
 
+  /** A unit stock or sales are kept in, whose decimals can't change (CATL-02). */
+  public static final String UNIT_IN_USE = "UNIT_IN_USE";
+
+  /** A number with more decimal places than its unit allows; args: the places allowed (CATL-02). */
+  public static final String TOO_MANY_DECIMALS = "TOO_MANY_DECIMALS";
+
   /** A name another record of the shop already has, such as a role's (AUTZ-02). */
   public static final String NAME_TAKEN = "NAME_TAKEN";
 
@@ -80,7 +86,9 @@ public record InvalidField(String field, String code, List<Object> args) {
           EMAIL_TAKEN,
           CODE_TAKEN,
           IMAGE_TYPE,
-          HAS_SUBCATEGORIES);
+          HAS_SUBCATEGORIES,
+          UNIT_IN_USE,
+          TOO_MANY_DECIMALS);
 
   public InvalidField {
     Objects.requireNonNull(field, "field");

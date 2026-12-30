@@ -74,6 +74,9 @@ export const BRANCHES_PAGE: Needs = [
 /** A-22: whoever may read the categories and brands (GET /api/v1/categories). */
 export const CATALOG_PAGE: Needs = { anyOf: ["catalog.edit", "price.edit"] };
 
+/** A-24: whoever may read the units (GET /api/v1/units): receiving converts packs too. */
+export const UNITS_PAGE: Needs = { anyOf: ["catalog.edit", "price.edit", "stock.receive"] };
+
 export const NAV: { group: NavGroupKey; items: NavItem[] }[] = [
   {
     group: "main",

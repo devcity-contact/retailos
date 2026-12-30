@@ -20,7 +20,8 @@ import {
   useZodForm,
 } from "@retailos/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowDown, ArrowUp, Plus, Ruler } from "lucide-react";
 import { useId, useState } from "react";
 import { z } from "zod";
 import { useSession } from "../session";
@@ -48,24 +49,33 @@ export function CategoriesPage() {
   const tabs: Tab[] = ["categories", "brands"];
   return (
     <div className="flex flex-col gap-4">
-      <div role="tablist" aria-label={t("admin.catalog.title")} className="flex gap-2">
-        {tabs.map((key) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            id={`tab-${key}`}
-            aria-selected={tab === key}
-            aria-controls={`panel-${key}`}
-            onClick={() => setTab(key)}
-            className={cx(
-              "h-10 rounded-control px-4 text-sm font-semibold",
-              tab === key ? "bg-primary-tint text-primary" : "text-fg-muted hover:bg-hover",
-            )}
-          >
-            {t(`admin.catalog.tabs.${key}`)}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="tablist" aria-label={t("admin.catalog.title")} className="flex gap-2">
+          {tabs.map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              id={`tab-${key}`}
+              aria-selected={tab === key}
+              aria-controls={`panel-${key}`}
+              onClick={() => setTab(key)}
+              className={cx(
+                "h-10 rounded-control px-4 text-sm font-semibold",
+                tab === key ? "bg-primary-tint text-primary" : "text-fg-muted hover:bg-hover",
+              )}
+            >
+              {t(`admin.catalog.tabs.${key}`)}
+            </button>
+          ))}
+        </div>
+        <Link
+          to="/products/units"
+          className="flex h-10 items-center gap-1.5 rounded-control px-3 text-sm font-semibold text-primary hover:bg-hover"
+        >
+          <Ruler size={16} aria-hidden />
+          {t("admin.units.title")}
+        </Link>
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === "categories" ? <CategoriesTab /> : <BrandsTab />}

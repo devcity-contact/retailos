@@ -1,5 +1,5 @@
 // The back office's user stories, step by step, as pictures for the User guide (ADMA-01 to
-// ADMA-11, CATL-01). Each test is one story; each shot() is one numbered step in ../Doc/user-guide.html.
+// ADMA-11, CATL-01, CATL-02). Each test is one story; each shot() is one numbered step in ../Doc/user-guide.html.
 // Names are <screen>-<step>-<what>, e.g. a05-1-create-shop.
 import { expect, test, type Page } from "@playwright/test";
 import { fakeApi } from "../e2e/fakeApi";
@@ -221,6 +221,28 @@ test("categories and brands (A-22)", async ({ page }) => {
   await brand.getByRole("button", { name: "Add brand" }).click();
   await expect(page.getByRole("list", { name: "Brands" })).toContainText("Munchee");
   await shot(page, "a22-5-brands");
+});
+
+test("units (A-24)", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/products/units");
+  await expect(heading(page)).toHaveText("Units");
+  await expect(page.getByRole("list", { name: "Units" })).toContainText("Kilogram");
+  await shot(page, "a24-1-units");
+
+  await page.getByRole("button", { name: "Add unit" }).click();
+  const add = page.getByRole("dialog", { name: "Add unit" });
+  await add.getByLabel("Name").fill("Litre");
+  await add.getByLabel("Symbol").fill("L");
+  await add.getByLabel("How it's counted").selectOption({ label: "Up to 3 decimals (1.250)" });
+  await shot(page, "a24-2-add-unit");
+  await add.getByRole("button", { name: "Add unit" }).click();
+  await expect(page.getByRole("list", { name: "Units" })).toContainText("Litre");
+
+  await page.getByRole("button", { name: "Change Strip" }).click();
+  const change = page.getByRole("dialog", { name: "Change unit" });
+  await expect(change.getByLabel("How it's counted")).toBeDisabled();
+  await shot(page, "a24-3-unit-in-use");
 });
 
 test("devices (A-83)", async ({ page }) => {
