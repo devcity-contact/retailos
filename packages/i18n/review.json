@@ -816,7 +816,6 @@
     "admin.products.editorsChange",
     "admin.products.skus",
     "admin.products.keptIn",
-    "admin.products.moreSkusLater",
     "admin.products.noPacks",
     "admin.products.packsOf",
     "admin.products.packUnit",
@@ -825,7 +824,18 @@
     "admin.products.addPack",
     "admin.products.savePacks",
     "admin.products.packsSaved",
-    "admin.products.packsHint"
+    "admin.products.packsHint",
+    "admin.products.addSku",
+    "admin.products.changeSku",
+    "admin.products.changeNamed",
+    "admin.products.weighed",
+    "admin.products.reorderAt",
+    "admin.products.unitFixed",
+    "admin.products.soldByWeight",
+    "admin.products.soldByWeightHint",
+    "admin.products.reorderLevel",
+    "admin.products.reorderLevelHint",
+    "admin.products.levelRule"
   ],
   "ta": [
     "ui.close",
@@ -1643,7 +1653,6 @@
     "admin.products.editorsChange",
     "admin.products.skus",
     "admin.products.keptIn",
-    "admin.products.moreSkusLater",
     "admin.products.noPacks",
     "admin.products.packsOf",
     "admin.products.packUnit",
@@ -1652,6 +1661,17 @@
     "admin.products.addPack",
     "admin.products.savePacks",
     "admin.products.packsSaved",
-    "admin.products.packsHint"
+    "admin.products.packsHint",
+    "admin.products.addSku",
+    "admin.products.changeSku",
+    "admin.products.changeNamed",
+    "admin.products.weighed",
+    "admin.products.reorderAt",
+    "admin.products.unitFixed",
+    "admin.products.soldByWeight",
+    "admin.products.soldByWeightHint",
+    "admin.products.reorderLevel",
+    "admin.products.reorderLevelHint",
+    "admin.products.levelRule"
   ]
 }

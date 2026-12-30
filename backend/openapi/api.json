@@ -1958,6 +1958,57 @@
         ]
       }
     },
+    "/api/v1/products/{id}/skus": {
+      "post": {
+        "operationId": "addSku",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSku"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkuView"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "skus-controller"
+        ]
+      }
+    },
     "/api/v1/registers/{id}": {
       "put": {
         "operationId": "changeRegister",
@@ -2359,6 +2410,68 @@
         },
         "tags": [
           "sign-up-controller"
+        ]
+      }
+    },
+    "/api/v1/skus/{id}": {
+      "put": {
+        "operationId": "changeSku",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The ETag of the version the change was made from (CORE-07): a mismatch is 412 REQ-006, none 428 REQ-007.",
+              "example": "\"3\"",
+              "pattern": "^\"\\d{1,18}\"$"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkuChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkuView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request failed: Problem Details (RFC 9457)."
+          }
+        },
+        "tags": [
+          "skus-controller"
         ]
       }
     },
@@ -4281,10 +4394,19 @@
             "type": "string",
             "format": "uuid"
           },
+          "reorderLevel": {
+            "type": "string",
+            "description": "A decimal number. A string, never a JSON number.",
+            "example": "0.18",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,10})?$"
+          },
           "skuCode": {
             "type": "string",
             "maxLength": 40,
             "minLength": 0
+          },
+          "soldByWeight": {
+            "type": "boolean"
           },
           "variantLabel": {
             "type": "string",
@@ -5421,6 +5543,38 @@
           }
         }
       },
+      "SkuChange": {
+        "type": "object",
+        "properties": {
+          "archived": {
+            "type": "boolean"
+          },
+          "reorderLevel": {
+            "type": "string",
+            "description": "A decimal number. A string, never a JSON number.",
+            "example": "0.18",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,10})?$"
+          },
+          "skuCode": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 0
+          },
+          "soldByWeight": {
+            "type": "boolean"
+          },
+          "variantLabel": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "archived",
+          "skuCode",
+          "soldByWeight"
+        ]
+      },
       "SkuView": {
         "type": "object",
         "properties": {
@@ -5435,8 +5589,17 @@
             "type": "string",
             "format": "uuid"
           },
+          "reorderLevel": {
+            "type": "string",
+            "description": "A decimal number. A string, never a JSON number.",
+            "example": "0.18",
+            "pattern": "^-?\\d{1,30}(\\.\\d{1,10})?$"
+          },
           "skuCode": {
             "type": "string"
+          },
+          "soldByWeight": {
+            "type": "boolean"
           },
           "variantLabel": {
             "type": "string"

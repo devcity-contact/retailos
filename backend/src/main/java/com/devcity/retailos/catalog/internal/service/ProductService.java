@@ -12,7 +12,6 @@ import com.devcity.retailos.catalog.internal.repository.CategoryRepository;
 import com.devcity.retailos.catalog.internal.repository.ProductRepository;
 import com.devcity.retailos.catalog.internal.repository.ProductSearchRepository;
 import com.devcity.retailos.catalog.internal.repository.SkuRepository;
-import com.devcity.retailos.catalog.internal.repository.UnitRepository;
 import com.devcity.retailos.platform.error.CommonError;
 import com.devcity.retailos.platform.error.DomainException;
 import com.devcity.retailos.platform.error.InvalidField;
@@ -29,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,7 +52,7 @@ public class ProductService {
   private final ProductSearchRepository search;
   private final CategoryRepository categories;
   private final BrandRepository brands;
-  private final UnitRepository units;
+  private final SkuService skuRules;
   private final TaxApi tax;
   private final AuditApi audit;
   private final Clock clock;
@@ -65,7 +63,7 @@ public class ProductService {
       ProductSearchRepository search,
       CategoryRepository categories,
       BrandRepository brands,
-      UnitRepository units,
+      SkuService skuRules,
       TaxApi tax,
       AuditApi audit,
       Clock clock) {
@@ -74,7 +72,7 @@ public class ProductService {
     this.search = search;
     this.categories = categories;
     this.brands = brands;
-    this.units = units;
+    this.skuRules = skuRules;
     this.tax = tax;
     this.audit = audit;
     this.clock = clock;
@@ -87,7 +85,7 @@ public class ProductService {
   public record Found(Product product, List<Sku> skus) {}
 
   /** The first SKU a new product is made with. */
-  public record FirstSku(String skuCode, String variantLabel, UUID baseUnitId) {}
+  public record FirstSku(UUID baseUnitId, Sku.Details details) {}
 
   @Transactional(readOnly = true)
   public Page<Listed> list(ProductFilter filter, PageParams params) {
@@ -115,30 +113,18 @@ public class ProductService {
   /**
    * Makes a product with its first SKU.
    *
-   * @throws InvalidRequestException {@code INVALID} on {@code categoryId}, {@code brandId}, {@code
-   *     taxRateId} or {@code sku.baseUnitId}; {@code CODE_TAKEN} on {@code sku.skuCode}
+   * @throws InvalidRequestException {@code INVALID} on {@code categoryId}, {@code brandId} or
+   *     {@code taxRateId}; the first SKU's as {@link SkuService#check}, under {@code sku.}
    */
   @Transactional
   public Found create(Product.Details details, FirstSku first) {
     List<InvalidField> invalid = check(details, null);
-    if (units.findById(first.baseUnitId()).filter(u -> !u.isArchived()).isEmpty()) {
-      invalid.add(InvalidField.of("sku.baseUnitId", InvalidField.INVALID));
-    }
-    if (skus.existsBySkuCodeIgnoreCase(first.skuCode().strip())) {
-      invalid.add(InvalidField.of("sku.skuCode", InvalidField.CODE_TAKEN));
-    }
+    invalid.addAll(skuRules.check("sku.", first.baseUnitId(), first.details(), null, true));
     if (!invalid.isEmpty()) {
       throw new InvalidRequestException(invalid);
     }
     Product product = products.saveAndFlush(new Product(details));
-    Sku sku;
-    try {
-      sku =
-          skus.saveAndFlush(
-              new Sku(product.getId(), first.skuCode(), first.variantLabel(), first.baseUnitId()));
-    } catch (DataIntegrityViolationException e) {
-      throw new InvalidRequestException("sku.skuCode", InvalidField.CODE_TAKEN);
-    }
+    Sku sku = skuRules.create(product.getId(), first.baseUnitId(), first.details(), "sku.");
     Map<String, Object> after = state(product);
     after.put("sku", sku.getSkuCode());
     audit.record(AuditEntry.of("product.created", "product", product.getId()).after(after));

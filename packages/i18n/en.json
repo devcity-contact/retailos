@@ -743,7 +743,6 @@
       "editorsChange": "Only someone who edits the catalog can change products.",
       "skus": "SKUs",
       "keptIn": "counted in {{unit}}",
-      "moreSkusLater": "Adding more variants comes with the next catalog task.",
       "noPacks": "No packs: it is only counted in its own unit.",
       "packsOf": "Packs of {{sku}}",
       "packUnit": "Pack unit",
@@ -752,7 +751,18 @@
       "addPack": "Add pack",
       "savePacks": "Save packs",
       "packsSaved": "Packs of {{sku}} saved",
-      "packsHint": "How many of the base unit ({{unit}}) one pack holds. Receiving converts packs: 2 boxes of 10 add 20."
+      "packsHint": "How many of the base unit ({{unit}}) one pack holds. Receiving converts packs: 2 boxes of 10 add 20.",
+      "addSku": "Add variant",
+      "changeSku": "Change variant",
+      "changeNamed": "Change {{sku}}",
+      "weighed": "Sold by weight",
+      "reorderAt": "Reorder at {{level}} {{unit}}",
+      "unitFixed": "A variant's unit never changes: stock is kept in it. For another unit, add a variant.",
+      "soldByWeight": "Sold by weight",
+      "soldByWeightHint": "Weighed at the till, or read from a scale's barcode. Its unit must be counted in decimals, such as Kilogram.",
+      "reorderLevel": "Reorder level",
+      "reorderLevelHint": "Optional. Stock at or below this, in its unit, raises a low-stock alert.",
+      "levelRule": "Use a number such as 20 or 12.5"
     }
   },
   "form": {

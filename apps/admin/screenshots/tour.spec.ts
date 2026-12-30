@@ -1,5 +1,5 @@
 // The back office's user stories, step by step, as pictures for the User guide (ADMA-01 to
-// ADMA-11, CATL-01 to CATL-03). Each test is one story; each shot() is one numbered step in ../Doc/user-guide.html.
+// ADMA-11, CATL-01 to CATL-04). Each test is one story; each shot() is one numbered step in ../Doc/user-guide.html.
 // Names are <screen>-<step>-<what>, e.g. a05-1-create-shop.
 import { expect, test, type Page } from "@playwright/test";
 import { fakeApi } from "../e2e/fakeApi";
@@ -198,7 +198,7 @@ test("products (A-20, A-21)", async ({ page }) => {
   await page.getByLabel("Tax rate").selectOption({ label: "VAT exempt" });
   await page.getByLabel("SKU code").fill("SAM-200");
   await page.getByLabel("Variant").fill("200 g");
-  await page.getByLabel("Counted in").selectOption({ label: "Piece" });
+  await page.getByLabel("Counted in", { exact: true }).selectOption({ label: "Piece" });
   await shot(page, "a21-1-new-product");
   await page.getByRole("button", { name: "Create product" }).click();
   await expect(heading(page)).toHaveText("Product");
@@ -212,6 +212,21 @@ test("products (A-20, A-21)", async ({ page }) => {
   await page.addStyleTag({ content: "[data-swipe-direction] { display: none !important; }" });
   await page.getByRole("region", { name: "SKUs" }).scrollIntoViewIfNeeded();
   await shot(page, "a21-2-sku-packs");
+
+  await page.goto("/products/p-rice");
+  await page.getByRole("button", { name: "Add variant" }).click();
+  const variant = page.getByRole("dialog", { name: "Add variant" });
+  await variant.getByLabel("SKU code").fill("RICE-LOOSE");
+  await variant.getByLabel("Variant").fill("Loose");
+  await variant.getByLabel("Counted in", { exact: true }).selectOption({ label: "Kilogram" });
+  await variant.getByLabel("Sold by weight").check();
+  await variant.getByLabel("Reorder level").fill("25");
+  await shot(page, "a21-3-add-variant");
+  await variant.getByRole("button", { name: "Add variant" }).click();
+  await expect(page.getByRole("listitem", { name: "RICE-LOOSE" })).toContainText("Sold by weight");
+  await page.addStyleTag({ content: "[data-swipe-direction] { display: none !important; }" });
+  await page.getByRole("region", { name: "SKUs" }).scrollIntoViewIfNeeded();
+  await shot(page, "a21-4-variants");
 });
 
 test("categories and brands (A-22)", async ({ page }) => {

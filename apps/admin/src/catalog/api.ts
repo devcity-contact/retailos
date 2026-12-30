@@ -245,7 +245,7 @@ const detailsBody = (d: ProductDetails) => ({
 
 export async function createProduct(
   details: ProductDetails,
-  sku: { skuCode: string; variantLabel: string; baseUnitId: string },
+  sku: { skuCode: string; variantLabel: string; baseUnitId: string; soldByWeight?: boolean },
 ): Promise<Product | null> {
   const { data } = await api.POST("/api/v1/products", {
     body: {
@@ -253,6 +253,7 @@ export async function createProduct(
       sku: {
         skuCode: sku.skuCode,
         baseUnitId: sku.baseUnitId,
+        ...(sku.soldByWeight ? { soldByWeight: true } : {}),
         ...(sku.variantLabel.trim() ? { variantLabel: sku.variantLabel } : {}),
       },
     },
@@ -316,3 +317,50 @@ export function categoryLabel(all: readonly Category[], id: string | undefined):
 /** A factor as a person reads it: "10.000" is 10, "2.500" is 2.5. */
 export const plainFactor = (factor: string | undefined) =>
   (factor ?? "").includes(".") ? (factor ?? "").replace(/\.?0+$/, "") : (factor ?? "");
+
+// ---- SKUs (CATL-04, A-21) --------------------------------------------------------------------------
+
+/** What a person sets on an SKU; "" for an empty reorder level. Its unit never changes. */
+export interface SkuDetails {
+  skuCode: string;
+  variantLabel: string;
+  soldByWeight: boolean;
+  reorderLevel: string;
+}
+
+const skuBody = (d: SkuDetails) => ({
+  skuCode: d.skuCode,
+  soldByWeight: d.soldByWeight,
+  ...(d.variantLabel.trim() ? { variantLabel: d.variantLabel } : {}),
+  ...(d.reorderLevel.trim() ? { reorderLevel: d.reorderLevel.trim() } : {}),
+});
+
+export async function addSku(
+  productId: string,
+  baseUnitId: string,
+  details: SkuDetails,
+): Promise<Sku | null> {
+  const { data } = await api.POST("/api/v1/products/{id}/skus", {
+    params: { path: { id: productId } },
+    body: { ...skuBody(details), baseUnitId },
+  });
+  return data ?? null;
+}
+
+/** Saves an SKU from the version read; a field left out keeps what it was. */
+export async function saveSku(
+  sku: Sku,
+  change: Partial<SkuDetails> & { archived?: boolean },
+): Promise<Sku | null> {
+  const details: SkuDetails = {
+    skuCode: change.skuCode ?? sku.skuCode ?? "",
+    variantLabel: change.variantLabel ?? sku.variantLabel ?? "",
+    soldByWeight: change.soldByWeight ?? sku.soldByWeight ?? false,
+    reorderLevel: change.reorderLevel ?? plainFactor(sku.reorderLevel),
+  };
+  const { data } = await api.PUT("/api/v1/skus/{id}", {
+    params: { path: { id: sku.id ?? "" }, header: { "If-Match": ifMatch(sku.version) } },
+    body: { ...skuBody(details), archived: change.archived ?? sku.archived ?? false },
+  });
+  return data ?? null;
+}

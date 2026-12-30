@@ -184,6 +184,12 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "GET /api/v1/tax-rates", "test: anotherShopsTokenReachesNoneOfThisShopsProducts"),
           Map.entry(
+              "POST /api/v1/products/{id}/skus",
+              "test: anotherShopsTokenReachesNoneOfThisShopsProducts (404)"),
+          Map.entry(
+              "PUT /api/v1/skus/{id}",
+              "test: anotherShopsTokenReachesNoneOfThisShopsProducts (404)"),
+          Map.entry(
               "POST /api/v1/units",
               "test: anotherShopsTokenReachesNoneOfThisShopsUnitsOrPacks (made in its own shop)"),
           Map.entry(
@@ -634,6 +640,20 @@ class TenantIsolationIT extends WebIntegrationTest {
                 .formatted(pharmacy.category(), pharmacy.taxRate(), pharmacy.unit()),
             null);
     HttpResponse<String> rates = send("GET", "/api/v1/tax-rates", grocerEditor, null, null);
+    HttpResponse<String> skuAdded =
+        send(
+            "POST",
+            path + "/skus",
+            grocerEditor,
+            "{\"skuCode\":\"MINE-2\",\"baseUnitId\":\"%s\"}".formatted(pharmacy.unit()),
+            null);
+    HttpResponse<String> skuChanged =
+        send(
+            "PUT",
+            "/api/v1/skus/" + pharmacySku(),
+            grocerEditor,
+            "{\"skuCode\":\"TAKEN\",\"soldByWeight\":false,\"archived\":true}",
+            "\"0\"");
 
     assertThat(listed.statusCode()).as(listed.body()).isEqualTo(200);
     assertThat(listed.body()).doesNotContain(product.toString());
@@ -643,6 +663,8 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(restored.statusCode()).isEqualTo(404);
     assertThat(made.statusCode()).as(made.body()).isEqualTo(400);
     assertThat(made.body()).contains("categoryId", "taxRateId", "sku.baseUnitId");
+    assertThat(skuAdded.statusCode()).isEqualTo(404);
+    assertThat(skuChanged.statusCode()).isEqualTo(404);
     assertThat(rates.statusCode()).isEqualTo(200);
     assertThat(rates.body()).doesNotContain(pharmacy.taxRate().toString());
   }

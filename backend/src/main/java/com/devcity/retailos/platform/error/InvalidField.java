@@ -49,6 +49,12 @@ public record InvalidField(String field, String code, List<Object> args) {
   /** A number with more decimal places than its unit allows; args: the places allowed (CATL-02). */
   public static final String TOO_MANY_DECIMALS = "TOO_MANY_DECIMALS";
 
+  /** Sold by weight, on a unit counted in whole numbers (CATL-04). */
+  public static final String WEIGHT_UNIT = "WEIGHT_UNIT";
+
+  /** Archiving a product's last active SKU (CATL-04). */
+  public static final String LAST_SKU = "LAST_SKU";
+
   /** A name another record of the shop already has, such as a role's (AUTZ-02). */
   public static final String NAME_TAKEN = "NAME_TAKEN";
 
@@ -88,7 +94,9 @@ public record InvalidField(String field, String code, List<Object> args) {
           IMAGE_TYPE,
           HAS_SUBCATEGORIES,
           UNIT_IN_USE,
-          TOO_MANY_DECIMALS);
+          TOO_MANY_DECIMALS,
+          WEIGHT_UNIT,
+          LAST_SKU);
 
   public InvalidField {
     Objects.requireNonNull(field, "field");
