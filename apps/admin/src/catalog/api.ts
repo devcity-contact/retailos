@@ -245,7 +245,13 @@ const detailsBody = (d: ProductDetails) => ({
 
 export async function createProduct(
   details: ProductDetails,
-  sku: { skuCode: string; variantLabel: string; baseUnitId: string; soldByWeight?: boolean },
+  sku: {
+    skuCode: string;
+    variantLabel: string;
+    baseUnitId: string;
+    soldByWeight?: boolean;
+    barcode?: string;
+  },
 ): Promise<Product | null> {
   const { data } = await api.POST("/api/v1/products", {
     body: {
@@ -255,6 +261,7 @@ export async function createProduct(
         baseUnitId: sku.baseUnitId,
         ...(sku.soldByWeight ? { soldByWeight: true } : {}),
         ...(sku.variantLabel.trim() ? { variantLabel: sku.variantLabel } : {}),
+        ...firstBarcode(sku.barcode),
       },
     },
   });
@@ -335,14 +342,16 @@ const skuBody = (d: SkuDetails) => ({
   ...(d.reorderLevel.trim() ? { reorderLevel: d.reorderLevel.trim() } : {}),
 });
 
+/** Adds a variant, with its first barcode if one is typed (CATL-05). */
 export async function addSku(
   productId: string,
   baseUnitId: string,
   details: SkuDetails,
+  barcode = "",
 ): Promise<Sku | null> {
   const { data } = await api.POST("/api/v1/products/{id}/skus", {
     params: { path: { id: productId } },
-    body: { ...skuBody(details), baseUnitId },
+    body: { ...skuBody(details), baseUnitId, ...firstBarcode(barcode) },
   });
   return data ?? null;
 }
@@ -363,4 +372,47 @@ export async function saveSku(
     body: { ...skuBody(details), archived: change.archived ?? sku.archived ?? false },
   });
   return data ?? null;
+}
+
+// ---- Barcodes (CATL-05, A-21) ----------------------------------------------------------------------
+
+export type Barcode = ApiComponents["schemas"]["BarcodeView"];
+export type BarcodeType = NonNullable<Barcode["type"]>;
+export const BARCODE_TYPES: readonly BarcodeType[] = ["EAN13", "GS1_DM", "PLU", "INTERNAL"];
+
+/**
+ * The likely type of a scanned or typed code: 12 or 13 digits an EAN-13 or UPC-A, 8 or 14 a GS1
+ * GTIN, up to 6 a scale PLU, anything else the shop's own code. The server checks it (F-101).
+ */
+export function guessBarcodeType(code: string): BarcodeType {
+  const c = code.trim();
+  if (!/^\d+$/.test(c)) return "INTERNAL";
+  if (c.length === 12 || c.length === 13) return "EAN13";
+  if (c.length === 8 || c.length === 14) return "GS1_DM";
+  return c.length <= 6 ? "PLU" : "INTERNAL";
+}
+
+const firstBarcode = (code: string | undefined) =>
+  code?.trim() ? { barcode: { code: code.trim(), type: guessBarcodeType(code) } } : {};
+
+/** Adds a barcode to an SKU, on its base unit or one of its packs (unitId). */
+export async function addBarcode(
+  skuId: string,
+  barcode: { code: string; type: BarcodeType; unitId: string },
+): Promise<Barcode | null> {
+  const { data } = await api.POST("/api/v1/skus/{id}/barcodes", {
+    params: { path: { id: skuId } },
+    body: {
+      code: barcode.code.trim(),
+      type: barcode.type,
+      ...(barcode.unitId ? { unitId: barcode.unitId } : {}),
+    },
+  });
+  return data ?? null;
+}
+
+export async function removeBarcode(skuId: string, code: string): Promise<void> {
+  await api.DELETE("/api/v1/skus/{id}/barcodes/{code}", {
+    params: { path: { id: skuId, code } },
+  });
 }

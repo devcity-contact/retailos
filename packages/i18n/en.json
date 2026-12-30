@@ -762,7 +762,24 @@
       "soldByWeightHint": "Weighed at the till, or read from a scale's barcode. Its unit must be counted in decimals, such as Kilogram.",
       "reorderLevel": "Reorder level",
       "reorderLevelHint": "Optional. Stock at or below this, in its unit, raises a low-stock alert.",
-      "levelRule": "Use a number such as 20 or 12.5"
+      "levelRule": "Use a number such as 20 or 12.5",
+      "barcodes": "Barcodes",
+      "noBarcodes": "No barcodes yet: add one so it can be scanned.",
+      "addBarcode": "Add barcode",
+      "barcode": "Barcode",
+      "barcodeHint": "Optional. Scan it or type it: EAN-13, UPC-A, a GS1 code's GTIN, a scale PLU or your own code.",
+      "barcodeType": "Type",
+      "type_EAN13": "EAN-13 or UPC-A",
+      "type_GS1_DM": "GS1 2D code (GTIN)",
+      "type_PLU": "Scale PLU",
+      "type_INTERNAL": "Shop's own code",
+      "typeHint": "Worked out from the code; change it if it's wrong.",
+      "onPack": "On",
+      "baseUnitPack": "One {{unit}}, the base unit",
+      "packTag": "{{unit}} pack",
+      "removeBarcode": "Remove barcode {{code}}",
+      "barcodeAdded": "Barcode {{code}} added",
+      "barcodeRemoved": "Barcode {{code}} removed"
     }
   },
   "form": {

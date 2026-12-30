@@ -1,9 +1,11 @@
 package com.devcity.retailos.catalog.internal.web;
 
+import com.devcity.retailos.catalog.internal.model.Barcode;
 import com.devcity.retailos.catalog.internal.model.Product;
 import com.devcity.retailos.catalog.internal.model.ProductFilter;
 import com.devcity.retailos.catalog.internal.model.ProductRow;
 import com.devcity.retailos.catalog.internal.model.Sku;
+import com.devcity.retailos.catalog.internal.service.BarcodeService.NewBarcode;
 import com.devcity.retailos.catalog.internal.service.ProductService;
 import com.devcity.retailos.catalog.internal.service.ProductService.FirstSku;
 import com.devcity.retailos.catalog.internal.service.ProductService.Found;
@@ -55,7 +57,7 @@ class ProductsController {
   }
 
   /**
-   * @param q part of a name (English, Sinhala or Tamil) or SKU code, or a whole barcode
+   * @param q part of a name (English, Sinhala or Tamil) or SKU code, or a whole barcode as stored
    * @param categoryId a category; a top-level one includes its subcategories
    * @param status ACTIVE (the default) or ARCHIVED
    */
@@ -81,7 +83,9 @@ class ProductsController {
   public ResponseEntity<ProductView> createProduct(@Valid @RequestBody NewProduct request) {
     Found made =
         products.create(
-            request.details(), new FirstSku(request.sku().baseUnitId(), request.sku().details()));
+            request.details(),
+            new FirstSku(
+                request.sku().baseUnitId(), request.sku().details(), request.sku().newBarcode()));
     return ResponseEntity.created(URI.create("/api/v1/products/" + made.product().getId()))
         .eTag(ETags.of(made.product().getVersion()))
         .body(ProductView.of(made));
@@ -159,17 +163,52 @@ class ProductsController {
    * @param baseUnitId the unit its stock is always kept in; it never changes
    * @param soldByWeight true when it is weighed, in a unit counted in decimals such as Kilogram
    * @param reorderLevel the stock, in the base unit, that raises a low-stock alert; empty for none
+   * @param barcode its first barcode, on its base unit; empty for none
    */
   record NewSku(
       @NotBlank @Size(max = 40) String skuCode,
       @Size(max = 60) String variantLabel,
       @NotNull UUID baseUnitId,
       Boolean soldByWeight,
-      @DecimalMin("0") @Digits(integer = 11, fraction = 3) BigDecimal reorderLevel) {
+      @DecimalMin("0") @Digits(integer = 11, fraction = 3) BigDecimal reorderLevel,
+      @Valid BarcodeRequest barcode) {
 
     Sku.Details details() {
       return new Sku.Details(
           skuCode, variantLabel, Boolean.TRUE.equals(soldByWeight), reorderLevel);
+    }
+
+    NewBarcode newBarcode() {
+      return barcode == null ? null : barcode.newBarcode();
+    }
+  }
+
+  /**
+   * A barcode to add to an SKU.
+   *
+   * @param code as scanned or typed: an EAN-13 (or a 12-digit UPC-A), the GTIN of a GS1 2D code (8
+   *     to 14 digits), a scale PLU (1 to 6 digits) or the shop's own code (letters, digits, dot,
+   *     dash, underscore); GS1 numbers must have the right check digit
+   * @param unitId the pack the barcode is on, one of the SKU's; empty for its base unit
+   */
+  record BarcodeRequest(
+      @NotBlank @Size(max = 64) String code, @NotNull Barcode.Type type, UUID unitId) {
+
+    NewBarcode newBarcode() {
+      return new NewBarcode(code, type, unitId);
+    }
+  }
+
+  /**
+   * One of an SKU's barcodes.
+   *
+   * @param code as stored: an EAN-13 as 13 digits, a GS1 GTIN as 14
+   * @param unitId the pack it is on; empty for the SKU's base unit
+   */
+  record BarcodeView(String code, Barcode.Type type, UUID unitId) {
+
+    static BarcodeView of(Barcode barcode) {
+      return new BarcodeView(barcode.getCode(), barcode.getType(), barcode.getUnitId());
     }
   }
 
@@ -193,6 +232,7 @@ class ProductsController {
    * One SKU of a product.
    *
    * @param reorderLevel the low-stock alert level in the base unit; empty for none
+   * @param barcodes the codes that find it, by code
    * @param version send it back as If-Match to change the SKU
    */
   record SkuView(
@@ -203,9 +243,10 @@ class ProductsController {
       boolean soldByWeight,
       BigDecimal reorderLevel,
       boolean archived,
+      List<BarcodeView> barcodes,
       long version) {
 
-    static SkuView of(Sku sku) {
+    static SkuView of(Sku sku, List<Barcode> barcodes) {
       return new SkuView(
           sku.getId(),
           sku.getSkuCode(),
@@ -214,6 +255,7 @@ class ProductsController {
           sku.isSoldByWeight(),
           sku.getReorderLevel(),
           sku.isArchived(),
+          barcodes.stream().map(BarcodeView::of).toList(),
           sku.getVersion());
     }
   }
@@ -248,12 +290,14 @@ class ProductsController {
           d.taxRateId(),
           d.batchTracked(),
           found.product().isArchived(),
-          found.skus().stream().map(SkuView::of).toList(),
+          found.skus().stream()
+              .map(s -> SkuView.of(s, found.barcodes().getOrDefault(s.getId(), List.of())))
+              .toList(),
           found.product().getVersion());
     }
   }
 
-  /** One product in a list, with its SKUs; prices and barcodes come with their tasks. */
+  /** One product in a list, with its SKUs and their barcodes; prices come with their tasks. */
   record ProductSummaryView(
       UUID id,
       String name,
@@ -279,7 +323,9 @@ class ProductsController {
           p.taxRateId(),
           p.batchTracked(),
           p.archived(),
-          listed.skus().stream().map(SkuView::of).toList(),
+          listed.skus().stream()
+              .map(s -> SkuView.of(s, listed.barcodes().getOrDefault(s.getId(), List.of())))
+              .toList(),
           p.version());
     }
   }

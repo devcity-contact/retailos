@@ -2,6 +2,7 @@ package com.devcity.retailos.catalog.internal.service;
 
 import com.devcity.retailos.audit.AuditApi;
 import com.devcity.retailos.audit.AuditEntry;
+import com.devcity.retailos.catalog.internal.model.Barcode;
 import com.devcity.retailos.catalog.internal.model.Category;
 import com.devcity.retailos.catalog.internal.model.Product;
 import com.devcity.retailos.catalog.internal.model.ProductFilter;
@@ -12,6 +13,7 @@ import com.devcity.retailos.catalog.internal.repository.CategoryRepository;
 import com.devcity.retailos.catalog.internal.repository.ProductRepository;
 import com.devcity.retailos.catalog.internal.repository.ProductSearchRepository;
 import com.devcity.retailos.catalog.internal.repository.SkuRepository;
+import com.devcity.retailos.catalog.internal.service.BarcodeService.NewBarcode;
 import com.devcity.retailos.platform.error.CommonError;
 import com.devcity.retailos.platform.error.DomainException;
 import com.devcity.retailos.platform.error.InvalidField;
@@ -53,6 +55,7 @@ public class ProductService {
   private final CategoryRepository categories;
   private final BrandRepository brands;
   private final SkuService skuRules;
+  private final BarcodeService barcodes;
   private final TaxApi tax;
   private final AuditApi audit;
   private final Clock clock;
@@ -64,6 +67,7 @@ public class ProductService {
       CategoryRepository categories,
       BrandRepository brands,
       SkuService skuRules,
+      BarcodeService barcodes,
       TaxApi tax,
       AuditApi audit,
       Clock clock) {
@@ -73,32 +77,38 @@ public class ProductService {
     this.categories = categories;
     this.brands = brands;
     this.skuRules = skuRules;
+    this.barcodes = barcodes;
     this.tax = tax;
     this.audit = audit;
     this.clock = clock;
   }
 
-  /** A product in a list, with its SKUs. */
-  public record Listed(ProductRow product, List<Sku> skus) {}
+  /** A product in a list, with its SKUs and their barcodes by SKU. */
+  public record Listed(ProductRow product, List<Sku> skus, Map<UUID, List<Barcode>> barcodes) {}
 
-  /** One product with its SKUs. */
-  public record Found(Product product, List<Sku> skus) {}
+  /** One product with its SKUs and their barcodes by SKU. */
+  public record Found(Product product, List<Sku> skus, Map<UUID, List<Barcode>> barcodes) {}
 
-  /** The first SKU a new product is made with. */
-  public record FirstSku(UUID baseUnitId, Sku.Details details) {}
+  /**
+   * The first SKU a new product is made with.
+   *
+   * @param barcode its first barcode; empty for none
+   */
+  public record FirstSku(UUID baseUnitId, Sku.Details details, NewBarcode barcode) {}
 
   @Transactional(readOnly = true)
   public Page<Listed> list(ProductFilter filter, PageParams params) {
     var query = SORTING.query(params);
     Page<ProductRow> page = query.page(search.page(filter, query));
-    Map<UUID, List<Sku>> byProduct =
+    List<Sku> found =
         page.items().isEmpty()
-            ? Map.of()
-            : skus
-                .findByProductIdInOrderBySkuCode(page.items().stream().map(ProductRow::id).toList())
-                .stream()
-                .collect(Collectors.groupingBy(Sku::getProductId));
-    return page.map(row -> new Listed(row, byProduct.getOrDefault(row.id(), List.of())));
+            ? List.of()
+            : skus.findByProductIdInOrderBySkuCode(
+                page.items().stream().map(ProductRow::id).toList());
+    Map<UUID, List<Sku>> byProduct =
+        found.stream().collect(Collectors.groupingBy(Sku::getProductId));
+    Map<UUID, List<Barcode>> codes = barcodes.forSkus(found.stream().map(Sku::getId).toList());
+    return page.map(row -> new Listed(row, byProduct.getOrDefault(row.id(), List.of()), codes));
   }
 
   /**
@@ -107,28 +117,37 @@ public class ProductService {
   @Transactional(readOnly = true)
   public Found get(UUID id) {
     Product product = find(id);
-    return new Found(product, skus.findByProductIdOrderBySkuCode(id));
+    List<Sku> found = skus.findByProductIdOrderBySkuCode(id);
+    return new Found(product, found, barcodes.forSkus(found.stream().map(Sku::getId).toList()));
   }
 
   /**
    * Makes a product with its first SKU.
    *
    * @throws InvalidRequestException {@code INVALID} on {@code categoryId}, {@code brandId} or
-   *     {@code taxRateId}; the first SKU's as {@link SkuService#check}, under {@code sku.}
+   *     {@code taxRateId}; the first SKU's as {@link SkuService#check}, under {@code sku.}, and its
+   *     barcode's as {@link BarcodeService#check}, under {@code sku.barcode.}
    */
   @Transactional
   public Found create(Product.Details details, FirstSku first) {
     List<InvalidField> invalid = check(details, null);
     invalid.addAll(skuRules.check("sku.", first.baseUnitId(), first.details(), null, true));
+    if (first.barcode() != null) {
+      invalid.addAll(barcodes.check("sku.barcode.", null, first.barcode()));
+    }
     if (!invalid.isEmpty()) {
       throw new InvalidRequestException(invalid);
     }
     Product product = products.saveAndFlush(new Product(details));
     Sku sku = skuRules.create(product.getId(), first.baseUnitId(), first.details(), "sku.");
+    List<Barcode> codes =
+        first.barcode() == null
+            ? List.of()
+            : List.of(barcodes.create(sku, first.barcode(), "sku.barcode."));
     Map<String, Object> after = state(product);
     after.put("sku", sku.getSkuCode());
     audit.record(AuditEntry.of("product.created", "product", product.getId()).after(after));
-    return new Found(product, List.of(sku));
+    return new Found(product, List.of(sku), Map.of(sku.getId(), codes));
   }
 
   /**

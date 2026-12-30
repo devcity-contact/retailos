@@ -7,6 +7,7 @@ import com.devcity.retailos.audit.internal.model.AuditFilter;
 import com.devcity.retailos.audit.internal.repository.AuditLogRepository;
 import com.devcity.retailos.audit.internal.service.AuditSearchService;
 import com.devcity.retailos.catalog.internal.model.ProductFilter;
+import com.devcity.retailos.catalog.internal.repository.BarcodeRepository;
 import com.devcity.retailos.catalog.internal.repository.BrandRepository;
 import com.devcity.retailos.catalog.internal.repository.CategoryRepository;
 import com.devcity.retailos.catalog.internal.repository.ProductRepository;
@@ -105,6 +106,7 @@ class TenantIsolationIT extends WebIntegrationTest {
       Set.of(
           AccountLinkRepository.class,
           AuditLogRepository.class,
+          BarcodeRepository.class,
           BranchRepository.class,
           BrandRepository.class,
           CategoryRepository.class,
@@ -189,6 +191,15 @@ class TenantIsolationIT extends WebIntegrationTest {
           Map.entry(
               "PUT /api/v1/skus/{id}",
               "test: anotherShopsTokenReachesNoneOfThisShopsProducts (404)"),
+          Map.entry(
+              "POST /api/v1/skus/{id}/barcodes",
+              "test: anotherShopsTokenReachesNoneOfThisShopsBarcodes (404)"),
+          Map.entry(
+              "DELETE /api/v1/skus/{id}/barcodes/{code}",
+              "test: anotherShopsTokenReachesNoneOfThisShopsBarcodes (404)"),
+          Map.entry(
+              "GET /api/v1/barcodes/{code}",
+              "test: anotherShopsTokenReachesNoneOfThisShopsBarcodes (404)"),
           Map.entry(
               "POST /api/v1/units",
               "test: anotherShopsTokenReachesNoneOfThisShopsUnitsOrPacks (made in its own shop)"),
@@ -407,6 +418,7 @@ class TenantIsolationIT extends WebIntegrationTest {
   @Autowired ProductRepository productRepository;
   @Autowired ProductSearchRepository productSearch;
   @Autowired SkuRepository skuRepository;
+  @Autowired BarcodeRepository barcodeRepository;
   @Autowired TaxRateRepository taxRates;
   @Autowired UnitConversionRepository unitConversions;
   @Autowired AuditLogRepository auditLog;
@@ -667,6 +679,59 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(skuChanged.statusCode()).isEqualTo(404);
     assertThat(rates.statusCode()).isEqualTo(200);
     assertThat(rates.body()).doesNotContain(pharmacy.taxRate().toString());
+  }
+
+  /**
+   * CATL-05: another shop neither finds, adds to nor removes this shop's barcodes, and may stock
+   * the same EAN-13 itself: codes are unique per shop (INV-01).
+   */
+  @Test
+  void anotherShopsTokenReachesNoneOfThisShopsBarcodes() throws Exception {
+    UUID sku = pharmacySku();
+    owner
+        .sql(
+            "insert into barcode (tenant_id, sku_id, code, type)"
+                + " values (:t, :s, '4791234567891', 'EAN13')")
+        .param("t", pharmacy.tenant())
+        .param("s", sku)
+        .update();
+    String grocerEditor = tokenWith(grocer, "catalog.edit");
+
+    HttpResponse<String> found =
+        send("GET", "/api/v1/barcodes/4791234567891", grocerEditor, null, null);
+    HttpResponse<String> added =
+        send(
+            "POST",
+            "/api/v1/skus/" + sku + "/barcodes",
+            grocerEditor,
+            "{\"code\":\"4791234567884\",\"type\":\"EAN13\"}",
+            null);
+    HttpResponse<String> removed =
+        send("DELETE", "/api/v1/skus/" + sku + "/barcodes/4791234567891", grocerEditor, null, null);
+    int seen = asApp(grocer, db -> barcodeRepository.findByCodeIn(List.of("4791234567891")).size());
+    int ofTheSku =
+        asApp(grocer, db -> barcodeRepository.findBySkuIdInOrderByCode(List.of(sku)).size());
+    boolean onPack =
+        asApp(grocer, db -> barcodeRepository.existsBySkuIdAndUnitId(sku, pharmacy.unit()));
+    int seenHere =
+        asApp(
+            pharmacy.tenant(),
+            db -> barcodeRepository.findByCodeIn(List.of("4791234567891")).size());
+
+    assertThat(found.statusCode()).isEqualTo(404);
+    assertThat(added.statusCode()).isEqualTo(404);
+    assertThat(removed.statusCode()).isEqualTo(404);
+    assertThat(seen).isZero();
+    assertThat(ofTheSku).isZero();
+    assertThat(onPack).isFalse();
+    assertThat(seenHere).isOne();
+    int left =
+        owner
+            .sql("select count(*) from barcode where tenant_id = :t")
+            .param("t", pharmacy.tenant())
+            .query(Integer.class)
+            .single();
+    assertThat(left).isOne();
   }
 
   /** The SKU of the pharmacy's product, kept in the shop's unit Strip. */

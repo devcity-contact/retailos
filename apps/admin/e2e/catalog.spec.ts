@@ -115,6 +115,25 @@ test("a manager adds a loose variant sold by weight (A-21)", async ({ page }) =>
   await expect(page.getByRole("listitem", { name: "RICE-SMB" })).toBeVisible();
 });
 
+test("a manager scans a barcode onto a box and removes an old one (A-21)", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/products/p-panadol");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Product");
+
+  await page.getByRole("button", { name: "Add barcode · PAN-500" }).click();
+  const add = page.getByRole("dialog", { name: "Add barcode · PAN-500" });
+  await add.getByLabel("Barcode").fill("14791234567898");
+  await expect(add.getByLabel("Type")).toHaveValue("GS1_DM");
+  await add.getByLabel("On").selectOption({ label: "1 Box = 10 Strip" });
+  await add.getByRole("button", { name: "Add barcode" }).click();
+
+  const sku = page.getByRole("listitem", { name: "PAN-500" });
+  await expect(sku).toContainText("14791234567898");
+  await expect(sku).toContainText("Box pack");
+  await sku.getByRole("button", { name: "Remove barcode 4790123456780" }).click();
+  await expect(sku).not.toContainText("4790123456780");
+});
+
 test("a cashier is told the page isn't for them", async ({ page }) => {
   await fakeApi(page, { role: { name: "Cashier", permissions: ["sale.create"] } });
   await page.goto("/products/categories");

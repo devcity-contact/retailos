@@ -1,0 +1,225 @@
+package com.devcity.retailos.catalog.internal.service;
+
+import com.devcity.retailos.audit.AuditApi;
+import com.devcity.retailos.audit.AuditEntry;
+import com.devcity.retailos.catalog.internal.model.Barcode;
+import com.devcity.retailos.catalog.internal.model.BarcodeFormat;
+import com.devcity.retailos.catalog.internal.model.PackSize;
+import com.devcity.retailos.catalog.internal.model.Product;
+import com.devcity.retailos.catalog.internal.model.Sku;
+import com.devcity.retailos.catalog.internal.repository.BarcodeRepository;
+import com.devcity.retailos.catalog.internal.repository.ProductRepository;
+import com.devcity.retailos.catalog.internal.repository.SkuRepository;
+import com.devcity.retailos.catalog.internal.repository.UnitConversionRepository;
+import com.devcity.retailos.catalog.internal.repository.UnitRepository;
+import com.devcity.retailos.platform.error.CommonError;
+import com.devcity.retailos.platform.error.DomainException;
+import com.devcity.retailos.platform.error.InvalidField;
+import com.devcity.retailos.platform.error.InvalidRequestException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The barcodes that find an SKU when scanned (CATL-05, F-101, screen A-21). An SKU may have
+ * several, on its base unit or on one of its packs; each is checked for its type (GS1 numbers by
+ * their check digit, {@link BarcodeFormat}) and is unique in the shop, an EAN-13 and the same
+ * product's GTIN-14 counting as one. Adding and removing are audited. Registers find codes in their
+ * own copy of the catalog (CATL-09); {@link #find} is the admin app's online look-up.
+ */
+@Service
+public class BarcodeService {
+
+  private final BarcodeRepository barcodes;
+  private final SkuRepository skus;
+  private final ProductRepository products;
+  private final UnitRepository units;
+  private final UnitConversionRepository conversions;
+  private final AuditApi audit;
+
+  public BarcodeService(
+      BarcodeRepository barcodes,
+      SkuRepository skus,
+      ProductRepository products,
+      UnitRepository units,
+      UnitConversionRepository conversions,
+      AuditApi audit) {
+    this.barcodes = barcodes;
+    this.skus = skus;
+    this.products = products;
+    this.units = units;
+    this.conversions = conversions;
+    this.audit = audit;
+  }
+
+  /**
+   * A barcode to add.
+   *
+   * @param unitId the pack it is on; empty, or the SKU's base unit, for the SKU itself
+   */
+  public record NewBarcode(String code, Barcode.Type type, UUID unitId) {}
+
+  /** What a scanned code finds: the barcode, its SKU with all its barcodes, and the product. */
+  public record Match(Barcode barcode, Sku sku, List<Barcode> skuBarcodes, Product product) {}
+
+  /**
+   * @throws DomainException {@code 404 REQ-001} for an SKU the shop doesn't have
+   * @throws InvalidRequestException see {@link #check}
+   */
+  @Transactional
+  public Barcode add(UUID skuId, NewBarcode request) {
+    Sku sku = skus.findById(skuId).orElseThrow(() -> new DomainException(CommonError.NOT_FOUND));
+    List<InvalidField> invalid = check("", sku, request);
+    if (!invalid.isEmpty()) {
+      throw new InvalidRequestException(invalid);
+    }
+    return create(sku, request, "");
+  }
+
+  /**
+   * A barcode's rules: it fits its type, it is free in the shop, and its pack is one of the SKU's.
+   *
+   * @param sku empty for an SKU not made yet, which has no packs
+   * @return {@code BARCODE_FORMAT} or {@code CHECK_DIGIT} or {@code BARCODE_TAKEN} on {@code code},
+   *     {@code INVALID} on {@code unitId}, each after {@code prefix}
+   */
+  List<InvalidField> check(String prefix, Sku sku, NewBarcode request) {
+    List<InvalidField> invalid = new ArrayList<>();
+    BarcodeFormat.Checked checked = BarcodeFormat.check(request.type(), request.code());
+    if (!checked.ok()) {
+      invalid.add(
+          checked.problem() == BarcodeFormat.Problem.CHECK_DIGIT
+              ? InvalidField.of(prefix + "code", InvalidField.CHECK_DIGIT)
+              : InvalidField.of(
+                  prefix + "code", InvalidField.BARCODE_FORMAT, label(request.type())));
+    } else {
+      barcodes.findByCodeIn(BarcodeFormat.sameCodes(checked.code())).stream()
+          .findFirst()
+          .ifPresent(taken -> {
+            Sku owner = skus.findById(taken.getSkuId()).orElseThrow();
+            String product =
+                products.findById(owner.getProductId()).map(Product::getName).orElse("");
+            invalid.add(
+                InvalidField.of(
+                    prefix + "code", InvalidField.BARCODE_TAKEN, product, owner.getSkuCode()));
+          });
+    }
+    if (request.unitId() != null && !onSku(sku, request.unitId())) {
+      invalid.add(InvalidField.of(prefix + "unitId", InvalidField.INVALID));
+    }
+    return invalid;
+  }
+
+  /**
+   * Stores a barcode already checked with {@link #check}; for a new SKU's first one too.
+   *
+   * @param prefix the field names' prefix, e.g. {@code sku.barcode.}
+   */
+  Barcode create(Sku sku, NewBarcode request, String prefix) {
+    String code = BarcodeFormat.check(request.type(), request.code()).code();
+    UUID unitId =
+        request.unitId() == null || request.unitId().equals(sku.getBaseUnitId())
+            ? null
+            : request.unitId();
+    Barcode made;
+    try {
+      made = barcodes.saveAndFlush(new Barcode(sku.getId(), code, request.type(), unitId));
+    } catch (DataIntegrityViolationException e) {
+      // Someone added the same code a moment ago.
+      throw new InvalidRequestException(prefix + "code", InvalidField.CODE_TAKEN);
+    }
+    audit.record(AuditEntry.of("barcode.added", "barcode", made.getId()).after(state(made, sku)));
+    return made;
+  }
+
+  /**
+   * Removes one of an SKU's barcodes, as {@link BarcodeFormat#check} wrote it.
+   *
+   * @throws DomainException {@code 404 REQ-001} when the SKU has no such barcode
+   */
+  @Transactional
+  public void remove(UUID skuId, String code) {
+    Sku sku = skus.findById(skuId).orElseThrow(() -> new DomainException(CommonError.NOT_FOUND));
+    Barcode barcode =
+        barcodes
+            .findBySkuIdAndCode(skuId, code)
+            .orElseThrow(() -> new DomainException(CommonError.NOT_FOUND));
+    Map<String, Object> before = state(barcode, sku);
+    barcodes.delete(barcode);
+    barcodes.flush();
+    audit.record(AuditEntry.of("barcode.removed", "barcode", barcode.getId()).before(before));
+  }
+
+  /**
+   * Finds what a scanned or typed code is: an EAN-13, a 12-digit UPC-A or a GTIN-14 finds the same
+   * product's barcode stored in any of those forms.
+   *
+   * @throws DomainException {@code 404 REQ-001} for a code the shop doesn't have
+   */
+  @Transactional(readOnly = true)
+  public Match find(String code) {
+    Barcode barcode =
+        barcodes.findByCodeIn(BarcodeFormat.sameCodes(code)).stream()
+            .findFirst()
+            .orElseThrow(() -> new DomainException(CommonError.NOT_FOUND));
+    Sku sku = skus.findById(barcode.getSkuId()).orElseThrow();
+    Product product = products.findById(sku.getProductId()).orElseThrow();
+    return new Match(barcode, sku, forSkus(List.of(sku.getId())).get(sku.getId()), product);
+  }
+
+  /** These SKUs' barcodes, by SKU; an SKU without any is given an empty list. */
+  @Transactional(readOnly = true)
+  public Map<UUID, List<Barcode>> forSkus(Collection<UUID> skuIds) {
+    Map<UUID, List<Barcode>> bySku = new LinkedHashMap<>();
+    skuIds.forEach(id -> bySku.put(id, new ArrayList<>()));
+    if (!skuIds.isEmpty()) {
+      barcodes.findBySkuIdInOrderByCode(skuIds).forEach(b -> bySku.get(b.getSkuId()).add(b));
+    }
+    return bySku;
+  }
+
+  /** Whether any of the SKU's barcodes is on this pack, which then can't be removed. */
+  boolean onPack(UUID skuId, UUID unitId) {
+    return barcodes.existsBySkuIdAndUnitId(skuId, unitId);
+  }
+
+  private boolean onSku(Sku sku, UUID unitId) {
+    if (sku == null) {
+      return false;
+    }
+    return unitId.equals(sku.getBaseUnitId())
+        || conversions.conversions(sku.getId()).stream()
+            .map(PackSize::unitId)
+            .collect(Collectors.toSet())
+            .contains(unitId);
+  }
+
+  private static String label(Barcode.Type type) {
+    return switch (type) {
+      case EAN13 -> "EAN-13";
+      case GS1_DM -> "GTIN";
+      case PLU -> "PLU";
+      case INTERNAL -> "internal";
+    };
+  }
+
+  private Map<String, Object> state(Barcode barcode, Sku sku) {
+    Map<String, Object> state = new LinkedHashMap<>();
+    state.put("sku", sku.getSkuCode());
+    state.put("code", barcode.getCode());
+    state.put("type", barcode.getType().name());
+    state.put(
+        "pack",
+        barcode.getUnitId() == null
+            ? ""
+            : units.findById(barcode.getUnitId()).map(u -> u.getName()).orElse(""));
+    return state;
+  }
+}

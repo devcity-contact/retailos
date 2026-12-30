@@ -55,6 +55,18 @@ public record InvalidField(String field, String code, List<Object> args) {
   /** Archiving a product's last active SKU (CATL-04). */
   public static final String LAST_SKU = "LAST_SKU";
 
+  /** A barcode of the wrong length or characters for its type; args: the type (CATL-05). */
+  public static final String BARCODE_FORMAT = "BARCODE_FORMAT";
+
+  /** A GS1 barcode whose last digit doesn't match the others (CATL-05). */
+  public static final String CHECK_DIGIT = "CHECK_DIGIT";
+
+  /** A barcode another SKU of the shop has; args: its product and SKU code (CATL-05). */
+  public static final String BARCODE_TAKEN = "BARCODE_TAKEN";
+
+  /** Removing a pack a barcode is on; args: the pack's unit (CATL-05). */
+  public static final String PACK_HAS_BARCODE = "PACK_HAS_BARCODE";
+
   /** A name another record of the shop already has, such as a role's (AUTZ-02). */
   public static final String NAME_TAKEN = "NAME_TAKEN";
 
@@ -96,7 +108,11 @@ public record InvalidField(String field, String code, List<Object> args) {
           UNIT_IN_USE,
           TOO_MANY_DECIMALS,
           WEIGHT_UNIT,
-          LAST_SKU);
+          LAST_SKU,
+          BARCODE_FORMAT,
+          CHECK_DIGIT,
+          BARCODE_TAKEN,
+          PACK_HAS_BARCODE);
 
   public InvalidField {
     Objects.requireNonNull(field, "field");
