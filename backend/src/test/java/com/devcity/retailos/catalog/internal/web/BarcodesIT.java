@@ -12,7 +12,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * CATL-05 over HTTP: several barcodes per SKU, on its base unit or a pack, each checked for its
  * type and check digit and unique in the shop; found by scanning in any GS1 form; audited, added
- * and removed only with catalog.edit.
+ * and removed only with catalog.edit. CATL-06: a whole scan, a 2D code or a scale label, is read
+ * and found.
  */
 class BarcodesIT extends CatalogWebTest {
 
@@ -148,6 +149,83 @@ class BarcodesIT extends CatalogWebTest {
         .isEqualTo(404);
   }
 
+  JsonNode read(String data, int status) throws Exception {
+    return json(
+        send(
+            "POST",
+            "/api/v1/barcodes/read",
+            manager,
+            "{\"data\":\"" + data.replace("\u001d", "\\u001d") + "\"}",
+            null),
+        status);
+  }
+
+  /** CATL-06, US-05, F-204: a whole 2D code finds its GTIN and brings batch, expiry and serial. */
+  @Test
+  void aWhole2dCodeIsReadWithItsBatchAndExpiry() throws Exception {
+    JsonNode scan = read("]d2010479123456789117270930" + "10A123\u001d21SN0001", 200);
+
+    assertThat(scan.get("kind").asString()).isEqualTo("GS1");
+    assertThat(scan.get("code").asString()).isEqualTo("04791234567891");
+    assertThat(scan.get("batch").asString()).isEqualTo("A123");
+    assertThat(scan.get("expiry").asString()).isEqualTo("2027-09-30");
+    assertThat(scan.get("serial").asString()).isEqualTo("SN0001");
+    assertThat(scan.get("ais").get("17").asString()).isEqualTo("270930");
+    assertThat(scan.get("match").get("barcode").get("code").asString()).isEqualTo("4791234567891");
+    assertThat(scan.get("match").get("sku").get("skuCode").asString()).isEqualTo("PAN-500");
+
+    JsonNode unknown = read("(01)09501101020917(10)B7", 200);
+    assertThat(unknown.get("gtin").asString()).isEqualTo("09501101020917");
+    assertThat(unknown.get("match").isNull()).isTrue();
+    assertThat(fieldCode(read("(01)04791234567892(10)A1", 400))).isEqualTo("data CHECK_DIGIT");
+    assertThat(fieldCode(read("(01)04791234567891(17)271301", 400)))
+        .isEqualTo("data BARCODE_FORMAT");
+  }
+
+  /** CATL-06, US-07, F-704: a scale's label finds its PLU and brings the weight. */
+  @Test
+  void aScaleLabelIsReadWithItsWeight() throws Exception {
+    json(add("{\"code\":\"1234\",\"type\":\"PLU\"}"), 201);
+
+    JsonNode scan = read("2001234012508", 200);
+
+    assertThat(scan.get("kind").asString()).isEqualTo("WEIGHT");
+    assertThat(scan.get("code").asString()).isEqualTo("01234");
+    assertThat(scan.get("quantity").asString()).isEqualTo("1.250");
+    assertThat(scan.get("price").isNull()).isTrue();
+    assertThat(scan.get("match").get("barcode").get("code").asString()).isEqualTo("1234");
+    assertThat(read("201234012504", 200).get("quantity").asString()).isEqualTo("1.250");
+    assertThat(fieldCode(read("2001234012509", 400))).isEqualTo("data CHECK_DIGIT");
+  }
+
+  /** CATL-06: a code the shop has wins; anything else is a plain code it doesn't have. */
+  @Test
+  void aPlainScanFindsTheShopsOwnCodeFirst() throws Exception {
+    json(add("{\"code\":\"2001234012508\",\"type\":\"EAN13\"}"), 201);
+
+    JsonNode own = read("2001234012508", 200);
+    JsonNode plain = read("04791234567891", 200);
+    JsonNode none = read("BOX-X", 200);
+
+    assertThat(own.get("kind").asString()).isEqualTo("PLAIN");
+    assertThat(own.get("quantity").isNull()).isTrue();
+    assertThat(own.get("match").get("barcode").get("code").asString()).isEqualTo("2001234012508");
+    assertThat(plain.get("match").get("barcode").get("code").asString()).isEqualTo("4791234567891");
+    assertThat(none.get("kind").asString()).isEqualTo("PLAIN");
+    assertThat(none.get("match").isNull()).isTrue();
+  }
+
+  /** CATL-06: scanning a whole 2D code onto an SKU keeps only its GTIN. */
+  @Test
+  void aWhole2dCodeAddedKeepsItsGtin() throws Exception {
+    JsonNode made =
+        json(add("{\"code\":\"(01)09501101020917(17)270930(10)A123\",\"type\":\"GS1_DM\"}"), 201);
+
+    assertThat(made.get("code").asString()).isEqualTo("09501101020917");
+    assertThat(fieldCode(json(add("{\"code\":\"(10)A123\",\"type\":\"GS1_DM\"}"), 400)))
+        .isEqualTo("code BARCODE_FORMAT");
+  }
+
   @Test
   void aBarcodeIsRemovedAndAPackWithOneStays() throws Exception {
     json(
@@ -212,5 +290,10 @@ class BarcodesIT extends CatalogWebTest {
     }
     assertThat(send("GET", "/api/v1/barcodes/4791234567891", cashier, null, null).statusCode())
         .isEqualTo(403);
+    String readBody = "{\"data\":\"4791234567891\"}";
+    assertThat(send("POST", "/api/v1/barcodes/read", cashier, readBody, null).statusCode())
+        .isEqualTo(403);
+    assertThat(send("POST", "/api/v1/barcodes/read", receiver, readBody, null).statusCode())
+        .isEqualTo(200);
   }
 }

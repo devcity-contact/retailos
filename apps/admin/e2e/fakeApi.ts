@@ -719,8 +719,11 @@ function catalogFake() {
         codedSku["barcodes"] = list.filter((b) => b["code"] !== coded[2]);
         return { status: 204 };
       }
-      codedSku["barcodes"] = [...list, body];
-      return { status: 201, body };
+      // A whole 2D code keeps its GTIN, as the server does (CATL-06).
+      const gtin = /^(?:\][A-Za-z]\d)?\(?01\)?(\d{14})/.exec(String(body["code"]));
+      const stored = body["type"] === "GS1_DM" && gtin ? { ...body, code: gtin[1] } : body;
+      codedSku["barcodes"] = [...list, stored];
+      return { status: 201, body: stored };
     }
     const skuId = /^\/api\/v1\/skus\/([^/]+)$/.exec(path)?.[1];
     if (skuId && method === "PUT") {

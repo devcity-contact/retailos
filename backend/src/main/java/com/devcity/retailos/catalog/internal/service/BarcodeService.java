@@ -4,8 +4,10 @@ import com.devcity.retailos.audit.AuditApi;
 import com.devcity.retailos.audit.AuditEntry;
 import com.devcity.retailos.catalog.internal.model.Barcode;
 import com.devcity.retailos.catalog.internal.model.BarcodeFormat;
+import com.devcity.retailos.catalog.internal.model.Gs1;
 import com.devcity.retailos.catalog.internal.model.PackSize;
 import com.devcity.retailos.catalog.internal.model.Product;
+import com.devcity.retailos.catalog.internal.model.ScaleLabel;
 import com.devcity.retailos.catalog.internal.model.Sku;
 import com.devcity.retailos.catalog.internal.repository.BarcodeRepository;
 import com.devcity.retailos.catalog.internal.repository.ProductRepository;
@@ -16,11 +18,15 @@ import com.devcity.retailos.platform.error.CommonError;
 import com.devcity.retailos.platform.error.DomainException;
 import com.devcity.retailos.platform.error.InvalidField;
 import com.devcity.retailos.platform.error.InvalidRequestException;
+import com.devcity.retailos.platform.time.BusinessCalendar;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -43,6 +49,7 @@ public class BarcodeService {
   private final UnitRepository units;
   private final UnitConversionRepository conversions;
   private final AuditApi audit;
+  private final BusinessCalendar calendar;
 
   public BarcodeService(
       BarcodeRepository barcodes,
@@ -50,13 +57,15 @@ public class BarcodeService {
       ProductRepository products,
       UnitRepository units,
       UnitConversionRepository conversions,
-      AuditApi audit) {
+      AuditApi audit,
+      BusinessCalendar calendar) {
     this.barcodes = barcodes;
     this.skus = skus;
     this.products = products;
     this.units = units;
     this.conversions = conversions;
     this.audit = audit;
+    this.calendar = calendar;
   }
 
   /**
@@ -68,6 +77,41 @@ public class BarcodeService {
 
   /** What a scanned code finds: the barcode, its SKU with all its barcodes, and the product. */
   public record Match(Barcode barcode, Sku sku, List<Barcode> skuBarcodes, Product product) {}
+
+  /** How {@link #read} took a scan. */
+  public enum ScanKind {
+    /** A barcode as it is, which the shop may have. */
+    PLAIN,
+    /** A GS1 element string: a 2D code's GTIN, batch, expiry, serial. */
+    GS1,
+    /** A scale label with the weight in it. */
+    WEIGHT,
+    /** A scale label with the price in it. */
+    PRICE
+  }
+
+  /**
+   * A scan read (CATL-06).
+   *
+   * @param code what was looked up: the barcode, the GTIN (empty for a GS1 code without one) or the
+   *     PLU
+   * @param gs1 the fields of a GS1 code; empty otherwise
+   * @param label the scale label; empty otherwise
+   * @param match what the code finds; empty when the shop has no such code
+   */
+  public record Scan(
+      ScanKind kind, String code, Gs1.Parsed gs1, ScaleLabel.Read label, Match match) {
+
+    /** The weight on a weight label, in the SKU's unit. */
+    public BigDecimal quantity() {
+      return kind == ScanKind.WEIGHT ? label.value() : null;
+    }
+
+    /** The amount on a price label. */
+    public BigDecimal price() {
+      return kind == ScanKind.PRICE ? label.value() : null;
+    }
+  }
 
   /**
    * @throws DomainException {@code 404 REQ-001} for an SKU the shop doesn't have
@@ -165,13 +209,62 @@ public class BarcodeService {
    */
   @Transactional(readOnly = true)
   public Match find(String code) {
-    Barcode barcode =
-        barcodes.findByCodeIn(BarcodeFormat.sameCodes(code)).stream()
-            .findFirst()
-            .orElseThrow(() -> new DomainException(CommonError.NOT_FOUND));
-    Sku sku = skus.findById(barcode.getSkuId()).orElseThrow();
-    Product product = products.findById(sku.getProductId()).orElseThrow();
-    return new Match(barcode, sku, forSkus(List.of(sku.getId())).get(sku.getId()), product);
+    return match(barcodes.findByCodeIn(BarcodeFormat.sameCodes(code)))
+        .orElseThrow(() -> new DomainException(CommonError.NOT_FOUND));
+  }
+
+  /**
+   * Reads a whole scan, then finds what it is (CATL-06, F-101, F-204, F-704). A code the shop has
+   * wins. Else a GS1 element string finds its (01) GTIN and brings its batch, expiry and serial,
+   * and a scale label ({@link ScaleLabel.Layout#DEFAULT}) finds its PLU and brings the weight or
+   * price. Anything else is a plain code the shop doesn't have.
+   *
+   * @param data as the scanner sent it
+   * @throws InvalidRequestException {@code BARCODE_FORMAT} or {@code CHECK_DIGIT} on {@code data}
+   *     for a GS1 code that isn't one, or a scale label whose last digit is wrong
+   */
+  @Transactional(readOnly = true)
+  public Scan read(String data) {
+    String scan = data == null ? "" : data;
+    Optional<Match> own = match(barcodes.findByCodeIn(BarcodeFormat.sameCodes(scan)));
+    if (own.isPresent()) {
+      return new Scan(ScanKind.PLAIN, scan.strip(), null, null, own.get());
+    }
+    if (Gs1.isElementString(scan)) {
+      Gs1.Parsed parsed = Gs1.parse(scan, calendar.today());
+      if (!parsed.ok()) {
+        throw parsed.problem() == Gs1.Problem.CHECK_DIGIT
+            ? new InvalidRequestException("data", InvalidField.CHECK_DIGIT)
+            : new InvalidRequestException("data", InvalidField.BARCODE_FORMAT, "GS1");
+      }
+      Match match =
+          parsed.gtin() == null
+              ? null
+              : match(barcodes.findByCodeIn(BarcodeFormat.sameCodes(parsed.gtin()))).orElse(null);
+      return new Scan(ScanKind.GS1, parsed.gtin(), parsed, null, match);
+    }
+    ScaleLabel.Read label = ScaleLabel.read(scan, ScaleLabel.Layout.DEFAULT);
+    if (label != null) {
+      if (!label.checkDigitOk()) {
+        throw new InvalidRequestException("data", InvalidField.CHECK_DIGIT);
+      }
+      // A PLU is stored as typed: 01234 or 1234.
+      Set<String> plus = Set.of(label.plu(), label.plu().replaceFirst("^0+(?=.)", ""));
+      Match match = match(barcodes.findByTypeAndCodeIn(Barcode.Type.PLU, plus)).orElse(null);
+      ScanKind kind = label.kind() == ScaleLabel.Kind.WEIGHT ? ScanKind.WEIGHT : ScanKind.PRICE;
+      return new Scan(kind, label.plu(), null, label, match);
+    }
+    return new Scan(ScanKind.PLAIN, scan.strip(), null, null, null);
+  }
+
+  private Optional<Match> match(List<Barcode> found) {
+    return found.stream()
+        .findFirst()
+        .map(barcode -> {
+          Sku sku = skus.findById(barcode.getSkuId()).orElseThrow();
+          Product product = products.findById(sku.getProductId()).orElseThrow();
+          return new Match(barcode, sku, forSkus(List.of(sku.getId())).get(sku.getId()), product);
+        });
   }
 
   /** These SKUs' barcodes, by SKU; an SKU without any is given an empty list. */

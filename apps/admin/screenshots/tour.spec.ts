@@ -240,6 +240,16 @@ test("products (A-20, A-21)", async ({ page }) => {
   await page.addStyleTag({ content: "[data-swipe-direction] { display: none !important; }" });
   await page.getByRole("region", { name: "SKUs" }).scrollIntoViewIfNeeded();
   await shot(page, "a21-6-barcodes");
+
+  // CATL-06: a medicine's whole 2D code scanned; only its GTIN is kept.
+  await page.getByRole("button", { name: "Add barcode · PAN-500" }).click();
+  await barcode
+    .getByRole("textbox", { name: "Barcode" })
+    .fill("(01)09501101020917(17)270930(10)A123");
+  await expect(barcode.getByLabel("Type")).toHaveValue("GS1_DM");
+  await shot(page, "a21-7-scan-2d-code");
+  await barcode.getByRole("button", { name: "Add barcode" }).click();
+  await expect(page.getByRole("listitem", { name: "PAN-500" })).toContainText("09501101020917");
 });
 
 test("categories and brands (A-22)", async ({ page }) => {

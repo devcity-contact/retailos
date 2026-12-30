@@ -381,10 +381,24 @@ export type BarcodeType = NonNullable<Barcode["type"]>;
 export const BARCODE_TYPES: readonly BarcodeType[] = ["EAN13", "GS1_DM", "PLU", "INTERNAL"];
 
 /**
- * The likely type of a scanned or typed code: 12 or 13 digits an EAN-13 or UPC-A, 8 or 14 a GS1
- * GTIN, up to 6 a scale PLU, anything else the shop's own code. The server checks it (F-101).
+ * Whether a scan is a whole GS1 element string, the server's rule (CATL-06): a symbology prefix
+ * (]d2, ]Q3, ]C1, ]e0, ]J1), a group separator, a bracketed AI, or a GTIN with more after it. The
+ * server keeps only its (01) GTIN when it is added as a GS1 2D code.
+ */
+export function isGs1ElementString(data: string): boolean {
+  if (!data) return false;
+  if (/^\](d2|Q3|C1|e0|J1)/.test(data) || data.includes("\u001d")) return true;
+  const s = data.trim();
+  return /^\(\d/.test(s) || /^01\d{14}./s.test(s);
+}
+
+/**
+ * The likely type of a scanned or typed code: a whole GS1 2D code or 8 or 14 digits a GS1
+ * GTIN, 12 or 13 digits an EAN-13 or UPC-A, up to 6 a scale PLU, anything else the shop's own
+ * code. The server checks it (F-101).
  */
 export function guessBarcodeType(code: string): BarcodeType {
+  if (isGs1ElementString(code)) return "GS1_DM";
   const c = code.trim();
   if (!/^\d+$/.test(c)) return "INTERNAL";
   if (c.length === 12 || c.length === 13) return "EAN13";

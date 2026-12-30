@@ -192,7 +192,7 @@ class ProductsController {
    * @param unitId the pack the barcode is on, one of the SKU's; empty for its base unit
    */
   record BarcodeRequest(
-      @NotBlank @Size(max = 64) String code, @NotNull Barcode.Type type, UUID unitId) {
+      @NotBlank @Size(max = 200) String code, @NotNull Barcode.Type type, UUID unitId) {
 
     NewBarcode newBarcode() {
       return new NewBarcode(code, type, unitId);

@@ -36,7 +36,8 @@ public final class BarcodeFormat {
   /**
    * Checks a code typed or scanned for a type and writes it as it is stored: an EAN-13 as 13 digits
    * (a 12-digit UPC-A gets a leading 0), a GS1 GTIN as 14 digits (8, 12, 13 or 14 given, padded
-   * with leading zeros), a PLU and an internal code as given, without spaces around.
+   * with leading zeros, or a whole GS1 element string, whose (01) GTIN it keeps), a PLU and an
+   * internal code as given, without spaces around.
    */
   public static Checked check(Barcode.Type type, String raw) {
     String code = raw == null ? "" : raw.strip();
@@ -48,6 +49,18 @@ public final class BarcodeFormat {
         yield gs1(code.length() == 12 ? "0" + code : code, 13);
       }
       case GS1_DM -> {
+        if (Gs1.isElementString(raw)) {
+          // A whole 2D code scanned (CATL-06): its GTIN is kept; batch and expiry change with
+          // every delivery.
+          Gs1.Parsed parsed = Gs1.parse(raw, null);
+          if (parsed.problem() == Gs1.Problem.CHECK_DIGIT) {
+            yield new Checked(null, Problem.CHECK_DIGIT);
+          }
+          if (!parsed.ok() || parsed.gtin() == null) {
+            yield new Checked(null, Problem.FORMAT);
+          }
+          yield new Checked(parsed.gtin(), null);
+        }
         int n = code.length();
         if (!DIGITS.matcher(code).matches() || (n != 8 && n != 12 && n != 13 && n != 14)) {
           yield new Checked(null, Problem.FORMAT);

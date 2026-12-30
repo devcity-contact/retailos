@@ -111,7 +111,7 @@ const detailsSchema = z.object({
   variantLabel: z.string().trim().max(60),
   baseUnitId: z.string(),
   soldByWeight: z.boolean(),
-  barcode: z.string().trim().max(64),
+  barcode: z.string().trim().max(200),
 });
 
 type DetailsValues = z.infer<typeof detailsSchema>;
@@ -532,7 +532,7 @@ function SkuDialog({ productId, sku }: { productId: string; sku?: Sku }) {
         .string()
         .trim()
         .refine((v) => v === "" || DECIMAL.test(v), t("admin.products.levelRule")),
-      barcode: z.string().trim().max(64),
+      barcode: z.string().trim().max(200),
     }),
     { defaultValues: defaults },
   );
@@ -744,7 +744,7 @@ function BarcodeDialog({ productId, sku }: { productId: string; sku: Sku }) {
   const defaults = { code: "", type: "EAN13" as BarcodeType, unitId: "" };
   const form = useZodForm(
     z.object({
-      code: z.string().trim().min(1).max(64),
+      code: z.string().trim().min(1).max(200),
       type: z.enum(["EAN13", "GS1_DM", "PLU", "INTERNAL"]),
       unitId: z.string(),
     }),
