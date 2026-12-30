@@ -1,6 +1,7 @@
 // The back office's user stories, step by step, as pictures for the User guide (ADMA-01 to
 // ADMA-11, CATL-01 to CATL-04). Each test is one story; each shot() is one numbered step in ../Doc/user-guide.html.
 // Names are <screen>-<step>-<what>, e.g. a05-1-create-shop.
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 import { fakeApi } from "../e2e/fakeApi";
 import { shot } from "./shot";
@@ -250,6 +251,17 @@ test("products (A-20, A-21)", async ({ page }) => {
   await shot(page, "a21-7-scan-2d-code");
   await barcode.getByRole("button", { name: "Add barcode" }).click();
   await expect(page.getByRole("listitem", { name: "PAN-500" })).toContainText("09501101020917");
+
+  // CATL-08: a photo of the pack, kept at up to 1024 pixels.
+  await page
+    .getByLabel("Choose an image file")
+    .setInputFiles(fileURLToPath(new URL("../e2e/pack.png", import.meta.url)));
+  await expect(page.getByRole("img", { name: /^Photo of / })).toBeVisible();
+  await page.addStyleTag({ content: "[data-swipe-direction] { display: none !important; }" });
+  await page
+    .getByRole("img", { name: /^Photo of / })
+    .evaluate((photo) => photo.scrollIntoView({ block: "center" }));
+  await shot(page, "a21-8-product-image");
 });
 
 test("categories and brands (A-22)", async ({ page }) => {

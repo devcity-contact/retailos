@@ -430,3 +430,23 @@ export async function removeBarcode(skuId: string, code: string): Promise<void> 
     params: { path: { id: skuId, code } },
   });
 }
+
+/** PNG or JPEG up to 5 MB, as the server takes it (CATL-08, ProductImageService). */
+export const PRODUCT_IMAGE_TYPES = ["image/png", "image/jpeg"];
+export const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Shows a new image on the product; the server scales it down and raises the version. */
+export async function uploadProductImage(productId: string, file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  // A FormData body goes as multipart/form-data, with the browser's own boundary.
+  const { data } = await api.POST("/api/v1/products/{id}/image", {
+    params: { path: { id: productId } },
+    body: body as never,
+  });
+  return data;
+}
+
+export async function removeProductImage(productId: string): Promise<void> {
+  await api.DELETE("/api/v1/products/{id}/image", { params: { path: { id: productId } } });
+}

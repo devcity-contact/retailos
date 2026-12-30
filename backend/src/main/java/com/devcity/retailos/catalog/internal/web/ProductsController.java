@@ -6,6 +6,7 @@ import com.devcity.retailos.catalog.internal.model.ProductFilter;
 import com.devcity.retailos.catalog.internal.model.ProductRow;
 import com.devcity.retailos.catalog.internal.model.Sku;
 import com.devcity.retailos.catalog.internal.service.BarcodeService.NewBarcode;
+import com.devcity.retailos.catalog.internal.service.ProductImageService;
 import com.devcity.retailos.catalog.internal.service.ProductService;
 import com.devcity.retailos.catalog.internal.service.ProductService.FirstSku;
 import com.devcity.retailos.catalog.internal.service.ProductService.Found;
@@ -51,9 +52,23 @@ import org.springframework.web.bind.annotation.RestController;
 class ProductsController {
 
   private final ProductService products;
+  private final ProductImageService images;
 
-  ProductsController(ProductService products) {
+  ProductsController(ProductService products, ProductImageService images) {
     this.products = products;
+    this.images = images;
+  }
+
+  /** The product as sent, with a fresh link to its image (CATL-08). */
+  private ProductView view(Found found) {
+    Product product = found.product();
+    ImageView image =
+        product
+            .image()
+            .flatMap(
+                stored -> images.link(product).map(url -> ImageView.of(stored, url.toString())))
+            .orElse(null);
+    return ProductView.of(found, image);
   }
 
   /**
@@ -88,14 +103,14 @@ class ProductsController {
                 request.sku().baseUnitId(), request.sku().details(), request.sku().newBarcode()));
     return ResponseEntity.created(URI.create("/api/v1/products/" + made.product().getId()))
         .eTag(ETags.of(made.product().getVersion()))
-        .body(ProductView.of(made));
+        .body(view(made));
   }
 
   @GetMapping(path = "/api/v1/products/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
   @PreAuthorize(UnitsController.READ)
   public ResponseEntity<ProductView> getProduct(@PathVariable UUID id) {
     Found found = products.get(id);
-    return ETags.ok(ProductView.of(found), found.product().getVersion());
+    return ETags.ok(view(found), found.product().getVersion());
   }
 
   @PutMapping(
@@ -108,7 +123,7 @@ class ProductsController {
       @RequestHeader(HttpHeaders.IF_MATCH) ExpectedVersion expected,
       @Valid @RequestBody ProductChange request) {
     Found changed = products.change(id, expected, request.details());
-    return ETags.ok(ProductView.of(changed), changed.product().getVersion());
+    return ETags.ok(view(changed), changed.product().getVersion());
   }
 
   /** Never deleted: past sales keep pointing to it. */
@@ -116,14 +131,14 @@ class ProductsController {
   @PreAuthorize(CategoriesController.EDIT)
   public ResponseEntity<ProductView> archiveProduct(@PathVariable UUID id) {
     Found archived = products.archive(id, true);
-    return ETags.ok(ProductView.of(archived), archived.product().getVersion());
+    return ETags.ok(view(archived), archived.product().getVersion());
   }
 
   @PostMapping(path = "/api/v1/products/{id}/restore", produces = MediaType.APPLICATION_JSON_VALUE)
   @PreAuthorize(CategoriesController.EDIT)
   public ResponseEntity<ProductView> restoreProduct(@PathVariable UUID id) {
     Found restored = products.archive(id, false);
-    return ETags.ok(ProductView.of(restored), restored.product().getVersion());
+    return ETags.ok(view(restored), restored.product().getVersion());
   }
 
   enum Status {
@@ -263,6 +278,7 @@ class ProductsController {
   /**
    * One product with its SKUs.
    *
+   * @param image its photo, with a link that lasts 5 minutes; empty for none (CATL-08)
    * @param version send it back as If-Match to change the product
    */
   record ProductView(
@@ -275,10 +291,11 @@ class ProductsController {
       UUID taxRateId,
       boolean batchTracked,
       boolean archived,
+      ImageView image,
       List<SkuView> skus,
       long version) {
 
-    static ProductView of(Found found) {
+    static ProductView of(Found found, ImageView image) {
       Product.Details d = found.product().details();
       return new ProductView(
           found.product().getId(),
@@ -290,10 +307,25 @@ class ProductsController {
           d.taxRateId(),
           d.batchTracked(),
           found.product().isArchived(),
+          image,
           found.skus().stream()
               .map(s -> SkuView.of(s, found.barcodes().getOrDefault(s.getId(), List.of())))
               .toList(),
           found.product().getVersion());
+    }
+  }
+
+  /**
+   * A product's image (CATL-08).
+   *
+   * @param url opens it for 5 minutes, no token needed: show it as it is, read the product again
+   *     for a new one
+   * @param sha256 of the stored bytes: it changes with each new image
+   */
+  record ImageView(String url, String contentType, int sizeBytes, String sha256) {
+
+    static ImageView of(Product.Image image, String url) {
+      return new ImageView(url, image.type(), image.sizeBytes(), image.sha256());
     }
   }
 

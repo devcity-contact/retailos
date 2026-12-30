@@ -779,7 +779,19 @@
       "packTag": "{{unit}} pack",
       "removeBarcode": "Remove barcode {{code}}",
       "barcodeAdded": "Barcode {{code}} added",
-      "barcodeRemoved": "Barcode {{code}} removed"
+      "barcodeRemoved": "Barcode {{code}} removed",
+      "image": "Image",
+      "imageAlt": "Photo of {{name}}",
+      "noImage": "No image yet",
+      "chooseImage": "Choose an image file",
+      "uploadImage": "Upload an image",
+      "replaceImage": "Replace the image",
+      "removeImage": "Remove the image",
+      "imageSaved": "Image of {{name}} saved",
+      "imageRemoved": "Image of {{name}} removed",
+      "imageType": "Use a PNG or JPG file.",
+      "imageSize": "Use a file of 5 MB or less.",
+      "imageHint": "PNG or JPG up to 5 MB, such as a photo of the pack. It's kept at up to 1024 × 1024 pixels, without the photo's details such as where it was taken."
     }
   },
   "form": {

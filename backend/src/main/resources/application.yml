@@ -21,10 +21,11 @@ spring:
     fallback-to-system-locale: false
   servlet:
     multipart:
-      # The only upload is the business logo (BIZ-03): at most 500 KB, checked in LogoService, so a
-      # bigger file gets a field error up to 1 MB and 413 REQ-004 beyond.
-      max-file-size: 1MB
-      max-request-size: 1MB
+      # Uploads: the business logo (BIZ-03, at most 500 KB, checked in LogoService) and product
+      # images (CATL-08, at most 5 MB, checked in ProductImageService). A bigger file gets a field
+      # error up to these limits and 413 REQ-004 beyond.
+      max-file-size: 6MB
+      max-request-size: 6MB
   datasource:
     hikari:
       # Small on purpose: virtual threads wait for a connection cheaply.
@@ -130,6 +131,11 @@ server:
   # rate limits per IP see the client, not the proxy (AUTN-06). Tomcat takes them only from a proxy
   # on a private network address; a client on the internet can't set its own.
   forward-headers-strategy: native
+  tomcat:
+    # A file over the upload limit (6 MB, spring.servlet.multipart) is refused before its body is
+    # read; Tomcat then reads and drops at most this much of it, so the caller gets 413 REQ-004
+    # instead of a cut connection. Bigger bodies still get the connection closed.
+    max-swallow-size: 8MB
 
 management:
   server:
