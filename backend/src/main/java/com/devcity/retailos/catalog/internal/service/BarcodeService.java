@@ -38,7 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
  * several, on its base unit or on one of its packs; each is checked for its type (GS1 numbers by
  * their check digit, {@link BarcodeFormat}) and is unique in the shop, an EAN-13 and the same
  * product's GTIN-14 counting as one. Adding and removing are audited. Registers find codes in their
- * own copy of the catalog (CATL-09); {@link #find} is the admin app's online look-up.
+ * own copy of the catalog, synced from the BarcodeChanged events (CATL-09, PULL tasks); {@link
+ * #find} is the admin app's online look-up.
  */
 @Service
 public class BarcodeService {
@@ -50,6 +51,7 @@ public class BarcodeService {
   private final UnitConversionRepository conversions;
   private final AuditApi audit;
   private final BusinessCalendar calendar;
+  private final CatalogEvents events;
 
   public BarcodeService(
       BarcodeRepository barcodes,
@@ -58,7 +60,8 @@ public class BarcodeService {
       UnitRepository units,
       UnitConversionRepository conversions,
       AuditApi audit,
-      BusinessCalendar calendar) {
+      BusinessCalendar calendar,
+      CatalogEvents events) {
     this.barcodes = barcodes;
     this.skus = skus;
     this.products = products;
@@ -66,6 +69,7 @@ public class BarcodeService {
     this.conversions = conversions;
     this.audit = audit;
     this.calendar = calendar;
+    this.events = events;
   }
 
   /**
@@ -179,6 +183,7 @@ public class BarcodeService {
       // Someone added the same code a moment ago.
       throw new InvalidRequestException(prefix + "code", InvalidField.CODE_TAKEN);
     }
+    events.barcodeAdded(made, sku);
     audit.record(AuditEntry.of("barcode.added", "barcode", made.getId()).after(state(made, sku)));
     return made;
   }
@@ -198,6 +203,7 @@ public class BarcodeService {
     Map<String, Object> before = state(barcode, sku);
     barcodes.delete(barcode);
     barcodes.flush();
+    events.barcodeRemoved(barcode, sku);
     audit.record(AuditEntry.of("barcode.removed", "barcode", barcode.getId()).before(before));
   }
 

@@ -59,6 +59,7 @@ public class ProductService {
   private final TaxApi tax;
   private final AuditApi audit;
   private final Clock clock;
+  private final CatalogEvents events;
 
   public ProductService(
       ProductRepository products,
@@ -70,7 +71,8 @@ public class ProductService {
       BarcodeService barcodes,
       TaxApi tax,
       AuditApi audit,
-      Clock clock) {
+      Clock clock,
+      CatalogEvents events) {
     this.products = products;
     this.skus = skus;
     this.search = search;
@@ -81,6 +83,7 @@ public class ProductService {
     this.tax = tax;
     this.audit = audit;
     this.clock = clock;
+    this.events = events;
   }
 
   /** A product in a list, with its SKUs and their barcodes by SKU. */
@@ -139,6 +142,7 @@ public class ProductService {
       throw new InvalidRequestException(invalid);
     }
     Product product = products.saveAndFlush(new Product(details));
+    events.productChanged(product);
     Sku sku = skuRules.create(product.getId(), first.baseUnitId(), first.details(), "sku.");
     List<Barcode> codes =
         first.barcode() == null
@@ -166,6 +170,7 @@ public class ProductService {
     Map<String, Object> before = state(product);
     product.describe(details);
     Product changed = products.saveAndFlush(product);
+    events.productChanged(changed);
     audit.record(
         AuditEntry.of("product.changed", "product", id).before(before).after(state(changed)));
     return get(id);
@@ -187,7 +192,7 @@ public class ProductService {
     } else {
       product.restore();
     }
-    products.saveAndFlush(product);
+    events.productChanged(products.saveAndFlush(product));
     audit.record(
         AuditEntry.of(archived ? "product.archived" : "product.restored", "product", id)
             .after(Map.of("name", product.getName())));
