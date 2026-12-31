@@ -1,7 +1,8 @@
 // A-21 Product editor (CATL-03, ../Doc/ui-screens.html; prototype #products): a new product with
 // its first SKU, or an existing one's details, SKUs and each SKU's packs (CATL-02). Someone with
 // catalog.edit changes it; others who may read products see it read-only. The server checks both.
-// Variants came with CATL-04 and barcodes with CATL-05; prices come with the pricing tasks.
+// Variants came with CATL-04, barcodes with CATL-05 and the image with CATL-08; prices come with
+// the pricing tasks.
 import { useTranslation } from "@retailos/i18n";
 import {
   Button,
@@ -51,6 +52,7 @@ import {
   type ProductDetails,
   type Sku,
 } from "./api";
+import { ImageCard } from "./ProductImage";
 import { Select } from "./ProductsPage";
 
 const selectClass =
@@ -93,7 +95,10 @@ export function ProductPage({ productId }: { productId: string }) {
   return (
     <div className="flex flex-col gap-4">
       <BackLink />
-      <DetailsCard key={product.data.version} product={product.data} />
+      {/* Keyed by product, not version: a new image (CATL-08) raises the version without wiping
+          what is being typed; a save resets the form itself. */}
+      <DetailsCard key={product.data.id} product={product.data} />
+      <ImageCard product={product.data} />
       <SkusCard product={product.data} />
     </div>
   );
@@ -180,6 +185,7 @@ function DetailsForm({ product }: { product?: Product }) {
     if (product) {
       const saved = await saveProduct(product, details);
       if (saved) {
+        form.reset({ ...values, ...details, brandId: saved.brandId ?? "" });
         queryClient.setQueryData(productKeys.one(saved.id ?? ""), saved);
         await queryClient.invalidateQueries({ queryKey: productKeys.all });
         toast({ title: t("admin.products.saved", { name: saved.name }) });

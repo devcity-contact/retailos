@@ -35,6 +35,33 @@ vi.mock("../auth/api", () => {
     const request = input as Request;
     const url = new URL(request.url);
     const path = url.pathname;
+    // CATL-08: the image is a multipart upload, not JSON.
+    const imageOf = /^\/api\/v1\/products\/([^/]+)\/image$/.exec(path)?.[1];
+    if (imageOf) {
+      const form = request.method === "POST" ? await request.formData() : undefined;
+      const file = form?.get("file");
+      server.sent.push({
+        method: request.method,
+        path,
+        query: url.searchParams,
+        ifMatch: null,
+        body: file instanceof File ? { name: file.name, type: file.type } : undefined,
+      });
+      const product = server.products.find((p) => p["id"] === imageOf) as Row;
+      product["version"] = Number(product["version"]) + 1;
+      if (request.method === "DELETE") {
+        product["image"] = undefined;
+        return new Response(null, { status: 204 });
+      }
+      const image = {
+        url: "https://files.example.lk/photo.png?X-Amz-Expires=300",
+        contentType: "image/png",
+        sizeBytes: 68,
+        sha256: "ab12",
+      };
+      product["image"] = image;
+      return json(image);
+    }
     const text = await request.text();
     const body = (text ? JSON.parse(text) : undefined) as Row | undefined;
     server.sent.push({
@@ -488,6 +515,67 @@ describe("A-21 product editor", () => {
     });
   });
 
+  it("uploads an image of the product and removes it (CATL-08)", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    expect(await screen.findByText("No image yet")).toBeInTheDocument();
+    const photo = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "pack.png", {
+      type: "image/png",
+    });
+    await user.upload(screen.getByLabelText("Choose an image file"), photo);
+
+    await waitFor(() => expect(sent("POST", "/api/v1/products/p-pan/image")).toHaveLength(1));
+    expect(sent("POST", "/api/v1/products/p-pan/image")[0]?.body).toEqual({
+      name: "pack.png",
+      type: "image/png",
+    });
+    expect(await screen.findByRole("img", { name: "Photo of Panadol 500mg" })).toHaveAttribute(
+      "src",
+      "https://files.example.lk/photo.png?X-Amz-Expires=300",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Remove the image" }));
+    await waitFor(() => expect(sent("DELETE", "/api/v1/products/p-pan/image")).toHaveLength(1));
+    expect(await screen.findByText("No image yet")).toBeInTheDocument();
+  });
+
+  it("keeps what is typed when a new image raises the version (CATL-08)", async () => {
+    const user = userEvent.setup();
+    await renderAt("/products/p-pan");
+
+    const name = await screen.findByLabelText(/^Name in English/);
+    await user.clear(name);
+    await user.type(name, "Panadol Extra");
+    await user.upload(
+      screen.getByLabelText("Choose an image file"),
+      new File([new Uint8Array([1])], "pack.jpg", { type: "image/jpeg" }),
+    );
+    await screen.findByRole("img", { name: /^Photo of/ });
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(sent("PUT", "/api/v1/products/p-pan")).toHaveLength(1));
+    expect(screen.getByLabelText(/^Name in English/)).toHaveValue("Panadol Extra");
+    expect(sent("PUT", "/api/v1/products/p-pan")[0]?.ifMatch).toBe('"3"');
+  });
+
+  it("refuses a GIF or a file over 5 MB before sending it (CATL-08)", async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    await renderAt("/products/p-pan");
+
+    await user.upload(
+      await screen.findByLabelText("Choose an image file"),
+      new File(["GIF89a"], "pack.gif", { type: "image/gif" }),
+    );
+    expect(await screen.findByText("Use a PNG or JPG file.")).toBeInTheDocument();
+    await user.upload(
+      screen.getByLabelText("Choose an image file"),
+      new File([new Uint8Array(5 * 1024 * 1024 + 1)], "pack.png", { type: "image/png" }),
+    );
+    expect(await screen.findByText("Use a file of 5 MB or less.")).toBeInTheDocument();
+    expect(sent("POST", "/api/v1/products/p-pan/image")).toHaveLength(0);
+  });
+
   it("shows a wrong check digit on the barcode", async () => {
     const user = userEvent.setup();
     await renderAt("/products/p-pan");
@@ -530,5 +618,7 @@ describe("A-21 product editor", () => {
     expect(screen.queryByRole("button", { name: "Add variant" })).not.toBeInTheDocument();
     expect(screen.getByText("4791234567891")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Add barcode/ })).not.toBeInTheDocument();
+    expect(screen.getByText("No image yet")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Choose an image file")).not.toBeInTheDocument();
   });
 });

@@ -1,8 +1,11 @@
 // A made-up backend for the end-to-end tests (ADMA-01): Playwright answers the admin app's calls to
 // the API, with the CORS headers a real server sends, so the production build runs without one.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { Page, Route } from "@playwright/test";
 
 const API = "http://localhost:8080";
+const FILES = "https://files.retailos.test";
 
 /** Every permission the server knows: the default person is an owner. */
 const ALL = [
@@ -176,6 +179,14 @@ export async function fakeApi(
     body: { title: "Sign-in required", status: 401, code: "AUTH-001" },
   };
 
+  // The file storage behind signed links (CATL-07): any file is the pack photo.
+  await page.route(`${FILES}/**`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: readFileSync(fileURLToPath(new URL("./pack.png", import.meta.url))),
+    }),
+  );
   await page.route(`${API}/api/v1/**`, async (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
@@ -608,6 +619,24 @@ function catalogFake() {
     ]);
   };
   return (method: string, path: string, data: string | null): Answer | undefined => {
+    // CATL-08: a product's image, a multipart upload; the stored file is e2e/pack.png.
+    const pictured = /^\/api\/v1\/products\/([^/]+)\/image$/.exec(path)?.[1];
+    const withImage = products.find((p) => p.id === pictured);
+    if (withImage) {
+      withImage.version += 1;
+      if (method === "DELETE") {
+        withImage["image"] = undefined;
+        return { status: 204 };
+      }
+      const image = {
+        url: `${FILES}/pack.png?X-Amz-Expires=300`,
+        contentType: "image/png",
+        sizeBytes: 13121,
+        sha256: "e2e",
+      };
+      withImage["image"] = image;
+      return { status: 200, body: image };
+    }
     const body = (data ? JSON.parse(data) : {}) as Record<string, unknown>;
     const name = String(body["name"] ?? "").trim();
     if (path === "/api/v1/categories" && method === "GET") return { status: 200, body: tree() };

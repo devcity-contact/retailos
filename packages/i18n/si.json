@@ -779,7 +779,19 @@
       "packTag": "{{unit}} ඇසුරුම",
       "removeBarcode": "බාර්කෝඩය {{code}} ඉවත් කරන්න",
       "barcodeAdded": "බාර්කෝඩය {{code}} එක් කළා",
-      "barcodeRemoved": "බාර්කෝඩය {{code}} ඉවත් කළා"
+      "barcodeRemoved": "බාර්කෝඩය {{code}} ඉවත් කළා",
+      "image": "රූපය",
+      "imageAlt": "{{name}} හි ඡායාරූපය",
+      "noImage": "තවම රූපයක් නැත",
+      "chooseImage": "රූප ගොනුවක් තෝරන්න",
+      "uploadImage": "රූපයක් උඩුගත කරන්න",
+      "replaceImage": "රූපය ප්‍රතිස්ථාපනය කරන්න",
+      "removeImage": "රූපය ඉවත් කරන්න",
+      "imageSaved": "{{name}} හි රූපය සුරකින ලදී",
+      "imageRemoved": "{{name}} හි රූපය ඉවත් කරන ලදී",
+      "imageType": "PNG හෝ JPG ගොනුවක් භාවිත කරන්න.",
+      "imageSize": "MB 5 හෝ ඊට අඩු ගොනුවක් භාවිත කරන්න.",
+      "imageHint": "MB 5 දක්වා PNG හෝ JPG, පැකට්ටුවේ ඡායාරූපයක් වැනි. එය පික්සල 1024 × 1024 දක්වා තබා ගනී, ගත් ස්ථානය වැනි ඡායාරූපයේ විස්තර නොමැතිව."
     }
   },
   "form": {

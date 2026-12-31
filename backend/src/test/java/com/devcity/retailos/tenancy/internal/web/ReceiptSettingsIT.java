@@ -158,7 +158,8 @@ class ReceiptSettingsIT extends WebIntegrationTest {
         "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"
             .getBytes(StandardCharsets.UTF_8);
     byte[] big = Arrays.copyOf(image("png", 10, 10), 600 * 1024);
-    byte[] huge = new byte[1200 * 1024];
+    // Over the 6 MB upload limit, and within the 8 MB Tomcat reads and drops to answer 413.
+    byte[] huge = new byte[7 * 1024 * 1024];
 
     JsonNode notAnImage = json(upload(owner, "logo.png", svg), 400);
     assertThat(notAnImage.get("errors").get(0).get("code").asString()).isEqualTo("IMAGE_TYPE");

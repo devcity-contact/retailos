@@ -6,6 +6,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -41,6 +42,15 @@ public class Product extends TenantEntity {
 
   @Column(name = "archived_at", columnDefinition = "timestamptz")
   private Instant archivedAt;
+
+  @Column(name = "image_type")
+  private String imageType;
+
+  @Column(name = "image_sha256")
+  private String imageSha256;
+
+  @Column(name = "image_size")
+  private Integer imageSize;
 
   /** For Hibernate. */
   protected Product() {}
@@ -94,6 +104,33 @@ public class Product extends TenantEntity {
 
   public void restore() {
     archivedAt = null;
+  }
+
+  /**
+   * Its image in file storage (CATL-08); empty for none.
+   *
+   * @param type {@code image/png} or {@code image/jpeg}
+   * @param sha256 of the stored bytes, part of its key
+   */
+  public record Image(String type, String sha256, int sizeBytes) {
+
+    /** Where it is in the shop's file storage. */
+    public String key(UUID productId) {
+      return "products/" + productId + "/" + sha256 + (type.equals("image/png") ? ".png" : ".jpg");
+    }
+  }
+
+  public Optional<Image> image() {
+    return imageType == null
+        ? Optional.empty()
+        : Optional.of(new Image(imageType, imageSha256, imageSize));
+  }
+
+  /** Shows this image from now on; empty removes it. */
+  public void showImage(Image image) {
+    this.imageType = image == null ? null : image.type();
+    this.imageSha256 = image == null ? null : image.sha256();
+    this.imageSize = image == null ? null : image.sizeBytes();
   }
 
   private static String required(String text) {

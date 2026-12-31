@@ -852,7 +852,19 @@
     "admin.products.packTag",
     "admin.products.removeBarcode",
     "admin.products.barcodeAdded",
-    "admin.products.barcodeRemoved"
+    "admin.products.barcodeRemoved",
+    "admin.products.image",
+    "admin.products.imageAlt",
+    "admin.products.noImage",
+    "admin.products.chooseImage",
+    "admin.products.uploadImage",
+    "admin.products.replaceImage",
+    "admin.products.removeImage",
+    "admin.products.imageSaved",
+    "admin.products.imageRemoved",
+    "admin.products.imageType",
+    "admin.products.imageSize",
+    "admin.products.imageHint"
   ],
   "ta": [
     "ui.close",
@@ -1706,6 +1718,18 @@
     "admin.products.packTag",
     "admin.products.removeBarcode",
     "admin.products.barcodeAdded",
-    "admin.products.barcodeRemoved"
+    "admin.products.barcodeRemoved",
+    "admin.products.image",
+    "admin.products.imageAlt",
+    "admin.products.noImage",
+    "admin.products.chooseImage",
+    "admin.products.uploadImage",
+    "admin.products.replaceImage",
+    "admin.products.removeImage",
+    "admin.products.imageSaved",
+    "admin.products.imageRemoved",
+    "admin.products.imageType",
+    "admin.products.imageSize",
+    "admin.products.imageHint"
   ]
 }

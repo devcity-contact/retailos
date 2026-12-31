@@ -1,4 +1,5 @@
 // A-22 Categories & brands in a real browser, on the production build (CATL-01).
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { fakeApi } from "./fakeApi";
 
@@ -132,6 +133,22 @@ test("a manager scans a barcode onto a box and removes an old one (A-21)", async
   await expect(sku).toContainText("Box pack");
   await sku.getByRole("button", { name: "Remove barcode 4790123456780" }).click();
   await expect(sku).not.toContainText("4790123456780");
+});
+
+test("a manager adds a photo of the pack and removes it (A-21, CATL-08)", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/products/p-panadol");
+  await expect(page.getByText("No image yet")).toBeVisible();
+
+  await page
+    .getByLabel("Choose an image file")
+    .setInputFiles(fileURLToPath(new URL("./pack.png", import.meta.url)));
+
+  const photo = page.getByRole("img", { name: /^Photo of / });
+  await expect(photo).toBeVisible();
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(640);
+  await page.getByRole("button", { name: "Remove the image" }).click();
+  await expect(page.getByText("No image yet")).toBeVisible();
 });
 
 test("a cashier is told the page isn't for them", async ({ page }) => {

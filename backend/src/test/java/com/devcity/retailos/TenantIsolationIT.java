@@ -51,11 +51,13 @@ import com.devcity.retailos.tenancy.internal.repository.OnboardingRepository;
 import com.devcity.retailos.tenancy.internal.repository.ReceiptSettingsRepository;
 import com.devcity.retailos.tenancy.internal.repository.TenantRepository;
 import com.devcity.retailos.testdata.TestShop;
+import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Proxy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -184,6 +186,12 @@ class TenantIsolationIT extends WebIntegrationTest {
               "test: anotherShopsTokenReachesNoneOfThisShopsProducts (404)"),
           Map.entry(
               "POST /api/v1/products/{id}/restore",
+              "test: anotherShopsTokenReachesNoneOfThisShopsProducts (404)"),
+          Map.entry(
+              "POST /api/v1/products/{id}/image",
+              "test: anotherShopsTokenReachesNoneOfThisShopsProducts (404)"),
+          Map.entry(
+              "DELETE /api/v1/products/{id}/image",
               "test: anotherShopsTokenReachesNoneOfThisShopsProducts (404)"),
           Map.entry(
               "GET /api/v1/tax-rates", "test: anotherShopsTokenReachesNoneOfThisShopsProducts"),
@@ -647,6 +655,9 @@ class TenantIsolationIT extends WebIntegrationTest {
     HttpResponse<String> changed = send("PUT", path, grocerEditor, change, "\"0\"");
     HttpResponse<String> archived = send("POST", path + "/archive", grocerEditor, null, null);
     HttpResponse<String> restored = send("POST", path + "/restore", grocerEditor, null, null);
+    // CATL-08: the image is the product's, and refused before the file is looked at.
+    HttpResponse<String> imaged = uploadFile(path + "/image", grocerEditor, new byte[] {1, 2, 3});
+    HttpResponse<String> unimaged = send("DELETE", path + "/image", grocerEditor, null, null);
     HttpResponse<String> made =
         send(
             "POST",
@@ -678,6 +689,8 @@ class TenantIsolationIT extends WebIntegrationTest {
     assertThat(changed.statusCode()).isEqualTo(404);
     assertThat(archived.statusCode()).isEqualTo(404);
     assertThat(restored.statusCode()).isEqualTo(404);
+    assertThat(imaged.statusCode()).as(imaged.body()).isEqualTo(404);
+    assertThat(unimaged.statusCode()).isEqualTo(404);
     assertThat(made.statusCode()).as(made.body()).isEqualTo(400);
     assertThat(made.body()).contains("categoryId", "taxRateId", "sku.baseUnitId");
     assertThat(skuAdded.statusCode()).isEqualTo(404);
@@ -758,6 +771,30 @@ class TenantIsolationIT extends WebIntegrationTest {
             .query(Integer.class)
             .single();
     assertThat(left).isEqualTo(2);
+  }
+
+  /** A multipart upload of one file in the field {@code file}, as the admin app sends it. */
+  HttpResponse<String> uploadFile(String path, String token, byte[] content) throws Exception {
+    String boundary = "----retailos" + UUID.randomUUID();
+    ByteArrayOutputStream body = new ByteArrayOutputStream();
+    body.write(
+        ("--"
+                + boundary
+                + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"file\""
+                + "\r\nContent-Type: application/octet-stream\r\n\r\n")
+            .getBytes(StandardCharsets.UTF_8));
+    body.write(content);
+    body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+    HttpRequest request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Accept", "application/json")
+            .header("Authorization", "Bearer " + token)
+            .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+            .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))
+            .build();
+    try (HttpClient client = HttpClient.newHttpClient()) {
+      return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
   }
 
   /** The SKU of the pharmacy's product, kept in the shop's unit Strip. */
