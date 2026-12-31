@@ -40,6 +40,7 @@ public class SkuService {
   private final BarcodeService barcodes;
   private final AuditApi audit;
   private final Clock clock;
+  private final CatalogEvents events;
 
   public SkuService(
       SkuRepository skus,
@@ -47,13 +48,15 @@ public class SkuService {
       UnitRepository units,
       BarcodeService barcodes,
       AuditApi audit,
-      Clock clock) {
+      Clock clock,
+      CatalogEvents events) {
     this.skus = skus;
     this.products = products;
     this.units = units;
     this.barcodes = barcodes;
     this.audit = audit;
     this.clock = clock;
+    this.events = events;
   }
 
   /**
@@ -93,6 +96,7 @@ public class SkuService {
     } catch (DataIntegrityViolationException e) {
       throw new InvalidRequestException(prefix + "skuCode", InvalidField.CODE_TAKEN);
     }
+    events.skuChanged(made);
     audit.record(AuditEntry.of("sku.created", "sku", made.getId()).after(state(made)));
     return made;
   }
@@ -130,6 +134,7 @@ public class SkuService {
     } catch (DataIntegrityViolationException e) {
       throw new InvalidRequestException("skuCode", InvalidField.CODE_TAKEN);
     }
+    events.skuChanged(changed);
     audit.record(AuditEntry.of("sku.changed", "sku", id).before(before).after(state(changed)));
     return changed;
   }

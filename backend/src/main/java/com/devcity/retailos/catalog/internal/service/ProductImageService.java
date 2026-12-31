@@ -38,11 +38,14 @@ public class ProductImageService {
   private final ProductRepository products;
   private final FileStorage storage;
   private final AuditApi audit;
+  private final CatalogEvents events;
 
-  public ProductImageService(ProductRepository products, FileStorage storage, AuditApi audit) {
+  public ProductImageService(
+      ProductRepository products, FileStorage storage, AuditApi audit, CatalogEvents events) {
     this.products = products;
     this.storage = storage;
     this.audit = audit;
+    this.events = events;
   }
 
   /**
@@ -70,7 +73,7 @@ public class ProductImageService {
     Optional<Product.Image> before = product.image();
     storage.put(image.key(productId), clean, type);
     product.showImage(image);
-    products.saveAndFlush(product);
+    events.productChanged(products.saveAndFlush(product));
     before
         .filter(old -> !old.key(productId).equals(image.key(productId)))
         .ifPresent(old -> deleteAfterCommit(old.key(productId)));
@@ -96,7 +99,7 @@ public class ProductImageService {
       return;
     }
     product.showImage(null);
-    products.saveAndFlush(product);
+    events.productChanged(products.saveAndFlush(product));
     deleteAfterCommit(before.get().key(productId));
     audit.record(
         AuditEntry.of("product.image_removed", "product", productId).before(state(before.get())));
