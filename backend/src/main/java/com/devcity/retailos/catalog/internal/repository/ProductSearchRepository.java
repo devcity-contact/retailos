@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
  * Finding products (CATL-03, A-20): by any of their names or an SKU code, in part and in any case,
  * or by a barcode exactly; by category (a top-level one includes its subcategories) and brand; one
  * page at a time, with keyset paging (CORE-06). Row-level security keeps it to the shop (INV-01).
- * The indexes for 50,000 products come with CATL-10.
+ * Each part has its index, for shops with 50,000 products (CATL-10, V26).
  */
 @Repository
 public class ProductSearchRepository {
@@ -29,6 +29,14 @@ public class ProductSearchRepository {
   }
 
   public List<ProductRow> page(ProductFilter filter, PageQuery<ProductRow> page) {
+    Statement statement = statement(filter, page);
+    return jdbc.sql(statement.sql()).params(statement.params()).query(ProductRow.class).list();
+  }
+
+  /** A query with its named parameters; its plan is checked at 50,000 products (CATL-10). */
+  record Statement(String sql, Map<String, Object> params) {}
+
+  Statement statement(ProductFilter filter, PageQuery<ProductRow> page) {
     StringBuilder sql = new StringBuilder("select " + COLUMNS + " from product p where ");
     sql.append(filter.archived() ? "p.archived_at is not null" : "p.archived_at is null");
     Map<String, Object> params = new HashMap<>();
@@ -44,13 +52,14 @@ public class ProductSearchRepository {
     }
     if (filter.text() != null && !filter.text().isBlank()) {
       String text = filter.text().strip();
+      // One branch per index (V26): the names' and SKU codes' trigram indexes, and the barcode's
+      // unique code. An OR of EXISTS on the product itself would read every product instead.
       sql.append(
-          " and (p.name ilike :like escape '\\' or coalesce(p.name_si, '') ilike :like escape '\\'"
-              + " or coalesce(p.name_ta, '') ilike :like escape '\\'"
-              + " or exists (select 1 from sku s where s.product_id = p.id"
-              + " and s.sku_code ilike :like escape '\\')"
-              + " or exists (select 1 from sku s join barcode b on b.sku_id = s.id"
-              + " where s.product_id = p.id and b.code = :exact))");
+          " and p.id in (select n.id from product n where n.name ilike :like escape '\\'"
+              + " or n.name_si ilike :like escape '\\' or n.name_ta ilike :like escape '\\'"
+              + " union all select s.product_id from sku s where s.sku_code ilike :like escape '\\'"
+              + " union all select s.product_id from barcode b join sku s on s.id = b.sku_id"
+              + " where b.code = :exact)");
       params.put("like", "%" + escaped(text) + "%");
       params.put("exact", text);
     }
@@ -59,12 +68,9 @@ public class ProductSearchRepository {
         .append(" order by ")
         .append(page.orderBy())
         .append(" limit :limit");
-    return jdbc.sql(sql.toString())
-        .params(params)
-        .params(page.afterParams())
-        .param("limit", page.fetchSize())
-        .query(ProductRow.class)
-        .list();
+    params.putAll(page.afterParams());
+    params.put("limit", page.fetchSize());
+    return new Statement(sql.toString(), params);
   }
 
   private static String escaped(String text) {
